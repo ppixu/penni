@@ -41,6 +41,7 @@ tai `xcrun altool --upload-app`illa App Store Connectiin (ja sieltä TestFlighti
 
 ## Mitä `--mas` muuttaa
 
+- Bundle id `pro.penni.desktop` (suoraan ladattava koonti: `fi.penni.desktop`).
 - Electronin MAS-jakelu (`platform: 'mas'`): ei yksityisiä rajapintoja eikä Squirrel-päivittäjää.
 - `Info.plist`: `LSApplicationCategoryType = public.app-category.finance`,
   `ITSAppUsesNonExemptEncryption = false`, `ElectronTeamID`, ATS vain silmukkaosoitteelle,
@@ -54,7 +55,7 @@ tai `xcrun altool --upload-app`illa App Store Connectiin (ja sieltä TestFlighti
 | Oikeus | Miksi |
 |---|---|
 | `app-sandbox` | MAS vaatii |
-| `application-groups` `<Team ID>.fi.penni.desktop` | Electronin MAS-koonnin prosessien väliset resurssit |
+| `application-groups` `<Team ID>.pro.penni.desktop` | Electronin MAS-koonnin prosessien väliset resurssit |
 | `network.client` | Kysyn Ollama (`localhost:11434`), kuitinlukumallin lataus (huggingface.co), renderöijän yhteys kirjan palvelimeen |
 | `network.server` | kirja tarjoillaan Fastifylta osoitteessa `127.0.0.1:<portti>` (`src/kirjaIstunto.ts`) |
 | `files.user-selected.read-write` | kirjojen avaus, tallennus, varmuuskopiot ja tuonnit dialogeilla |

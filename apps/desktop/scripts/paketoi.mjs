@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import packager from '@electron/packager';
-import { lueMasAsetukset, masInfoLisaykset, viimeisteleMas } from './macAppStore.mjs';
+import { BUNDLE_ID, lueMasAsetukset, masInfoLisaykset, viimeisteleMas } from './macAppStore.mjs';
 
 const juuri = join(dirname(fileURLToPath(import.meta.url)), '..');
 const tyotilanJuuri = join(juuri, '..', '..');
@@ -144,7 +144,7 @@ const [sovellus] = await packager({
   // silti kävellä koko riippuvuuspuun devDependencyt mukaan lukien ja kaatuisi, kun niitä ei löydy
   // asennettuna. Karsittavaa ei ole enää mitään, joten packagerin oma karsinta ohitetaan.
   prune: false,
-  appBundleId: 'fi.penni.desktop',
+  appBundleId: mas ? BUNDLE_ID : 'fi.penni.desktop',
   // .penni-tiedostot Pennin omiksi dokumenteiksi: Finderin tuplaklikkaus ja pudotus Dockin
   // kuvakkeelle avaavat kirjan (paa.ts:n open-file-käsittelijä).
   extendInfo: {

@@ -31,7 +31,7 @@ describe.runIf(process.platform === 'darwin')('MAS-oikeustiedostot', () => {
     const paa = oikeudet(oikeudetTiimille(readFileSync(OIKEUDET_PAA, 'utf8'), 'ABCDE12345'));
     expect(paa).toEqual({
       'com.apple.security.app-sandbox': true,
-      'com.apple.security.application-groups': ['ABCDE12345.fi.penni.desktop'],
+      'com.apple.security.application-groups': ['ABCDE12345.pro.penni.desktop'],
       'com.apple.security.network.client': true,
       'com.apple.security.network.server': true,
       'com.apple.security.files.user-selected.read-write': true,

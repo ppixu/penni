@@ -12,7 +12,9 @@ import { fileURLToPath } from 'node:url';
 
 const macosKansio = join(dirname(fileURLToPath(import.meta.url)), '..', 'macos');
 
-export const BUNDLE_ID = 'fi.penni.desktop';
+// MAS-koonnin tunniste vastaa domainia penni.pro. Suoraan ladattava koonti pitää toistaiseksi
+// vanhan fi.penni.desktopin (paketoi.mjs), joten molemmat voivat olla asennettuina rinnakkain.
+export const BUNDLE_ID = 'pro.penni.desktop';
 export const OIKEUDET_PAA = join(macosKansio, 'entitlements.mas.plist');
 export const OIKEUDET_PERIYTYVA = join(macosKansio, 'entitlements.mas.inherit.plist');
 export const OIKEUDET_KIRJAUTUMISAPURI = join(macosKansio, 'entitlements.mas.loginhelper.plist');
