@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Electronin MAS-paketin Contents/Library/LoginItems/Penni Login Helper.app. launchd käynnistää sen
+  itsenäisesti (ei pääsovellus), joten se ei saa periä hiekkalaatikkoa (inherit kaataisi sen).
+  Penni ei käytä kirjautumiskohteita, mutta apuohjelma on paketissa ja pitää allekirjoittaa.
+-->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.app-sandbox</key>
+  <true/>
+</dict>
+</plist>

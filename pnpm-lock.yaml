@@ -45,6 +45,9 @@ importers:
         specifier: workspace:*
         version: link:../../packages/tyokalut
     devDependencies:
+      '@electron/osx-sign':
+        specifier: 1.3.3
+        version: 1.3.3
       '@electron/packager':
         specifier: ^18.3.6
         version: 18.4.4

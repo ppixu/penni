@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Mac App Store -koonnin pääsovelluksen oikeudet (Penni.app/Contents/MacOS/Penni).
+  __TEAM_ID__ korvataan allekirjoitusvaiheessa (scripts/macAppStore.mjs); tätä tiedostoa ei
+  anneta codesignille sellaisenaan. Perustelut jokaiselle avaimelle: macos/README.md.
+-->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.app-sandbox</key>
+  <true/>
+  <!-- Electronin MAS-koonti nimeää Chromiumin prosessien väliset jaetut resurssit ryhmän alle. -->
+  <key>com.apple.security.application-groups</key>
+  <array>
+    <string>__TEAM_ID__.fi.penni.desktop</string>
+  </array>
+  <!-- Lähtevä liikenne: Kysyn Ollama (localhost:11434), kuitinlukumallin lataus (huggingface.co),
+       renderöijän yhteys kirjan omaan palvelimeen (127.0.0.1:<portti>). -->
+  <key>com.apple.security.network.client</key>
+  <true/>
+  <!-- Kirja tarjoillaan Fastify-palvelimelta 127.0.0.1:<portti> (kirjaIstunto.ts); kuuntelu
+       vaatii tämän myös silmukkaosoitteessa. -->
+  <key>com.apple.security.network.server</key>
+  <true/>
+  <!-- .penni-kirjat, varmuuskopiot ja tuonnit avataan ja tallennetaan avaus/tallennusdialogeilla. -->
+  <key>com.apple.security.files.user-selected.read-write</key>
+  <true/>
+  <!-- Viimeisimmät kirjat ja käynnistyksessä avattava kirja: security-scoped bookmarkit. -->
+  <key>com.apple.security.files.bookmarks.app-scope</key>
+  <true/>
+  <!-- ALV-laskelman ja tilinpäätöksen tulostus (window.print). -->
+  <key>com.apple.security.print</key>
+  <true/>
+</dict>
+</plist>

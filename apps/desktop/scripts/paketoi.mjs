@@ -5,10 +5,21 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import packager from '@electron/packager';
+import { lueMasAsetukset, masInfoLisaykset, viimeisteleMas } from './macAppStore.mjs';
 
 const juuri = join(dirname(fileURLToPath(import.meta.url)), '..');
 const tyotilanJuuri = join(juuri, '..', '..');
 const webDist = join(juuri, '..', 'web', 'dist');
+
+// `--mas` (pnpm paketoi:mas): Mac App Store -koonti (platform 'mas', hiekkalaatikko-oikeudet,
+// allekirjoitus ja .pkg — ks. macos/README.md). Ilman lippua koonti on täsmälleen sama
+// suoraan ladattava darwin-koonti kuin ennenkin.
+const mas = process.argv.includes('--mas')
+  ? lueMasAsetukset(
+      process.env,
+      JSON.parse(readFileSync(join(juuri, 'package.json'), 'utf8')).version,
+    )
+  : null;
 
 // Siirtotila (VITE_TILA) leivotaan web-buildiin build-ajassa eikä ajossa. Jos apps/web/dist olisi
 // rakennettu erillisellä, käsin ajetulla komennolla (tai pelkällä `pnpm build`, joka EI aseta
@@ -122,7 +133,8 @@ const [sovellus] = await packager({
   dir: valmisteluAlue,
   out: join(juuri, 'out'),
   name: 'Penni',
-  platform: 'darwin',
+  platform: mas ? 'mas' : 'darwin',
+  ...(mas ? { arch: mas.arch, appVersion: mas.versio, buildVersion: mas.koonti } : {}),
   overwrite: true,
   electronVersion,
   icon: join(juuri, 'assets', 'penni.icns'),
@@ -144,6 +156,7 @@ const [sovellus] = await packager({
         LSHandlerRank: 'Owner',
       },
     ],
+    ...(mas ? masInfoLisaykset(mas.allekirjoitus?.teamId) : {}),
   },
   // better-sqlite3 tarvitsee Electronin ABI:lle käännetyn binäärin. `pnpm deploy` on jo ajanut
   // asennusskriptit, joten valmistelualueella on tässä vaiheessa Node-ABI:n mukainen esikäännetty
@@ -200,4 +213,9 @@ const [sovellus] = await packager({
   ],
 });
 
-console.log(`Valmis: ${sovellus}`);
+if (mas) {
+  const { app, pkg } = await viimeisteleMas(sovellus, mas);
+  console.log(`Valmis (Mac App Store): ${pkg ?? app}`);
+} else {
+  console.log(`Valmis: ${sovellus}`);
+}
