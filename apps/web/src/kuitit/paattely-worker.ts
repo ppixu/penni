@@ -28,6 +28,7 @@ import { KUVAN_MAKS_SIVU, rakennaTekstiKehote } from '@penni/engine';
 import { luoEdistymisLaskuri } from './edistyminen.js';
 import { MALLI_DTYPE, MALLI_ID, MALLI_LAITE, MALLI_REVISIO } from './malli.js';
 import { type MallinHaku, kytkeMallinHaku } from './mallinOsoite.js';
+import { kaytaPaketoituaOnnxAjoa } from './ortAjo.js';
 import type { MallinLatausAsetukset } from './paattely.js';
 import { TEKSTI_MALLI_DTYPE, TEKSTI_MALLI_ID, TEKSTI_MALLI_LAITE } from './teksti-malli.js';
 import { poimiVastaus } from './vastaus.js';
@@ -41,6 +42,9 @@ interface LadattuMalli {
   prosessori: Processor;
   malli: PreTrainedModel;
 }
+
+// Paketoitu onnxruntime eikä jsDelivr-CDN (ks. ortAjo.ts); ennen yhtäkään istuntoa.
+kaytaPaketoituaOnnxAjoa(env.backends.onnx);
 
 let ladattu: LadattuMalli | undefined;
 let tekstiGeneraattori: TextGenerationPipeline | undefined;
