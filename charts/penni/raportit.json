@@ -1,0 +1,861 @@
+{
+  "tulos/yleinen": {
+    "nimi": { "fi": "Tuloslaskelma", "sv": "Resultaträkning" },
+    "rivit": [
+      { "L": "30..31*", "M": "bold", "fi": "LIIKEVAIHTO", "sv": "OMSÄTTNING" },
+      {
+        "L": "32*",
+        "fi": "Valmiiden ja keskeneräisten tuotteiden varastojen muutos",
+        "sv": "Förändring av lager av färdiga varor och varor under tillverkning"
+      },
+      { "L": "33*", "fi": "Valmistus omaan käyttöön", "sv": "Tillverkning för eget bruk" },
+      { "L": "34..39*", "fi": "Liiketoiminnan muut tuotot", "sv": "Övriga rörelseintäkter" },
+      { "L": "4 h", "V": 1, "fi": "Materiaalit ja palvelut", "sv": "Material och tjänster" },
+      {
+        "L": "40..41 h",
+        "S": 1,
+        "fi": "Aineet, tarvikkeet ja tavarat",
+        "sv": "Material, förnödenheter och varor"
+      },
+      {
+        "L": "40*",
+        "S": 2,
+        "fi": "Ostot tilikauden aikana",
+        "sv": "Inköp under räkenskapsperioden"
+      },
+      { "L": "41*", "S": 2, "fi": "Varastojen muutos", "sv": "Lagerförändring" },
+      { "L": "42..49*", "S": 1, "fi": "Ulkopuoliset palvelut", "sv": "Externa tjänster" },
+      {
+        "L": "4==",
+        "fi": "Materiaalit ja palvelut yhteensä",
+        "sv": "Material och tjänster sammanlagt"
+      },
+      { "L": "50..64 h", "V": 1, "fi": "Henkilöstökulut", "sv": "Personalkostnader" },
+      { "L": "50..54*", "S": 1, "fi": "Palkat ja palkkiot", "sv": "Löner och arvoden" },
+      { "L": "55..64 h", "S": 1, "fi": "Henkilösivukulut", "sv": "Lönebikostnader" },
+      { "L": "55..56*", "S": 2, "fi": "Eläkekulut", "sv": "Pensionskostnader" },
+      {
+        "L": "57..59 60..64*",
+        "S": 2,
+        "fi": "Muut henkilösivukulut",
+        "sv": "Övriga lönebikostnader"
+      },
+      { "L": "50..64==", "fi": "Henkilöstökulut yhteensä", "sv": "Personalkostnader sammanlagt" },
+      {
+        "L": "65..69 h",
+        "V": 1,
+        "fi": "Poistot ja arvonalentumiset",
+        "sv": "Avskrivningar och nedskrivningar"
+      },
+      {
+        "L": "650..657 66..67*",
+        "S": 1,
+        "fi": "Suunnitelman mukaiset poistot",
+        "sv": "Avskrivningar enligt plan"
+      },
+      {
+        "L": "658 68*",
+        "S": 1,
+        "fi": "Arvonalentumiset pysyvien vastaavien hyödykkeistä",
+        "sv": "Nedskrivningar av tillgångar bland bestående aktiva"
+      },
+      {
+        "L": "659 69*",
+        "S": 1,
+        "fi": "Vaihtuvien vastaavien poikkeukselliset arvonalentumiset",
+        "sv": "Exceptionella nedskrivningar av rörliga aktiva"
+      },
+      {
+        "L": "65..69==",
+        "fi": "Poistot ja arvonalentumiset yhteensä",
+        "sv": "Avskrivningar och nedskrivningar sammanlagt"
+      },
+      { "L": "7..8*", "V": 1, "fi": "Liiketoiminnan muut kulut", "sv": "Övriga rörelsekostnader" },
+      {
+        "L": "=",
+        "V": 1,
+        "M": "bold",
+        "fi": "LIIKEVOITTO (-TAPPIO)",
+        "sv": "RÖRELSEVINST (-FÖRLUST)"
+      },
+      {
+        "L": "90..91 h",
+        "V": 1,
+        "fi": "Rahoitustuotot ja -kulut",
+        "sv": "Finansiella intäkter och kostnader"
+      },
+      {
+        "L": "900*",
+        "S": 1,
+        "fi": "Tuotot osuuksista saman konsernin yrityksissä",
+        "sv": "Intäkter från andelar i företag inom samma koncern"
+      },
+      {
+        "L": "901*",
+        "S": 1,
+        "fi": "Tuotot osuuksista omistusyhteysyrityksissä",
+        "sv": "Intäkter från andelar i ägarintresseföretag"
+      },
+      {
+        "L": "902*",
+        "S": 1,
+        "fi": "Tuotot muista pysyvien vastaavien sijoituksista",
+        "sv": "Intäkter från övriga placeringar bland bestående aktiva"
+      },
+      {
+        "L": "9028==",
+        "S": 2,
+        "fi": "josta saman konsernin yrityksiltä",
+        "sv": "varav från företag inom samma koncern"
+      },
+      {
+        "L": "903..909*",
+        "S": 1,
+        "fi": "Muut korko- ja rahoitustuotot",
+        "sv": "Övriga ränte- och finansiella intäkter"
+      },
+      {
+        "L": "9048==",
+        "S": 2,
+        "fi": "josta saman konsernin yrityksiltä",
+        "sv": "varav från företag inom samma koncern"
+      },
+      {
+        "L": "910*",
+        "S": 1,
+        "fi": "Arvonalentumiset pysyvien vastaavien sijoituksista",
+        "sv": "Nedskrivningar av placeringar bland bestående aktiva"
+      },
+      {
+        "L": "911*",
+        "S": 1,
+        "fi": "Arvonalentumiset vaihtuvien vastaavien rahoitusarvopapereista",
+        "sv": "Nedskrivningar av finansiella värdepapper bland rörliga aktiva"
+      },
+      {
+        "L": "912..919*",
+        "S": 1,
+        "fi": "Korkokulut ja muut rahoituskulut",
+        "sv": "Räntekostnader och övriga finansiella kostnader"
+      },
+      {
+        "L": "918==",
+        "S": 2,
+        "fi": "josta saman konsernin yrityksille",
+        "sv": "varav till företag inom samma koncern"
+      },
+      {
+        "L": "90..91==",
+        "fi": "Rahoitustuotot ja -kulut yhteensä",
+        "sv": "Finansiella intäkter och kostnader sammanlagt"
+      },
+      {
+        "L": "=",
+        "V": 1,
+        "M": "bold",
+        "fi": "VOITTO (TAPPIO) ENNEN TILINPÄÄTÖSSIIRTOJA JA VEROJA",
+        "sv": "VINST (FÖRLUST) FÖRE BOKSLUTSDISPOSITIONER OCH SKATTER"
+      },
+      { "L": "92 h", "V": 1, "fi": "Tilinpäätössiirrot", "sv": "Bokslutsdispositioner" },
+      {
+        "L": "920*",
+        "S": 1,
+        "fi": "Poistoeron muutos",
+        "sv": "Förändring av avskrivningsdifferens"
+      },
+      {
+        "L": "921*",
+        "S": 1,
+        "fi": "Verotusperusteisten varausten muutos",
+        "sv": "Förändring av frivilliga reserver"
+      },
+      { "L": "922..929*", "S": 1, "fi": "Konserniavustus", "sv": "Koncernbidrag" },
+      {
+        "L": "92==",
+        "fi": "Tilinpäätössiirrot yhteensä",
+        "sv": "Bokslutsdispositioner sammanlagt"
+      },
+      { "L": "93..97*", "V": 1, "fi": "Tuloverot", "sv": "Inkomstskatter" },
+      { "L": "98..99*", "fi": "Muut välittömät verot", "sv": "Övriga direkta skatter" },
+      {
+        "L": "=",
+        "V": 1,
+        "M": "bold",
+        "fi": "TILIKAUDEN VOITTO (TAPPIO)",
+        "sv": "RÄKENSKAPSPERIODENS VINST (FÖRLUST)"
+      }
+    ]
+  },
+  "tulos/pienbrutto": {
+    "nimi": { "fi": "Tuloslaskelma (bruttotulos)", "sv": "Resultaträkning (bruttoresultat)" },
+    "rivit": [
+      { "L": "3..4*", "M": "bold", "fi": "Bruttotulos", "sv": "Bruttoresultat" },
+      { "L": "50..64 h", "V": 1, "fi": "Henkilöstökulut", "sv": "Personalkostnader" },
+      { "L": "50..54*", "S": 1, "fi": "Palkat ja palkkiot", "sv": "Löner och arvoden" },
+      { "L": "55..64 h", "S": 1, "fi": "Henkilösivukulut", "sv": "Lönebikostnader" },
+      { "L": "55..56*", "S": 2, "fi": "Eläkekulut", "sv": "Pensionskostnader" },
+      {
+        "L": "57..59 60..64*",
+        "S": 2,
+        "fi": "Muut henkilösivukulut",
+        "sv": "Övriga lönebikostnader"
+      },
+      { "L": "50..64==", "fi": "Henkilöstökulut yhteensä", "sv": "Personalkostnader sammanlagt" },
+      {
+        "L": "65..69 h",
+        "V": 1,
+        "fi": "Poistot ja arvonalentumiset",
+        "sv": "Avskrivningar och nedskrivningar"
+      },
+      {
+        "L": "650..657 66..67*",
+        "S": 1,
+        "fi": "Suunnitelman mukaiset poistot",
+        "sv": "Avskrivningar enligt plan"
+      },
+      {
+        "L": "658 68*",
+        "S": 1,
+        "fi": "Arvonalentumiset pysyvien vastaavien hyödykkeistä",
+        "sv": "Nedskrivningar av tillgångar bland bestående aktiva"
+      },
+      {
+        "L": "659 69*",
+        "S": 1,
+        "fi": "Vaihtuvien vastaavien poikkeukselliset arvonalentumiset",
+        "sv": "Exceptionella nedskrivningar av rörliga aktiva"
+      },
+      {
+        "L": "65..69==",
+        "fi": "Poistot ja arvonalentumiset yhteensä",
+        "sv": "Avskrivningar och nedskrivningar sammanlagt"
+      },
+      { "L": "7..8*", "V": 1, "fi": "Liiketoiminnan muut kulut", "sv": "Övriga rörelsekostnader" },
+      {
+        "L": "=",
+        "V": 1,
+        "M": "bold",
+        "fi": "LIIKEVOITTO (-TAPPIO)",
+        "sv": "RÖRELSEVINST (-FÖRLUST)"
+      },
+      {
+        "L": "90..91 h",
+        "V": 1,
+        "fi": "Rahoitustuotot ja -kulut",
+        "sv": "Finansiella intäkter och kostnader"
+      },
+      {
+        "L": "900*",
+        "S": 1,
+        "fi": "Tuotot osuuksista saman konsernin yrityksissä",
+        "sv": "Intäkter från andelar i företag inom samma koncern"
+      },
+      {
+        "L": "901*",
+        "S": 1,
+        "fi": "Tuotot osuuksista omistusyhteysyrityksissä",
+        "sv": "Intäkter från andelar i ägarintresseföretag"
+      },
+      {
+        "L": "902*",
+        "S": 1,
+        "fi": "Tuotot muista pysyvien vastaavien sijoituksista",
+        "sv": "Intäkter från övriga placeringar bland bestående aktiva"
+      },
+      {
+        "L": "9028==",
+        "S": 2,
+        "fi": "josta saman konsernin yrityksiltä",
+        "sv": "varav från företag inom samma koncern"
+      },
+      {
+        "L": "903..909*",
+        "S": 1,
+        "fi": "Muut korko- ja rahoitustuotot",
+        "sv": "Övriga ränte- och finansiella intäkter"
+      },
+      {
+        "L": "9048==",
+        "S": 2,
+        "fi": "josta saman konsernin yrityksiltä",
+        "sv": "varav från företag inom samma koncern"
+      },
+      {
+        "L": "910*",
+        "S": 1,
+        "fi": "Arvonalentumiset pysyvien vastaavien sijoituksista",
+        "sv": "Nedskrivningar av placeringar bland bestående aktiva"
+      },
+      {
+        "L": "911*",
+        "S": 1,
+        "fi": "Arvonalentumiset vaihtuvien vastaavien rahoitusarvopapereista",
+        "sv": "Nedskrivningar av finansiella värdepapper bland rörliga aktiva"
+      },
+      {
+        "L": "912..919*",
+        "S": 1,
+        "fi": "Korkokulut ja muut rahoituskulut",
+        "sv": "Räntekostnader och övriga finansiella kostnader"
+      },
+      {
+        "L": "918==",
+        "S": 2,
+        "fi": "josta saman konsernin yrityksille",
+        "sv": "varav till företag inom samma koncern"
+      },
+      {
+        "L": "90..91==",
+        "fi": "Rahoitustuotot ja -kulut yhteensä",
+        "sv": "Finansiella intäkter och kostnader sammanlagt"
+      },
+      {
+        "L": "=",
+        "V": 1,
+        "M": "bold",
+        "fi": "VOITTO (TAPPIO) ENNEN TILINPÄÄTÖSSIIRTOJA JA VEROJA",
+        "sv": "VINST (FÖRLUST) FÖRE BOKSLUTSDISPOSITIONER OCH SKATTER"
+      },
+      { "L": "92 h", "V": 1, "fi": "Tilinpäätössiirrot", "sv": "Bokslutsdispositioner" },
+      {
+        "L": "920*",
+        "S": 1,
+        "fi": "Poistoeron muutos",
+        "sv": "Förändring av avskrivningsdifferens"
+      },
+      {
+        "L": "921*",
+        "S": 1,
+        "fi": "Verotusperusteisten varausten muutos",
+        "sv": "Förändring av frivilliga reserver"
+      },
+      { "L": "922..929*", "S": 1, "fi": "Konserniavustus", "sv": "Koncernbidrag" },
+      {
+        "L": "92==",
+        "fi": "Tilinpäätössiirrot yhteensä",
+        "sv": "Bokslutsdispositioner sammanlagt"
+      },
+      { "L": "93..97*", "V": 1, "fi": "Tuloverot", "sv": "Inkomstskatter" },
+      { "L": "98..99*", "fi": "Muut välittömät verot", "sv": "Övriga direkta skatter" },
+      {
+        "L": "=",
+        "V": 1,
+        "M": "bold",
+        "fi": "TILIKAUDEN VOITTO (TAPPIO)",
+        "sv": "RÄKENSKAPSPERIODENS VINST (FÖRLUST)"
+      }
+    ]
+  },
+  "tulos/mikrobrutto": {
+    "nimi": { "fi": "Tuloslaskelma (lyhennetty)", "sv": "Resultaträkning (förkortad)" },
+    "rivit": [
+      { "L": "3..4*", "M": "bold", "fi": "Bruttotulos", "sv": "Bruttoresultat" },
+      { "L": "50..64*", "fi": "Henkilöstökulut", "sv": "Personalkostnader" },
+      {
+        "L": "65..69*",
+        "fi": "Poistot ja arvonalentumiset",
+        "sv": "Avskrivningar och nedskrivningar"
+      },
+      { "L": "7..8*", "fi": "Liiketoiminnan muut kulut", "sv": "Övriga rörelsekostnader" },
+      {
+        "L": "=",
+        "V": 1,
+        "M": "bold",
+        "fi": "LIIKEVOITTO (-TAPPIO)",
+        "sv": "RÖRELSEVINST (-FÖRLUST)"
+      },
+      {
+        "L": "90..91*",
+        "V": 1,
+        "fi": "Rahoitustuotot ja -kulut",
+        "sv": "Finansiella intäkter och kostnader"
+      },
+      {
+        "L": "=",
+        "V": 1,
+        "M": "bold",
+        "fi": "VOITTO (TAPPIO) ENNEN TILINPÄÄTÖSSIIRTOJA JA VEROJA",
+        "sv": "VINST (FÖRLUST) FÖRE BOKSLUTSDISPOSITIONER OCH SKATTER"
+      },
+      { "L": "92*", "V": 1, "fi": "Tilinpäätössiirrot", "sv": "Bokslutsdispositioner" },
+      { "L": "93..97*", "fi": "Tuloverot", "sv": "Inkomstskatter" },
+      { "L": "98..99*", "fi": "Muut välittömät verot", "sv": "Övriga direkta skatter" },
+      {
+        "L": "=",
+        "V": 1,
+        "M": "bold",
+        "fi": "TILIKAUDEN VOITTO (TAPPIO)",
+        "sv": "RÄKENSKAPSPERIODENS VINST (FÖRLUST)"
+      }
+    ]
+  },
+  "tase/yleinen": {
+    "nimi": { "fi": "Tase", "sv": "Balansräkning" },
+    "rivit": [
+      { "L": "", "M": "bold", "fi": "VASTAAVAA", "sv": "AKTIVA" },
+      { "L": "10..13 h", "V": 1, "M": "bold", "fi": "PYSYVÄT VASTAAVAT", "sv": "BESTÅENDE AKTIVA" },
+      { "L": "10 h", "S": 1, "fi": "Aineettomat hyödykkeet", "sv": "Immateriella tillgångar" },
+      { "L": "100*", "S": 2, "fi": "Kehittämismenot", "sv": "Utvecklingsutgifter" },
+      { "L": "101*", "S": 2, "fi": "Aineettomat oikeudet", "sv": "Immateriella rättigheter" },
+      { "L": "102*", "S": 2, "fi": "Liikearvo", "sv": "Goodwill" },
+      {
+        "L": "103..108*",
+        "S": 2,
+        "fi": "Muut aineettomat hyödykkeet",
+        "sv": "Övriga immateriella tillgångar"
+      },
+      { "L": "109*", "S": 2, "fi": "Ennakkomaksut", "sv": "Förskottsbetalningar" },
+      {
+        "L": "10==",
+        "S": 1,
+        "fi": "Aineettomat hyödykkeet yhteensä",
+        "sv": "Immateriella tillgångar sammanlagt"
+      },
+      {
+        "L": "11..12 h",
+        "S": 1,
+        "V": 1,
+        "fi": "Aineelliset hyödykkeet",
+        "sv": "Materiella tillgångar"
+      },
+      { "L": "110*", "S": 2, "fi": "Maa- ja vesialueet", "sv": "Mark- och vattenområden" },
+      {
+        "L": "111..119*",
+        "S": 2,
+        "fi": "Rakennukset ja rakennelmat",
+        "sv": "Byggnader och konstruktioner"
+      },
+      { "L": "120..125*", "S": 2, "fi": "Koneet ja kalusto", "sv": "Maskiner och inventarier" },
+      {
+        "L": "126..127*",
+        "S": 2,
+        "fi": "Muut aineelliset hyödykkeet",
+        "sv": "Övriga materiella tillgångar"
+      },
+      {
+        "L": "128..129*",
+        "S": 2,
+        "fi": "Ennakkomaksut ja keskeneräiset hankinnat",
+        "sv": "Förskottsbetalningar och pågående nyanläggningar"
+      },
+      {
+        "L": "11..12==",
+        "S": 1,
+        "fi": "Aineelliset hyödykkeet yhteensä",
+        "sv": "Materiella tillgångar sammanlagt"
+      },
+      { "L": "13 h", "S": 1, "V": 1, "fi": "Sijoitukset", "sv": "Placeringar" },
+      {
+        "L": "130*",
+        "S": 2,
+        "fi": "Osuudet saman konsernin yrityksissä",
+        "sv": "Andelar i företag inom samma koncern"
+      },
+      {
+        "L": "131*",
+        "S": 2,
+        "fi": "Saamiset saman konsernin yrityksiltä",
+        "sv": "Fordringar hos företag inom samma koncern"
+      },
+      {
+        "L": "132*",
+        "S": 2,
+        "fi": "Osuudet omistusyhteysyrityksissä",
+        "sv": "Andelar i ägarintresseföretag"
+      },
+      {
+        "L": "133*",
+        "S": 2,
+        "fi": "Saamiset omistusyhteysyrityksiltä",
+        "sv": "Fordringar hos ägarintresseföretag"
+      },
+      { "L": "134*", "S": 2, "fi": "Muut osakkeet ja osuudet", "sv": "Övriga aktier och andelar" },
+      { "L": "135..139*", "S": 2, "fi": "Muut saamiset", "sv": "Övriga fordringar" },
+      { "L": "13==", "S": 1, "fi": "Sijoitukset yhteensä", "sv": "Placeringar sammanlagt" },
+      {
+        "L": "10..13==",
+        "M": "bold",
+        "fi": "PYSYVÄT VASTAAVAT YHTEENSÄ",
+        "sv": "BESTÅENDE AKTIVA SAMMANLAGT"
+      },
+      { "L": "14..19 h", "V": 1, "M": "bold", "fi": "VAIHTUVAT VASTAAVAT", "sv": "RÖRLIGA AKTIVA" },
+      { "L": "14 h", "S": 1, "fi": "Vaihto-omaisuus", "sv": "Omsättningstillgångar" },
+      { "L": "140*", "S": 2, "fi": "Aineet ja tarvikkeet", "sv": "Material och förnödenheter" },
+      { "L": "141*", "S": 2, "fi": "Keskeneräiset tuotteet", "sv": "Varor under tillverkning" },
+      {
+        "L": "142..143*",
+        "S": 2,
+        "fi": "Valmiit tuotteet/tavarat",
+        "sv": "Färdiga produkter/varor"
+      },
+      { "L": "144*", "S": 2, "fi": "Muu vaihto-omaisuus", "sv": "Övriga omsättningstillgångar" },
+      { "L": "145..149*", "S": 2, "fi": "Ennakkomaksut", "sv": "Förskottsbetalningar" },
+      {
+        "L": "14==",
+        "S": 1,
+        "fi": "Vaihto-omaisuus yhteensä",
+        "sv": "Omsättningstillgångar sammanlagt"
+      },
+      { "L": "15..17 h", "S": 1, "V": 1, "fi": "Saamiset", "sv": "Fordringar" },
+      { "L": "15 h", "S": 2, "fi": "Pitkäaikaiset saamiset", "sv": "Långfristiga fordringar" },
+      { "L": "150*", "S": 3, "fi": "Myyntisaamiset", "sv": "Kundfordringar" },
+      {
+        "L": "151*",
+        "S": 3,
+        "fi": "Saamiset saman konsernin yrityksiltä",
+        "sv": "Fordringar hos företag inom samma koncern"
+      },
+      {
+        "L": "152*",
+        "S": 3,
+        "fi": "Saamiset omistusyhteysyrityksiltä",
+        "sv": "Fordringar hos ägarintresseföretag"
+      },
+      { "L": "153*", "S": 3, "fi": "Lainasaamiset", "sv": "Lånefordringar" },
+      { "L": "154*", "S": 3, "fi": "Muut saamiset", "sv": "Övriga fordringar" },
+      {
+        "L": "155*",
+        "S": 3,
+        "fi": "Maksamattomat osakkeet/osuudet",
+        "sv": "Obetalda aktier/andelar"
+      },
+      { "L": "156..159*", "S": 3, "fi": "Siirtosaamiset", "sv": "Resultatregleringar" },
+      {
+        "L": "15==",
+        "S": 2,
+        "fi": "Pitkäaikaiset saamiset yhteensä",
+        "sv": "Långfristiga fordringar sammanlagt"
+      },
+      { "L": "16..17 h", "S": 2, "fi": "Lyhytaikaiset saamiset", "sv": "Kortfristiga fordringar" },
+      { "L": "160*", "S": 3, "fi": "Myyntisaamiset", "sv": "Kundfordringar" },
+      {
+        "L": "161*",
+        "S": 3,
+        "fi": "Saamiset saman konsernin yrityksiltä",
+        "sv": "Fordringar hos företag inom samma koncern"
+      },
+      {
+        "L": "162*",
+        "S": 3,
+        "fi": "Saamiset omistusyhteysyrityksiltä",
+        "sv": "Fordringar hos ägarintresseföretag"
+      },
+      { "L": "163*", "S": 3, "fi": "Lainasaamiset", "sv": "Lånefordringar" },
+      { "L": "164..168 170..174*", "S": 3, "fi": "Muut saamiset", "sv": "Övriga fordringar" },
+      {
+        "L": "169*",
+        "S": 3,
+        "fi": "Maksamattomat osakkeet/osuudet",
+        "sv": "Obetalda aktier/andelar"
+      },
+      { "L": "175..179*", "S": 3, "fi": "Siirtosaamiset", "sv": "Resultatregleringar" },
+      {
+        "L": "16..17==",
+        "S": 2,
+        "fi": "Lyhytaikaiset saamiset yhteensä",
+        "sv": "Kortfristiga fordringar sammanlagt"
+      },
+      { "L": "15..17==", "S": 1, "fi": "Saamiset yhteensä", "sv": "Fordringar sammanlagt" },
+      { "L": "18 h", "S": 1, "V": 1, "fi": "Rahoitusarvopaperit", "sv": "Finansiella värdepapper" },
+      {
+        "L": "180*",
+        "S": 2,
+        "fi": "Osuudet saman konsernin yrityksissä",
+        "sv": "Andelar i företag inom samma koncern"
+      },
+      { "L": "181*", "S": 2, "fi": "Muut osakkeet ja osuudet", "sv": "Övriga aktier och andelar" },
+      { "L": "182..189*", "S": 2, "fi": "Muut arvopaperit", "sv": "Övriga värdepapper" },
+      {
+        "L": "18==",
+        "S": 1,
+        "fi": "Rahoitusarvopaperit yhteensä",
+        "sv": "Finansiella värdepapper sammanlagt"
+      },
+      { "L": "19*", "S": 1, "V": 1, "fi": "Rahat ja pankkisaamiset", "sv": "Kassa och bank" },
+      {
+        "L": "14..19==",
+        "M": "bold",
+        "fi": "VAIHTUVAT VASTAAVAT YHTEENSÄ",
+        "sv": "RÖRLIGA AKTIVA SAMMANLAGT"
+      },
+      { "L": "1==", "V": 1, "M": "bold", "fi": "VASTAAVAA YHTEENSÄ", "sv": "AKTIVA SAMMANLAGT" },
+      { "L": "", "V": 2, "M": "bold", "fi": "VASTATTAVAA", "sv": "PASSIVA" },
+      { "L": "20..23 h", "V": 1, "M": "bold", "fi": "OMA PÄÄOMA", "sv": "EGET KAPITAL" },
+      {
+        "L": "200..201 21 23*",
+        "S": 1,
+        "fi": "Osake-, osuus- tai muu vastaava pääoma",
+        "sv": "Aktie-, andels- eller annat motsvarande kapital"
+      },
+      { "L": "202*", "S": 1, "fi": "Ylikurssirahasto", "sv": "Överkursfond" },
+      { "L": "203*", "S": 1, "fi": "Arvonkorotusrahasto", "sv": "Uppskrivningsfond" },
+      { "L": "204..209 h", "S": 1, "fi": "Muut rahastot", "sv": "Övriga fonder" },
+      {
+        "L": "204*",
+        "S": 2,
+        "fi": "Sijoitetun vapaan oman pääoman rahasto",
+        "sv": "Fonden för inbetalt fritt eget kapital"
+      },
+      { "L": "205*", "S": 2, "fi": "Vararahasto", "sv": "Reservfond" },
+      {
+        "L": "206*",
+        "S": 2,
+        "fi": "Yhtiöjärjestyksen tai sääntöjen mukaiset rahastot",
+        "sv": "Fonder enligt bolagsordningen eller stadgarna"
+      },
+      { "L": "207*", "S": 2, "fi": "Käyvän arvon rahasto", "sv": "Fond för verkligt värde" },
+      { "L": "208..209*", "S": 2, "fi": "Muut rahastot", "sv": "Övriga fonder" },
+      {
+        "L": "204..209==",
+        "S": 1,
+        "fi": "Muut rahastot yhteensä",
+        "sv": "Övriga fonder sammanlagt"
+      },
+      {
+        "L": "220..224*",
+        "S": 1,
+        "fi": "Edellisten tilikausien voitto (tappio)",
+        "sv": "Vinst (förlust) från tidigare räkenskapsperioder"
+      },
+      {
+        "L": "225..229*",
+        "S": 1,
+        "fi": "Tilikauden voitto (tappio)",
+        "sv": "Räkenskapsperiodens vinst (förlust)"
+      },
+      {
+        "L": "20..23==",
+        "M": "bold",
+        "fi": "OMA PÄÄOMA YHTEENSÄ",
+        "sv": "EGET KAPITAL SAMMANLAGT"
+      },
+      {
+        "L": "24 h",
+        "V": 1,
+        "M": "bold",
+        "fi": "TILINPÄÄTÖSSIIRTOJEN KERTYMÄ",
+        "sv": "ACKUMULERADE BOKSLUTSDISPOSITIONER"
+      },
+      { "L": "240*", "S": 1, "fi": "Poistoero", "sv": "Avskrivningsdifferens" },
+      {
+        "L": "241..249*",
+        "S": 1,
+        "fi": "Verotusperusteiset varaukset",
+        "sv": "Frivilliga reserver"
+      },
+      {
+        "L": "24==",
+        "M": "bold",
+        "fi": "TILINPÄÄTÖSSIIRTOJEN KERTYMÄ YHTEENSÄ",
+        "sv": "ACKUMULERADE BOKSLUTSDISPOSITIONER SAMMANLAGT"
+      },
+      {
+        "L": "25 h",
+        "V": 1,
+        "M": "bold",
+        "fi": "PAKOLLISET VARAUKSET",
+        "sv": "OBLIGATORISKA RESERVERINGAR"
+      },
+      { "L": "250*", "S": 1, "fi": "Eläkevaraukset", "sv": "Pensionsreserveringar" },
+      { "L": "251*", "S": 1, "fi": "Verovaraukset", "sv": "Skattereserveringar" },
+      {
+        "L": "252..259*",
+        "S": 1,
+        "fi": "Muut pakolliset varaukset",
+        "sv": "Övriga obligatoriska reserveringar"
+      },
+      {
+        "L": "25==",
+        "M": "bold",
+        "fi": "PAKOLLISET VARAUKSET YHTEENSÄ",
+        "sv": "OBLIGATORISKA RESERVERINGAR SAMMANLAGT"
+      },
+      { "L": "26..29 h", "V": 1, "M": "bold", "fi": "VIERAS PÄÄOMA", "sv": "FRÄMMANDE KAPITAL" },
+      {
+        "L": "26..27 h",
+        "S": 1,
+        "fi": "Pitkäaikainen vieras pääoma",
+        "sv": "Långfristigt främmande kapital"
+      },
+      { "L": "260*", "S": 2, "fi": "Joukkovelkakirjalainat", "sv": "Masskuldebrevslån" },
+      { "L": "261*", "S": 2, "fi": "Vaihtovelkakirjalainat", "sv": "Konvertibla lån" },
+      { "L": "262*", "S": 2, "fi": "Lainat rahoituslaitoksilta", "sv": "Lån från kreditinstitut" },
+      {
+        "L": "263*",
+        "S": 2,
+        "fi": "Takaisinlainat työeläkevakuutuslaitoksilta",
+        "sv": "Pensionslån"
+      },
+      { "L": "264*", "S": 2, "fi": "Saadut ennakot", "sv": "Erhållna förskott" },
+      { "L": "265*", "S": 2, "fi": "Ostovelat", "sv": "Leverantörsskulder" },
+      { "L": "266*", "S": 2, "fi": "Rahoitusvekselit", "sv": "Finansieringsväxlar" },
+      {
+        "L": "267*",
+        "S": 2,
+        "fi": "Velat saman konsernin yrityksille",
+        "sv": "Skulder till företag inom samma koncern"
+      },
+      {
+        "L": "268*",
+        "S": 2,
+        "fi": "Velat omistusyhteysyrityksille",
+        "sv": "Skulder till ägarintresseföretag"
+      },
+      { "L": "269*", "S": 2, "fi": "Muut velat", "sv": "Övriga skulder" },
+      { "L": "27*", "S": 2, "fi": "Siirtovelat", "sv": "Resultatregleringar" },
+      {
+        "L": "26..27==",
+        "S": 1,
+        "fi": "Pitkäaikainen vieras pääoma yhteensä",
+        "sv": "Långfristigt främmande kapital sammanlagt"
+      },
+      {
+        "L": "28..29 h",
+        "S": 1,
+        "V": 1,
+        "fi": "Lyhytaikainen vieras pääoma",
+        "sv": "Kortfristigt främmande kapital"
+      },
+      { "L": "280*", "S": 2, "fi": "Joukkovelkakirjalainat", "sv": "Masskuldebrevslån" },
+      { "L": "281*", "S": 2, "fi": "Vaihtovelkakirjalainat", "sv": "Konvertibla lån" },
+      { "L": "282*", "S": 2, "fi": "Lainat rahoituslaitoksilta", "sv": "Lån från kreditinstitut" },
+      {
+        "L": "283*",
+        "S": 2,
+        "fi": "Takaisinlainat työeläkevakuutuslaitoksilta",
+        "sv": "Pensionslån"
+      },
+      { "L": "284*", "S": 2, "fi": "Saadut ennakot", "sv": "Erhållna förskott" },
+      { "L": "285*", "S": 2, "fi": "Ostovelat", "sv": "Leverantörsskulder" },
+      { "L": "286*", "S": 2, "fi": "Rahoitusvekselit", "sv": "Finansieringsväxlar" },
+      {
+        "L": "287*",
+        "S": 2,
+        "fi": "Velat saman konsernin yrityksille",
+        "sv": "Skulder till företag inom samma koncern"
+      },
+      {
+        "L": "288*",
+        "S": 2,
+        "fi": "Velat omistusyhteysyrityksille",
+        "sv": "Skulder till ägarintresseföretag"
+      },
+      { "L": "289 290..294*", "S": 2, "fi": "Muut velat", "sv": "Övriga skulder" },
+      { "L": "295..299*", "S": 2, "fi": "Siirtovelat", "sv": "Resultatregleringar" },
+      {
+        "L": "28..29==",
+        "S": 1,
+        "fi": "Lyhytaikainen vieras pääoma yhteensä",
+        "sv": "Kortfristigt främmande kapital sammanlagt"
+      },
+      {
+        "L": "26..29==",
+        "M": "bold",
+        "fi": "VIERAS PÄÄOMA YHTEENSÄ",
+        "sv": "FRÄMMANDE KAPITAL SAMMANLAGT"
+      },
+      { "L": "2==", "V": 1, "M": "bold", "fi": "VASTATTAVAA YHTEENSÄ", "sv": "PASSIVA SAMMANLAGT" }
+    ]
+  },
+  "tase/PMA": {
+    "nimi": { "fi": "Tase (mikroyritys)", "sv": "Balansräkning (mikroföretag)" },
+    "rivit": [
+      { "L": "", "M": "bold", "fi": "VASTAAVAA", "sv": "AKTIVA" },
+      { "L": "10..13 h", "V": 1, "M": "bold", "fi": "PYSYVÄT VASTAAVAT", "sv": "BESTÅENDE AKTIVA" },
+      { "L": "10*", "S": 1, "fi": "Aineettomat hyödykkeet", "sv": "Immateriella tillgångar" },
+      { "L": "11..12*", "S": 1, "fi": "Aineelliset hyödykkeet", "sv": "Materiella tillgångar" },
+      { "L": "13*", "S": 1, "fi": "Sijoitukset", "sv": "Placeringar" },
+      {
+        "L": "10..13==",
+        "M": "bold",
+        "fi": "PYSYVÄT VASTAAVAT YHTEENSÄ",
+        "sv": "BESTÅENDE AKTIVA SAMMANLAGT"
+      },
+      { "L": "14..19 h", "V": 1, "M": "bold", "fi": "VAIHTUVAT VASTAAVAT", "sv": "RÖRLIGA AKTIVA" },
+      { "L": "14*", "S": 1, "fi": "Vaihto-omaisuus", "sv": "Omsättningstillgångar" },
+      { "L": "15..17*", "S": 1, "fi": "Saamiset", "sv": "Fordringar" },
+      { "L": "18*", "S": 1, "fi": "Rahoitusarvopaperit", "sv": "Finansiella värdepapper" },
+      { "L": "19*", "S": 1, "fi": "Rahat ja pankkisaamiset", "sv": "Kassa och bank" },
+      {
+        "L": "14..19==",
+        "M": "bold",
+        "fi": "VAIHTUVAT VASTAAVAT YHTEENSÄ",
+        "sv": "RÖRLIGA AKTIVA SAMMANLAGT"
+      },
+      { "L": "1==", "V": 1, "M": "bold", "fi": "VASTAAVAA YHTEENSÄ", "sv": "AKTIVA SAMMANLAGT" },
+      { "L": "", "V": 2, "M": "bold", "fi": "VASTATTAVAA", "sv": "PASSIVA" },
+      { "L": "20..23 h", "V": 1, "M": "bold", "fi": "OMA PÄÄOMA", "sv": "EGET KAPITAL" },
+      {
+        "L": "200..201 21 23*",
+        "S": 1,
+        "fi": "Osake-, osuus- tai muu vastaava pääoma",
+        "sv": "Aktie-, andels- eller annat motsvarande kapital"
+      },
+      {
+        "L": "202..203 205 207*",
+        "S": 1,
+        "fi": "Muut sidotut rahastot",
+        "sv": "Övriga bundna fonder"
+      },
+      {
+        "L": "204*",
+        "S": 1,
+        "fi": "Sijoitetun vapaan oman pääoman rahasto",
+        "sv": "Fonden för inbetalt fritt eget kapital"
+      },
+      { "L": "206 208..209*", "S": 1, "fi": "Muut rahastot", "sv": "Övriga fonder" },
+      {
+        "L": "220..224*",
+        "S": 1,
+        "fi": "Edellisten tilikausien voitto (tappio)",
+        "sv": "Vinst (förlust) från tidigare räkenskapsperioder"
+      },
+      {
+        "L": "225..229*",
+        "S": 1,
+        "fi": "Tilikauden voitto (tappio)",
+        "sv": "Räkenskapsperiodens vinst (förlust)"
+      },
+      {
+        "L": "20..23==",
+        "M": "bold",
+        "fi": "OMA PÄÄOMA YHTEENSÄ",
+        "sv": "EGET KAPITAL SAMMANLAGT"
+      },
+      {
+        "L": "24*",
+        "V": 1,
+        "M": "bold",
+        "fi": "TILINPÄÄTÖSSIIRTOJEN KERTYMÄ",
+        "sv": "ACKUMULERADE BOKSLUTSDISPOSITIONER"
+      },
+      {
+        "L": "25*",
+        "V": 1,
+        "M": "bold",
+        "fi": "PAKOLLISET VARAUKSET",
+        "sv": "OBLIGATORISKA RESERVERINGAR"
+      },
+      { "L": "26..29 h", "V": 1, "M": "bold", "fi": "VIERAS PÄÄOMA", "sv": "FRÄMMANDE KAPITAL" },
+      {
+        "L": "26..27*",
+        "S": 1,
+        "fi": "Pitkäaikainen vieras pääoma",
+        "sv": "Långfristigt främmande kapital"
+      },
+      {
+        "L": "28..29*",
+        "S": 1,
+        "fi": "Lyhytaikainen vieras pääoma",
+        "sv": "Kortfristigt främmande kapital"
+      },
+      {
+        "L": "26..29==",
+        "M": "bold",
+        "fi": "VIERAS PÄÄOMA YHTEENSÄ",
+        "sv": "FRÄMMANDE KAPITAL SAMMANLAGT"
+      },
+      { "L": "2==", "V": 1, "M": "bold", "fi": "VASTATTAVAA YHTEENSÄ", "sv": "PASSIVA SAMMANLAGT" }
+    ]
+  }
+}

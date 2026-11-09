@@ -66,13 +66,13 @@ A JSON array in tree order: a heading comes before the accounts under it, and de
 - **Account:** `{ "numero": <4 digits>, "tyyppi": <type code>, "nimi": { "fi", "sv" }, …optional }`.
   - **Type codes** come from the `TYYPIT` table in `luonne.ts`. They drive the engine's behaviour (bank account, sales receivable, VAT receivable, …). Types marked `uniikki` must appear at most once.
   - **`laajuus` (1–6):** a width tag (1 short without inventory … 6 all accounts). Penni stores it but does not filter on it today; visibility comes from the book's `piilotilit` setting, built from `perustilit.json`. Set it sensibly (3 for ordinary accounts, 5 for group-company accounts) for Kitsas-compatible exports.
-  - **`alvlaji` + `alvprosentti`:** the default VAT treatment, as codes from `AlvKoodi` in `packages/engine/src/alv/koodit.ts` (e.g. domestic sales net `11`, purchases net `21`, EU goods `14`/`24`, EU services `15`/`25`, construction reverse charge `16`/`26`, no VAT `0`). The percent is the current general rate (25.5) or a reduced rate (14 / 10) where that is the typical use.
+  - **`alvlaji` + `alvprosentti`:** the default VAT treatment, as codes from `AlvKoodi` in `packages/engine/src/alv/koodit.ts` (e.g. domestic sales net `11`, purchases net `21`, EU goods `14`/`24`, EU services `15`/`25`, construction reverse charge `16`/`26`, no VAT `0`). The percent is the current general rate (25.5) or a reduced rate (13.5 from 1.1.2026; 10 for newspapers and periodicals) where that is the typical use.
   - **`erittely`:** balance-sheet itemisation in the tase-erittely (0 none, 1 per voucher, 2 per open item (erä), 3 per asset/item). Use 2 for receivables and payables, 3 for depreciable assets.
   - **`poistotili`:** for depreciable asset accounts, the depreciation expense account.
   - **`tasaerapoisto`:** straight-line depreciation in months.
   - **`menojaannospoisto`:** reducing-balance depreciation percent (machinery 25 %, buildings 4–7 %; see EVL 30–34 §).
   - **`muodot`:** a list of company-form codes (`tmi`, `oy`, `ay`, `ky`, `osk`) for an account that only applies to those forms, e.g. private-withdrawal accounts only for `tmi`, share capital for `oy`.
-  - **`ohje`:** a short help text `{ "fi" }` for the few accounts where the right use isn't obvious.
+  - **`ohje`:** a short help text (a plain Finnish string; the account editor reads a string) for the few accounts where the right use isn't obvious.
 - **Names:** Finnish is required. Swedish (`sv`) is welcome but optional; if you add it, write it yourself. A wrong Swedish name is worse than none.
 
 ### `raportit.json`

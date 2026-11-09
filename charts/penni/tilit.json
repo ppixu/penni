@@ -1,0 +1,3257 @@
+[
+  {
+    "numero": 1,
+    "tyyppi": "H1",
+    "nimi": {
+      "fi": "VASTAAVAA",
+      "sv": "AKTIVA"
+    }
+  },
+  {
+    "numero": 10,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Aineettomat hyödykkeet",
+      "sv": "Immateriella tillgångar"
+    }
+  },
+  {
+    "numero": 1000,
+    "tyyppi": "APT",
+    "nimi": {
+      "fi": "Kehittämismenot",
+      "sv": "Utvecklingsutgifter"
+    },
+    "tasaerapoisto": 60,
+    "poistotili": 6500,
+    "erittely": 3,
+    "laajuus": 4,
+    "ohje": "Aktivoidaan vain, jos menot todennäköisesti kerryttävät tuloa useana tilikautena (KPL 5:8)."
+  },
+  {
+    "numero": 1010,
+    "tyyppi": "APT",
+    "nimi": {
+      "fi": "Aineettomat oikeudet",
+      "sv": "Immateriella rättigheter"
+    },
+    "tasaerapoisto": 60,
+    "poistotili": 6500,
+    "erittely": 3,
+    "laajuus": 3,
+    "ohje": "Patentit, lisenssit, tavaramerkit ja pitkäaikaiset ohjelmistojen käyttöoikeudet."
+  },
+  {
+    "numero": 1020,
+    "tyyppi": "APT",
+    "nimi": {
+      "fi": "Liikearvo",
+      "sv": "Goodwill"
+    },
+    "tasaerapoisto": 120,
+    "poistotili": 6500,
+    "erittely": 3,
+    "laajuus": 4,
+    "ohje": "Poistetaan vaikutusaikanaan; ellei sitä voi luotettavasti arvioida, enintään 10 vuodessa (KPL 5:9)."
+  },
+  {
+    "numero": 1030,
+    "tyyppi": "APT",
+    "nimi": {
+      "fi": "Muut pitkävaikutteiset menot",
+      "sv": "Övriga utgifter med lång verkningstid"
+    },
+    "tasaerapoisto": 60,
+    "poistotili": 6500,
+    "erittely": 3,
+    "laajuus": 3,
+    "ohje": "Esim. vuokrahuoneiston perusparannukset. Poistoaika on enintään vuokrasopimuksen kesto."
+  },
+  {
+    "numero": 1090,
+    "tyyppi": "A",
+    "nimi": {
+      "fi": "Aineettomien hyödykkeiden ennakkomaksut",
+      "sv": "Förskottsbetalningar för immateriella tillgångar"
+    },
+    "erittely": 1,
+    "laajuus": 4
+  },
+  {
+    "numero": 11,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Maa-alueet, rakennukset ja rakennelmat",
+      "sv": "Mark, byggnader och konstruktioner"
+    }
+  },
+  {
+    "numero": 1100,
+    "tyyppi": "A",
+    "nimi": {
+      "fi": "Maa- ja vesialueet",
+      "sv": "Mark- och vattenområden"
+    },
+    "erittely": 3,
+    "laajuus": 4,
+    "ohje": "Maa-alueista ei tehdä poistoja."
+  },
+  {
+    "numero": 1110,
+    "tyyppi": "APM",
+    "nimi": {
+      "fi": "Tuotanto-, varasto- ja myymälärakennukset",
+      "sv": "Produktions-, lager- och butiksbyggnader"
+    },
+    "menojaannospoisto": 7,
+    "poistotili": 6510,
+    "erittely": 3,
+    "laajuus": 4,
+    "ohje": "Menojäännöspoisto enintään 7 % (EVL 34 §)."
+  },
+  {
+    "numero": 1120,
+    "tyyppi": "APM",
+    "nimi": {
+      "fi": "Toimisto- ja asuinrakennukset",
+      "sv": "Kontors- och bostadsbyggnader"
+    },
+    "menojaannospoisto": 4,
+    "poistotili": 6510,
+    "erittely": 3,
+    "laajuus": 4,
+    "ohje": "Menojäännöspoisto enintään 4 % (EVL 34 §)."
+  },
+  {
+    "numero": 1130,
+    "tyyppi": "APM",
+    "nimi": {
+      "fi": "Kevytrakenteiset rakennukset ja rakennelmat",
+      "sv": "Lätta byggnader och konstruktioner"
+    },
+    "menojaannospoisto": 20,
+    "poistotili": 6510,
+    "erittely": 3,
+    "laajuus": 4,
+    "ohje": "Menojäännöspoisto enintään 20 % (EVL 34 §)."
+  },
+  {
+    "numero": 12,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Koneet, kalusto ja muut aineelliset hyödykkeet",
+      "sv": "Maskiner, inventarier och övriga materiella tillgångar"
+    }
+  },
+  {
+    "numero": 1200,
+    "tyyppi": "APM",
+    "nimi": {
+      "fi": "Koneet ja laitteet",
+      "sv": "Maskiner och anläggningar"
+    },
+    "menojaannospoisto": 25,
+    "poistotili": 6520,
+    "erittely": 3,
+    "laajuus": 3,
+    "ohje": "Menojäännöspoisto enintään 25 % (EVL 30 §)."
+  },
+  {
+    "numero": 1210,
+    "tyyppi": "APM",
+    "nimi": {
+      "fi": "Tietokoneet ja IT-laitteet",
+      "sv": "Datorer och IT-utrustning"
+    },
+    "menojaannospoisto": 25,
+    "poistotili": 6520,
+    "erittely": 3,
+    "laajuus": 3
+  },
+  {
+    "numero": 1220,
+    "tyyppi": "APM",
+    "nimi": {
+      "fi": "Kalusteet",
+      "sv": "Möbler och inredning"
+    },
+    "menojaannospoisto": 25,
+    "poistotili": 6520,
+    "erittely": 3,
+    "laajuus": 3
+  },
+  {
+    "numero": 1230,
+    "tyyppi": "APM",
+    "nimi": {
+      "fi": "Henkilöautot",
+      "sv": "Personbilar"
+    },
+    "menojaannospoisto": 25,
+    "poistotili": 6520,
+    "erittely": 3,
+    "laajuus": 3,
+    "ohje": "Henkilöauton hankinnan arvonlisävero on vähennyskelpoinen vain erityistapauksissa (AVL 114 §)."
+  },
+  {
+    "numero": 1240,
+    "tyyppi": "APM",
+    "nimi": {
+      "fi": "Paketti- ja muut ajoneuvot",
+      "sv": "Paketbilar och övriga fordon"
+    },
+    "menojaannospoisto": 25,
+    "poistotili": 6520,
+    "erittely": 3,
+    "laajuus": 4
+  },
+  {
+    "numero": 1260,
+    "tyyppi": "A",
+    "nimi": {
+      "fi": "Muut aineelliset hyödykkeet",
+      "sv": "Övriga materiella tillgångar"
+    },
+    "erittely": 3,
+    "laajuus": 4,
+    "ohje": "Esim. taide-esineet, joista ei tehdä poistoja."
+  },
+  {
+    "numero": 1280,
+    "tyyppi": "A",
+    "nimi": {
+      "fi": "Ennakkomaksut ja keskeneräiset hankinnat",
+      "sv": "Förskottsbetalningar och pågående nyanläggningar"
+    },
+    "erittely": 1,
+    "laajuus": 4
+  },
+  {
+    "numero": 13,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Sijoitukset",
+      "sv": "Placeringar"
+    }
+  },
+  {
+    "numero": 1300,
+    "tyyppi": "A",
+    "nimi": {
+      "fi": "Osuudet saman konsernin yrityksissä",
+      "sv": "Andelar i företag inom samma koncern"
+    },
+    "erittely": 3,
+    "laajuus": 5
+  },
+  {
+    "numero": 1310,
+    "tyyppi": "AS",
+    "nimi": {
+      "fi": "Sijoitussaamiset saman konsernin yrityksiltä",
+      "sv": "Placeringsfordringar hos företag inom samma koncern"
+    },
+    "erittely": 2,
+    "laajuus": 5
+  },
+  {
+    "numero": 1320,
+    "tyyppi": "A",
+    "nimi": {
+      "fi": "Osuudet omistusyhteysyrityksissä",
+      "sv": "Andelar i ägarintresseföretag"
+    },
+    "erittely": 3,
+    "laajuus": 5
+  },
+  {
+    "numero": 1330,
+    "tyyppi": "AS",
+    "nimi": {
+      "fi": "Sijoitussaamiset omistusyhteysyrityksiltä",
+      "sv": "Placeringsfordringar hos ägarintresseföretag"
+    },
+    "erittely": 2,
+    "laajuus": 5
+  },
+  {
+    "numero": 1340,
+    "tyyppi": "A",
+    "nimi": {
+      "fi": "Muut osakkeet ja osuudet",
+      "sv": "Övriga aktier och andelar"
+    },
+    "erittely": 3,
+    "laajuus": 3,
+    "ohje": "Pitkäaikaiseen omistukseen hankitut, esim. osuuskunta- tai puhelinosuudet."
+  },
+  {
+    "numero": 1350,
+    "tyyppi": "AS",
+    "nimi": {
+      "fi": "Muut sijoitussaamiset",
+      "sv": "Övriga placeringsfordringar"
+    },
+    "erittely": 2,
+    "laajuus": 4,
+    "ohje": "Pitkäaikaiset saamiset, esim. vuokravakuudet."
+  },
+  {
+    "numero": 14,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Vaihto-omaisuus",
+      "sv": "Omsättningstillgångar"
+    }
+  },
+  {
+    "numero": 1400,
+    "tyyppi": "A",
+    "nimi": {
+      "fi": "Aineet ja tarvikkeet",
+      "sv": "Material och förnödenheter"
+    },
+    "erittely": 1,
+    "laajuus": 3
+  },
+  {
+    "numero": 1410,
+    "tyyppi": "A",
+    "nimi": {
+      "fi": "Keskeneräiset tuotteet",
+      "sv": "Varor under tillverkning"
+    },
+    "erittely": 1,
+    "laajuus": 4
+  },
+  {
+    "numero": 1420,
+    "tyyppi": "A",
+    "nimi": {
+      "fi": "Valmiit tuotteet",
+      "sv": "Färdiga produkter"
+    },
+    "erittely": 1,
+    "laajuus": 4
+  },
+  {
+    "numero": 1430,
+    "tyyppi": "A",
+    "nimi": {
+      "fi": "Kauppatavarat",
+      "sv": "Handelsvaror"
+    },
+    "erittely": 1,
+    "laajuus": 3
+  },
+  {
+    "numero": 1440,
+    "tyyppi": "A",
+    "nimi": {
+      "fi": "Muu vaihto-omaisuus",
+      "sv": "Övriga omsättningstillgångar"
+    },
+    "erittely": 1,
+    "laajuus": 4
+  },
+  {
+    "numero": 1450,
+    "tyyppi": "A",
+    "nimi": {
+      "fi": "Vaihto-omaisuuden ennakkomaksut",
+      "sv": "Förskottsbetalningar för omsättningstillgångar"
+    },
+    "erittely": 1,
+    "laajuus": 4
+  },
+  {
+    "numero": 15,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Pitkäaikaiset saamiset",
+      "sv": "Långfristiga fordringar"
+    }
+  },
+  {
+    "numero": 1500,
+    "tyyppi": "AS",
+    "nimi": {
+      "fi": "Pitkäaikaiset myyntisaamiset",
+      "sv": "Långfristiga kundfordringar"
+    },
+    "erittely": 2,
+    "laajuus": 4
+  },
+  {
+    "numero": 1510,
+    "tyyppi": "AS",
+    "nimi": {
+      "fi": "Pitkäaikaiset saamiset saman konsernin yrityksiltä",
+      "sv": "Långfristiga fordringar hos företag inom samma koncern"
+    },
+    "erittely": 2,
+    "laajuus": 5
+  },
+  {
+    "numero": 1520,
+    "tyyppi": "AS",
+    "nimi": {
+      "fi": "Pitkäaikaiset saamiset omistusyhteysyrityksiltä",
+      "sv": "Långfristiga fordringar hos ägarintresseföretag"
+    },
+    "erittely": 2,
+    "laajuus": 5
+  },
+  {
+    "numero": 1530,
+    "tyyppi": "AS",
+    "nimi": {
+      "fi": "Pitkäaikaiset lainasaamiset",
+      "sv": "Långfristiga lånefordringar"
+    },
+    "erittely": 2,
+    "laajuus": 4
+  },
+  {
+    "numero": 1540,
+    "tyyppi": "AS",
+    "nimi": {
+      "fi": "Muut pitkäaikaiset saamiset",
+      "sv": "Övriga långfristiga fordringar"
+    },
+    "erittely": 2,
+    "laajuus": 4
+  },
+  {
+    "numero": 1560,
+    "tyyppi": "AJ",
+    "nimi": {
+      "fi": "Pitkäaikaiset siirtosaamiset",
+      "sv": "Långfristiga resultatregleringar"
+    },
+    "erittely": 2,
+    "laajuus": 4
+  },
+  {
+    "numero": 16,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Lyhytaikaiset saamiset",
+      "sv": "Kortfristiga fordringar"
+    }
+  },
+  {
+    "numero": 1600,
+    "tyyppi": "AO",
+    "nimi": {
+      "fi": "Myyntisaamiset",
+      "sv": "Kundfordringar"
+    },
+    "erittely": 2,
+    "laajuus": 3
+  },
+  {
+    "numero": 1605,
+    "tyyppi": "AS",
+    "nimi": {
+      "fi": "Ennakkolaskujen saamiset",
+      "sv": "Fordringar på förskottsfakturor"
+    },
+    "erittely": 2,
+    "laajuus": 3,
+    "ohje": "Lähetettyjen ennakkolaskujen maksamattomat saamiset."
+  },
+  {
+    "numero": 1610,
+    "tyyppi": "AS",
+    "nimi": {
+      "fi": "Saamiset saman konsernin yrityksiltä",
+      "sv": "Fordringar hos företag inom samma koncern"
+    },
+    "erittely": 2,
+    "laajuus": 5
+  },
+  {
+    "numero": 1620,
+    "tyyppi": "AS",
+    "nimi": {
+      "fi": "Saamiset omistusyhteysyrityksiltä",
+      "sv": "Fordringar hos ägarintresseföretag"
+    },
+    "erittely": 2,
+    "laajuus": 5
+  },
+  {
+    "numero": 1630,
+    "tyyppi": "AS",
+    "nimi": {
+      "fi": "Lainasaamiset",
+      "sv": "Lånefordringar"
+    },
+    "erittely": 2,
+    "laajuus": 4
+  },
+  {
+    "numero": 1635,
+    "tyyppi": "AS",
+    "nimi": {
+      "fi": "Lainasaamiset osakkailta",
+      "sv": "Lånefordringar på delägare"
+    },
+    "erittely": 2,
+    "laajuus": 4,
+    "muodot": [
+      "oy"
+    ],
+    "ohje": "Osakaslaina. Huomaa osakeyhtiölain 13 luvun 10 §:n rajoitukset; laina verotetaan osakkaan pääomatulona (TVL 53 a §)."
+  },
+  {
+    "numero": 1640,
+    "tyyppi": "AS",
+    "nimi": {
+      "fi": "Muut saamiset",
+      "sv": "Övriga fordringar"
+    },
+    "erittely": 2,
+    "laajuus": 3
+  },
+  {
+    "numero": 1645,
+    "tyyppi": "AS",
+    "nimi": {
+      "fi": "Korttimaksujen saamiset",
+      "sv": "Fordringar på kortbetalningar"
+    },
+    "erittely": 2,
+    "laajuus": 3,
+    "ohje": "Kortti- ja verkkomaksut, joita maksunvälittäjä ei ole vielä tilittänyt."
+  },
+  {
+    "numero": 1650,
+    "tyyppi": "AS",
+    "nimi": {
+      "fi": "Palkkaennakot",
+      "sv": "Löneförskott"
+    },
+    "erittely": 2,
+    "laajuus": 4
+  },
+  {
+    "numero": 1690,
+    "tyyppi": "AS",
+    "nimi": {
+      "fi": "Maksamattomat osakkeet ja osuudet",
+      "sv": "Obetalda aktier och andelar"
+    },
+    "erittely": 2,
+    "laajuus": 4,
+    "muodot": [
+      "oy",
+      "osk"
+    ]
+  },
+  {
+    "numero": 17,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Vero- ja siirtosaamiset",
+      "sv": "Skattefordringar och resultatregleringar"
+    }
+  },
+  {
+    "numero": 1710,
+    "tyyppi": "AL",
+    "nimi": {
+      "fi": "Arvonlisäverosaatava",
+      "sv": "Mervärdesskattefordran"
+    },
+    "erittely": 1,
+    "laajuus": 3,
+    "ohje": "Ostojen vähennettävä arvonlisävero."
+  },
+  {
+    "numero": 1715,
+    "tyyppi": "ALM",
+    "nimi": {
+      "fi": "Maksuperusteisen arvonlisäveron kohdentamaton saatava",
+      "sv": "Ej fördelad fordran för betalningsbaserad mervärdesskatt"
+    },
+    "erittely": 1,
+    "laajuus": 4,
+    "ohje": "Maksuperusteisessa arvonlisäverotuksessa vähennys syntyy vasta maksupäivänä."
+  },
+  {
+    "numero": 1720,
+    "tyyppi": "AV",
+    "nimi": {
+      "fi": "Arvonlisäveron palautussaatava",
+      "sv": "Fordran på återbäring av mervärdesskatt"
+    },
+    "erittely": 1,
+    "laajuus": 3
+  },
+  {
+    "numero": 1730,
+    "tyyppi": "AS",
+    "nimi": {
+      "fi": "Muut verosaamiset",
+      "sv": "Övriga skattefordringar"
+    },
+    "erittely": 1,
+    "laajuus": 4,
+    "ohje": "Esim. OmaVeron ylijäämä tai liikaa maksetut verot."
+  },
+  {
+    "numero": 1750,
+    "tyyppi": "AJ",
+    "nimi": {
+      "fi": "Siirtosaamiset",
+      "sv": "Resultatregleringar"
+    },
+    "erittely": 2,
+    "laajuus": 3,
+    "ohje": "Tilikaudelle kuuluvat tulot, joita ei ole vielä saatu."
+  },
+  {
+    "numero": 1755,
+    "tyyppi": "AJ",
+    "nimi": {
+      "fi": "Ennakkoon maksetut kulut",
+      "sv": "Förutbetalda kostnader"
+    },
+    "erittely": 2,
+    "laajuus": 3,
+    "ohje": "Seuraavalle tilikaudelle kuuluvat, jo maksetut menot (esim. vuosimaksut)."
+  },
+  {
+    "numero": 1760,
+    "tyyppi": "AJ",
+    "nimi": {
+      "fi": "Tuloverojen siirtosaamiset",
+      "sv": "Resultatregleringar för inkomstskatter"
+    },
+    "erittely": 1,
+    "muodot": [
+      "oy",
+      "osk"
+    ],
+    "laajuus": 3
+  },
+  {
+    "numero": 18,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Rahoitusarvopaperit",
+      "sv": "Finansiella värdepapper"
+    }
+  },
+  {
+    "numero": 1800,
+    "tyyppi": "A",
+    "nimi": {
+      "fi": "Lyhytaikaiset osuudet saman konsernin yrityksissä",
+      "sv": "Kortfristiga andelar i företag inom samma koncern"
+    },
+    "erittely": 3,
+    "laajuus": 5
+  },
+  {
+    "numero": 1810,
+    "tyyppi": "A",
+    "nimi": {
+      "fi": "Pörssiosakkeet ja rahasto-osuudet",
+      "sv": "Börsaktier och fondandelar"
+    },
+    "erittely": 3,
+    "laajuus": 4
+  },
+  {
+    "numero": 1820,
+    "tyyppi": "A",
+    "nimi": {
+      "fi": "Muut arvopaperit",
+      "sv": "Övriga värdepapper"
+    },
+    "erittely": 3,
+    "laajuus": 4
+  },
+  {
+    "numero": 19,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Rahat ja pankkisaamiset",
+      "sv": "Kassa och bank"
+    }
+  },
+  {
+    "numero": 1920,
+    "tyyppi": "ARK",
+    "nimi": {
+      "fi": "Käteisvarat",
+      "sv": "Kassa"
+    },
+    "laajuus": 3
+  },
+  {
+    "numero": 1930,
+    "tyyppi": "ARP",
+    "nimi": {
+      "fi": "Pankkitili",
+      "sv": "Bankkonto"
+    },
+    "laajuus": 3
+  },
+  {
+    "numero": 1935,
+    "tyyppi": "ARP",
+    "nimi": {
+      "fi": "Toinen pankkitili",
+      "sv": "Annat bankkonto"
+    },
+    "laajuus": 4
+  },
+  {
+    "numero": 1940,
+    "tyyppi": "ARP",
+    "nimi": {
+      "fi": "Säästö- ja määräaikaistilit",
+      "sv": "Spar- och tidsbundna konton"
+    },
+    "laajuus": 4
+  },
+  {
+    "numero": 1960,
+    "tyyppi": "A",
+    "nimi": {
+      "fi": "Maksupalvelujen saldot",
+      "sv": "Saldon hos betaltjänster"
+    },
+    "laajuus": 4,
+    "ohje": "Verkkomaksupalveluun kertyneet varat, joita ei ole vielä siirretty pankkitilille."
+  },
+  {
+    "numero": 1980,
+    "tyyppi": "A",
+    "nimi": {
+      "fi": "Omien tilien välinen siirto",
+      "sv": "Överföring mellan egna konton"
+    },
+    "laajuus": 4,
+    "ohje": "Välitili, kun siirto lähtee ja saapuu eri päivinä. Saldon pitäisi olla nolla."
+  },
+  {
+    "numero": 2,
+    "tyyppi": "H1",
+    "nimi": {
+      "fi": "VASTATTAVAA",
+      "sv": "PASSIVA"
+    }
+  },
+  {
+    "numero": 20,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Yhtiön pääomat ja rahastot",
+      "sv": "Bolagets kapital och fonder"
+    }
+  },
+  {
+    "numero": 2000,
+    "tyyppi": "B",
+    "nimi": {
+      "fi": "Osakepääoma",
+      "sv": "Aktiekapital"
+    },
+    "muodot": [
+      "oy"
+    ],
+    "laajuus": 3
+  },
+  {
+    "numero": 2005,
+    "tyyppi": "B",
+    "nimi": {
+      "fi": "Osuuspääoma",
+      "sv": "Andelskapital"
+    },
+    "muodot": [
+      "osk"
+    ],
+    "laajuus": 3
+  },
+  {
+    "numero": 2020,
+    "tyyppi": "B",
+    "nimi": {
+      "fi": "Ylikurssirahasto",
+      "sv": "Överkursfond"
+    },
+    "muodot": [
+      "oy"
+    ],
+    "laajuus": 4
+  },
+  {
+    "numero": 2030,
+    "tyyppi": "B",
+    "nimi": {
+      "fi": "Arvonkorotusrahasto",
+      "sv": "Uppskrivningsfond"
+    },
+    "laajuus": 4
+  },
+  {
+    "numero": 2040,
+    "tyyppi": "B",
+    "nimi": {
+      "fi": "Sijoitetun vapaan oman pääoman rahasto",
+      "sv": "Fonden för inbetalt fritt eget kapital"
+    },
+    "muodot": [
+      "oy"
+    ],
+    "laajuus": 3
+  },
+  {
+    "numero": 2050,
+    "tyyppi": "B",
+    "nimi": {
+      "fi": "Vararahasto",
+      "sv": "Reservfond"
+    },
+    "muodot": [
+      "oy",
+      "osk"
+    ],
+    "laajuus": 4
+  },
+  {
+    "numero": 2060,
+    "tyyppi": "B",
+    "nimi": {
+      "fi": "Yhtiöjärjestyksen tai sääntöjen mukaiset rahastot",
+      "sv": "Fonder enligt bolagsordningen eller stadgarna"
+    },
+    "laajuus": 4
+  },
+  {
+    "numero": 2070,
+    "tyyppi": "B",
+    "nimi": {
+      "fi": "Käyvän arvon rahasto",
+      "sv": "Fond för verkligt värde"
+    },
+    "laajuus": 4
+  },
+  {
+    "numero": 2080,
+    "tyyppi": "B",
+    "nimi": {
+      "fi": "Muut rahastot",
+      "sv": "Övriga fonder"
+    },
+    "laajuus": 4
+  },
+  {
+    "numero": 21,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Pääomapanokset ja yksityistilit",
+      "sv": "Kapitalinsatser och privatkonton"
+    }
+  },
+  {
+    "numero": 2100,
+    "tyyppi": "B",
+    "nimi": {
+      "fi": "Peruspääoma",
+      "sv": "Grundkapital"
+    },
+    "muodot": [
+      "tmi"
+    ],
+    "laajuus": 3,
+    "ohje": "Toiminimen oma pääoma tilikauden alussa. Yksityistilit päätetään tälle tilille tilikauden lopussa."
+  },
+  {
+    "numero": 2110,
+    "tyyppi": "BY",
+    "nimi": {
+      "fi": "Yksityisotot: rahat",
+      "sv": "Privatuttag: pengar"
+    },
+    "muodot": [
+      "tmi"
+    ],
+    "laajuus": 3,
+    "ohje": "Yrityksen rahat, jotka yrittäjä siirtää tai käyttää omiin tarpeisiinsa."
+  },
+  {
+    "numero": 2112,
+    "tyyppi": "BY",
+    "nimi": {
+      "fi": "Yksityisotot: tavarat ja palvelut",
+      "sv": "Privatuttag: varor och tjänster"
+    },
+    "muodot": [
+      "tmi"
+    ],
+    "laajuus": 3,
+    "ohje": "Yrityksen tavarat ja palvelut yrittäjän omaan käyttöön. Oman käytön arvonlisävero on maksettava."
+  },
+  {
+    "numero": 2114,
+    "tyyppi": "BY",
+    "nimi": {
+      "fi": "Yksityisotot: yksityiskäytön osuudet",
+      "sv": "Privatuttag: privat användning"
+    },
+    "muodot": [
+      "tmi"
+    ],
+    "laajuus": 3,
+    "ohje": "Esim. yrityksen auton tai puhelimen yksityiskäytön osuus."
+  },
+  {
+    "numero": 2116,
+    "tyyppi": "BY",
+    "nimi": {
+      "fi": "Yksityisotot: verot ja maksut",
+      "sv": "Privatuttag: skatter och avgifter"
+    },
+    "muodot": [
+      "tmi"
+    ],
+    "laajuus": 3,
+    "ohje": "Yrittäjän omat ennakkoverot ja muut yksityiset maksut yrityksen tililtä."
+  },
+  {
+    "numero": 2130,
+    "tyyppi": "BY",
+    "nimi": {
+      "fi": "Yksityissijoitukset: rahat",
+      "sv": "Privatinsättningar: pengar"
+    },
+    "muodot": [
+      "tmi"
+    ],
+    "laajuus": 3,
+    "ohje": "Yrittäjän omat rahat, jotka siirretään yrityksen käyttöön."
+  },
+  {
+    "numero": 2132,
+    "tyyppi": "BY",
+    "nimi": {
+      "fi": "Yksityissijoitukset: omaisuus ja maksetut kulut",
+      "sv": "Privatinsättningar: egendom och betalda kostnader"
+    },
+    "muodot": [
+      "tmi"
+    ],
+    "laajuus": 3,
+    "ohje": "Yritykseen siirretty yksityisomaisuus ja omilla varoilla maksetut yrityksen menot."
+  },
+  {
+    "numero": 2150,
+    "tyyppi": "B",
+    "nimi": {
+      "fi": "Yhtiömiesten pääomapanokset",
+      "sv": "Bolagsmännens kapitalinsatser"
+    },
+    "muodot": [
+      "ay",
+      "ky"
+    ],
+    "laajuus": 3
+  },
+  {
+    "numero": 2155,
+    "tyyppi": "B",
+    "nimi": {
+      "fi": "Äänettömien yhtiömiesten pääomapanokset",
+      "sv": "Tysta bolagsmäns kapitalinsatser"
+    },
+    "muodot": [
+      "ky"
+    ],
+    "laajuus": 3
+  },
+  {
+    "numero": 2160,
+    "tyyppi": "BY",
+    "nimi": {
+      "fi": "Yhtiömiesten yksityisotot",
+      "sv": "Bolagsmännens privatuttag"
+    },
+    "muodot": [
+      "ay",
+      "ky"
+    ],
+    "laajuus": 3
+  },
+  {
+    "numero": 2165,
+    "tyyppi": "BY",
+    "nimi": {
+      "fi": "Yhtiömiesten yksityissijoitukset",
+      "sv": "Bolagsmännens privatinsättningar"
+    },
+    "muodot": [
+      "ay",
+      "ky"
+    ],
+    "laajuus": 3
+  },
+  {
+    "numero": 22,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Tilikausien tulokset",
+      "sv": "Räkenskapsperiodernas resultat"
+    }
+  },
+  {
+    "numero": 2200,
+    "tyyppi": "BE",
+    "nimi": {
+      "fi": "Edellisten tilikausien voitto (tappio)",
+      "sv": "Vinst (förlust) från tidigare räkenskapsperioder"
+    },
+    "laajuus": 3,
+    "ohje": "Aiempien tilikausien tulos lasketaan tälle tilille automaattisesti."
+  },
+  {
+    "numero": 2210,
+    "tyyppi": "B",
+    "nimi": {
+      "fi": "Jaetut osingot",
+      "sv": "Utdelningar"
+    },
+    "muodot": [
+      "oy",
+      "osk"
+    ],
+    "laajuus": 3,
+    "ohje": "Yhtiökokouksen päättämä voitonjako; vähentää edellisten tilikausien voittoa."
+  },
+  {
+    "numero": 2250,
+    "tyyppi": "T",
+    "nimi": {
+      "fi": "Tilikauden voitto (tappio)",
+      "sv": "Räkenskapsperiodens vinst (förlust)"
+    },
+    "laajuus": 3,
+    "ohje": "Lasketaan tuloslaskelmasta; tälle tilille ei kirjata."
+  },
+  {
+    "numero": 24,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Tilinpäätössiirtojen kertymä",
+      "sv": "Ackumulerade bokslutsdispositioner"
+    }
+  },
+  {
+    "numero": 2400,
+    "tyyppi": "B",
+    "nimi": {
+      "fi": "Poistoero",
+      "sv": "Avskrivningsdifferens"
+    },
+    "laajuus": 4,
+    "ohje": "Verotuksessa tehtyjen ja suunnitelman mukaisten poistojen kertynyt erotus."
+  },
+  {
+    "numero": 2410,
+    "tyyppi": "B",
+    "nimi": {
+      "fi": "Verotusperusteiset varaukset",
+      "sv": "Frivilliga reserver"
+    },
+    "laajuus": 4,
+    "ohje": "Esim. jälleenhankintavaraus (EVL 43 §)."
+  },
+  {
+    "numero": 25,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Pakolliset varaukset",
+      "sv": "Obligatoriska reserveringar"
+    }
+  },
+  {
+    "numero": 2500,
+    "tyyppi": "B",
+    "nimi": {
+      "fi": "Eläkevaraukset",
+      "sv": "Pensionsreserveringar"
+    },
+    "laajuus": 4
+  },
+  {
+    "numero": 2510,
+    "tyyppi": "B",
+    "nimi": {
+      "fi": "Verovaraukset",
+      "sv": "Skattereserveringar"
+    },
+    "laajuus": 4
+  },
+  {
+    "numero": 2520,
+    "tyyppi": "B",
+    "nimi": {
+      "fi": "Takuuvaraukset",
+      "sv": "Garantireserveringar"
+    },
+    "laajuus": 4
+  },
+  {
+    "numero": 2530,
+    "tyyppi": "B",
+    "nimi": {
+      "fi": "Muut pakolliset varaukset",
+      "sv": "Övriga obligatoriska reserveringar"
+    },
+    "laajuus": 4
+  },
+  {
+    "numero": 26,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Pitkäaikainen vieras pääoma",
+      "sv": "Långfristigt främmande kapital"
+    }
+  },
+  {
+    "numero": 2600,
+    "tyyppi": "BS",
+    "nimi": {
+      "fi": "Joukkovelkakirjalainat",
+      "sv": "Masskuldebrevslån"
+    },
+    "erittely": 2,
+    "laajuus": 4
+  },
+  {
+    "numero": 2610,
+    "tyyppi": "BS",
+    "nimi": {
+      "fi": "Vaihtovelkakirjalainat",
+      "sv": "Konvertibla lån"
+    },
+    "erittely": 2,
+    "laajuus": 4,
+    "muodot": [
+      "oy"
+    ]
+  },
+  {
+    "numero": 2620,
+    "tyyppi": "BS",
+    "nimi": {
+      "fi": "Pitkäaikaiset lainat rahoituslaitoksilta",
+      "sv": "Långfristiga lån från kreditinstitut"
+    },
+    "erittely": 2,
+    "laajuus": 3
+  },
+  {
+    "numero": 2630,
+    "tyyppi": "BS",
+    "nimi": {
+      "fi": "Takaisinlainat työeläkevakuutuslaitoksilta",
+      "sv": "Pensionslån"
+    },
+    "erittely": 2,
+    "laajuus": 4
+  },
+  {
+    "numero": 2670,
+    "tyyppi": "BS",
+    "nimi": {
+      "fi": "Pitkäaikaiset velat saman konsernin yrityksille",
+      "sv": "Långfristiga skulder till företag inom samma koncern"
+    },
+    "erittely": 2,
+    "laajuus": 5
+  },
+  {
+    "numero": 2680,
+    "tyyppi": "BS",
+    "nimi": {
+      "fi": "Pitkäaikaiset velat omistusyhteysyrityksille",
+      "sv": "Långfristiga skulder till ägarintresseföretag"
+    },
+    "erittely": 2,
+    "laajuus": 5
+  },
+  {
+    "numero": 2690,
+    "tyyppi": "BS",
+    "nimi": {
+      "fi": "Muut pitkäaikaiset velat",
+      "sv": "Övriga långfristiga skulder"
+    },
+    "erittely": 2,
+    "laajuus": 4
+  },
+  {
+    "numero": 2695,
+    "tyyppi": "BS",
+    "nimi": {
+      "fi": "Pitkäaikaiset lainat osakkailta ja yhtiömiehiltä",
+      "sv": "Långfristiga lån från delägare och bolagsmän"
+    },
+    "erittely": 2,
+    "laajuus": 4,
+    "muodot": [
+      "oy",
+      "osk",
+      "ay",
+      "ky"
+    ]
+  },
+  {
+    "numero": 27,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Pitkäaikaiset siirtovelat",
+      "sv": "Långfristiga resultatregleringar"
+    }
+  },
+  {
+    "numero": 2700,
+    "tyyppi": "BJ",
+    "nimi": {
+      "fi": "Pitkäaikaiset siirtovelat",
+      "sv": "Långfristiga resultatregleringar"
+    },
+    "erittely": 2,
+    "laajuus": 4
+  },
+  {
+    "numero": 28,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Lyhytaikaiset lainat ja ostovelat",
+      "sv": "Kortfristiga lån och leverantörsskulder"
+    }
+  },
+  {
+    "numero": 2820,
+    "tyyppi": "BS",
+    "nimi": {
+      "fi": "Lainat rahoituslaitoksilta",
+      "sv": "Lån från kreditinstitut"
+    },
+    "erittely": 2,
+    "laajuus": 3,
+    "ohje": "Lyhytaikaiset lainat sekä pitkäaikaisten lainojen seuraavan vuoden lyhennykset."
+  },
+  {
+    "numero": 2825,
+    "tyyppi": "BSP",
+    "nimi": {
+      "fi": "Tililimiitti",
+      "sv": "Checkkredit"
+    },
+    "erittely": 1,
+    "laajuus": 4
+  },
+  {
+    "numero": 2840,
+    "tyyppi": "BS",
+    "nimi": {
+      "fi": "Saadut ennakot",
+      "sv": "Erhållna förskott"
+    },
+    "erittely": 2,
+    "laajuus": 3,
+    "ohje": "Asiakkailta saadut ennakkomaksut ennen toimitusta."
+  },
+  {
+    "numero": 2850,
+    "tyyppi": "BO",
+    "nimi": {
+      "fi": "Ostovelat",
+      "sv": "Leverantörsskulder"
+    },
+    "erittely": 2,
+    "laajuus": 3
+  },
+  {
+    "numero": 2860,
+    "tyyppi": "BS",
+    "nimi": {
+      "fi": "Rahoitusvekselit",
+      "sv": "Finansieringsväxlar"
+    },
+    "erittely": 2,
+    "laajuus": 4
+  },
+  {
+    "numero": 2870,
+    "tyyppi": "BS",
+    "nimi": {
+      "fi": "Velat saman konsernin yrityksille",
+      "sv": "Skulder till företag inom samma koncern"
+    },
+    "erittely": 2,
+    "laajuus": 5
+  },
+  {
+    "numero": 2880,
+    "tyyppi": "BS",
+    "nimi": {
+      "fi": "Velat omistusyhteysyrityksille",
+      "sv": "Skulder till ägarintresseföretag"
+    },
+    "erittely": 2,
+    "laajuus": 5
+  },
+  {
+    "numero": 2890,
+    "tyyppi": "BS",
+    "nimi": {
+      "fi": "Muut velat",
+      "sv": "Övriga skulder"
+    },
+    "erittely": 2,
+    "laajuus": 3
+  },
+  {
+    "numero": 2892,
+    "tyyppi": "BSP",
+    "nimi": {
+      "fi": "Luottokorttivelka",
+      "sv": "Kreditkortsskuld"
+    },
+    "erittely": 1,
+    "laajuus": 3,
+    "ohje": "Yrityksen luottokortilla maksetut ostot, kunnes kortin lasku maksetaan."
+  },
+  {
+    "numero": 2894,
+    "tyyppi": "BS",
+    "nimi": {
+      "fi": "Velat osakkaille ja yhtiömiehille",
+      "sv": "Skulder till delägare och bolagsmän"
+    },
+    "erittely": 2,
+    "muodot": [
+      "oy",
+      "osk",
+      "ay",
+      "ky"
+    ],
+    "laajuus": 3,
+    "ohje": "Esim. osakkaan omilla varoillaan maksamat yhtiön kulut."
+  },
+  {
+    "numero": 29,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Vero-, palkka- ja siirtovelat",
+      "sv": "Skatte- och löneskulder samt resultatregleringar"
+    }
+  },
+  {
+    "numero": 2900,
+    "tyyppi": "BL",
+    "nimi": {
+      "fi": "Arvonlisäverovelka",
+      "sv": "Mervärdesskatteskuld"
+    },
+    "erittely": 1,
+    "laajuus": 3,
+    "ohje": "Myynnin arvonlisävero."
+  },
+  {
+    "numero": 2905,
+    "tyyppi": "BLM",
+    "nimi": {
+      "fi": "Maksuperusteisen arvonlisäveron kohdentamaton velka",
+      "sv": "Ej fördelad skuld för betalningsbaserad mervärdesskatt"
+    },
+    "erittely": 1,
+    "laajuus": 4,
+    "ohje": "Maksuperusteisessa arvonlisäverotuksessa vero syntyy vasta maksupäivänä."
+  },
+  {
+    "numero": 2910,
+    "tyyppi": "BS",
+    "nimi": {
+      "fi": "Tilitettävä arvonlisävero",
+      "sv": "Mervärdesskatt att betala"
+    },
+    "erittely": 1,
+    "laajuus": 3,
+    "ohje": "Kauden arvonlisäveron maksettava määrä, kunnes se maksetaan OmaVeroon."
+  },
+  {
+    "numero": 2915,
+    "tyyppi": "BS",
+    "nimi": {
+      "fi": "Ennakkolaskujen arvonlisävero",
+      "sv": "Mervärdesskatt på förskottsfakturor"
+    },
+    "erittely": 2,
+    "laajuus": 4
+  },
+  {
+    "numero": 2920,
+    "tyyppi": "BV",
+    "nimi": {
+      "fi": "Oma-aloitteiset verot",
+      "sv": "Skatter på eget initiativ"
+    },
+    "erittely": 1,
+    "laajuus": 3,
+    "ohje": "Palkoista pidätetyt ennakonpidätykset ja lähdeverot sekä työnantajan sairausvakuutusmaksu."
+  },
+  {
+    "numero": 2930,
+    "tyyppi": "BS",
+    "nimi": {
+      "fi": "TyEL-maksuvelka",
+      "sv": "ArPL-avgiftsskuld"
+    },
+    "erittely": 1,
+    "laajuus": 3
+  },
+  {
+    "numero": 2935,
+    "tyyppi": "BS",
+    "nimi": {
+      "fi": "Työttömyysvakuutusmaksuvelka",
+      "sv": "Skuld för arbetslöshetsförsäkringsavgifter"
+    },
+    "erittely": 1,
+    "laajuus": 3
+  },
+  {
+    "numero": 2940,
+    "tyyppi": "BS",
+    "nimi": {
+      "fi": "Maksamattomat palkat",
+      "sv": "Obetalda löner"
+    },
+    "erittely": 2,
+    "laajuus": 4
+  },
+  {
+    "numero": 2945,
+    "tyyppi": "BS",
+    "nimi": {
+      "fi": "Muut palkoista tehdyt pidätykset",
+      "sv": "Övriga innehållningar från löner"
+    },
+    "erittely": 2,
+    "laajuus": 4,
+    "ohje": "Esim. ammattiliiton jäsenmaksut ja ulosmittaukset, jotka tilitetään edelleen."
+  },
+  {
+    "numero": 2948,
+    "tyyppi": "BS",
+    "nimi": {
+      "fi": "Pankkikorttiostojen selvittely",
+      "sv": "Avräkning för bankkortsköp"
+    },
+    "erittely": 1,
+    "laajuus": 4,
+    "ohje": "Välitili pankkikorttiostoille, jotka veloitetaan tililtä myöhemmin."
+  },
+  {
+    "numero": 2950,
+    "tyyppi": "BJ",
+    "nimi": {
+      "fi": "Siirtovelat",
+      "sv": "Resultatregleringar"
+    },
+    "erittely": 2,
+    "laajuus": 3,
+    "ohje": "Tilikaudelle kuuluvat menot, joita ei ole vielä maksettu."
+  },
+  {
+    "numero": 2955,
+    "tyyppi": "BJ",
+    "nimi": {
+      "fi": "Lomapalkkavelka",
+      "sv": "Semesterlöneskuld"
+    },
+    "erittely": 1,
+    "laajuus": 3
+  },
+  {
+    "numero": 2960,
+    "tyyppi": "BJ",
+    "nimi": {
+      "fi": "Henkilösivukulujen siirtovelat",
+      "sv": "Resultatregleringar för lönebikostnader"
+    },
+    "erittely": 1,
+    "laajuus": 4
+  },
+  {
+    "numero": 2965,
+    "tyyppi": "BJ",
+    "nimi": {
+      "fi": "Tuloverovelka",
+      "sv": "Inkomstskatteskuld"
+    },
+    "erittely": 1,
+    "muodot": [
+      "oy",
+      "osk"
+    ],
+    "laajuus": 3
+  },
+  {
+    "numero": 2970,
+    "tyyppi": "BJ",
+    "nimi": {
+      "fi": "Ennakkoon saadut tulot",
+      "sv": "Förutbetalda intäkter"
+    },
+    "erittely": 2,
+    "laajuus": 4,
+    "ohje": "Saadut maksut, jotka kuuluvat seuraavan tilikauden tuloihin."
+  },
+  {
+    "numero": 3,
+    "tyyppi": "H1",
+    "nimi": {
+      "fi": "Liikevaihto ja liiketoiminnan muut tuotot",
+      "sv": "Omsättning och övriga rörelseintäkter"
+    }
+  },
+  {
+    "numero": 30,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Kotimaan myynti",
+      "sv": "Inhemsk försäljning"
+    }
+  },
+  {
+    "numero": 3010,
+    "tyyppi": "CL",
+    "nimi": {
+      "fi": "Myynti 25,5 %",
+      "sv": "Försäljning 25,5 %"
+    },
+    "alvlaji": 11,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 3020,
+    "tyyppi": "CL",
+    "nimi": {
+      "fi": "Myynti 13,5 %",
+      "sv": "Försäljning 13,5 %"
+    },
+    "alvlaji": 11,
+    "alvprosentti": 13.5,
+    "laajuus": 3,
+    "ohje": "Elintarvikkeet, ravintola- ja ateriapalvelut, kirjat, lääkkeet, henkilökuljetukset, majoitus sekä liikunta- ja kulttuuripalvelut."
+  },
+  {
+    "numero": 3030,
+    "tyyppi": "CL",
+    "nimi": {
+      "fi": "Myynti 10 %",
+      "sv": "Försäljning 10 %"
+    },
+    "alvlaji": 11,
+    "alvprosentti": 10,
+    "laajuus": 3,
+    "ohje": "Sanoma- ja aikakauslehdet."
+  },
+  {
+    "numero": 3040,
+    "tyyppi": "CLZ",
+    "nimi": {
+      "fi": "Arvonlisäverosta vapautettu myynti",
+      "sv": "Momsfri försäljning"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 3,
+    "ohje": "Esim. terveyden- ja sairaanhoito, sosiaalihuolto, koulutus sekä vähäisen toiminnan myynti (AVL 3 §)."
+  },
+  {
+    "numero": 3050,
+    "tyyppi": "CL",
+    "nimi": {
+      "fi": "Rakentamispalvelujen myynti, käännetty verovelvollisuus",
+      "sv": "Försäljning av byggtjänster, omvänd skattskyldighet"
+    },
+    "alvlaji": 16,
+    "alvprosentti": 0,
+    "laajuus": 3,
+    "ohje": "Ostaja maksaa veron (AVL 8 c §). Laskuun merkintä käännetystä verovelvollisuudesta."
+  },
+  {
+    "numero": 3060,
+    "tyyppi": "CL",
+    "nimi": {
+      "fi": "Marginaaliverollinen myynti",
+      "sv": "Marginalbeskattad försäljning"
+    },
+    "alvlaji": 13,
+    "alvprosentti": 25.5,
+    "laajuus": 4,
+    "ohje": "Käytettyjen tavaroiden, taide-esineiden ja antiikin voittomarginaalijärjestelmä."
+  },
+  {
+    "numero": 3080,
+    "tyyppi": "CL",
+    "nimi": {
+      "fi": "Myynnin oikaisuerät",
+      "sv": "Rättelseposter till försäljningen"
+    },
+    "alvlaji": 11,
+    "alvprosentti": 25.5,
+    "laajuus": 3,
+    "ohje": "Jälkikäteen myönnetyt alennukset ja hyvitykset. Käytä alkuperäisen myynnin verokantaa."
+  },
+  {
+    "numero": 3085,
+    "tyyppi": "CL",
+    "nimi": {
+      "fi": "Luottotappiot",
+      "sv": "Kreditförluster"
+    },
+    "alvlaji": 11,
+    "alvprosentti": 25.5,
+    "laajuus": 3,
+    "ohje": "Lopullisesti saamatta jääneet myyntisaamiset. Myynnin veron saa oikaista (AVL 78 §)."
+  },
+  {
+    "numero": 31,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "EU-myynti ja vienti",
+      "sv": "EU-försäljning och export"
+    }
+  },
+  {
+    "numero": 3100,
+    "tyyppi": "CL",
+    "nimi": {
+      "fi": "Tavaroiden yhteisömyynti",
+      "sv": "Gemenskapsförsäljning av varor"
+    },
+    "alvlaji": 14,
+    "alvprosentti": 0,
+    "laajuus": 3,
+    "ohje": "Myynti arvonlisäverovelvolliselle ostajalle toiseen EU-maahan. Ilmoitetaan myös yhteenvetoilmoituksella."
+  },
+  {
+    "numero": 3110,
+    "tyyppi": "CL",
+    "nimi": {
+      "fi": "Palvelujen myynti muihin EU-maihin",
+      "sv": "Försäljning av tjänster till andra EU-länder"
+    },
+    "alvlaji": 15,
+    "alvprosentti": 0,
+    "laajuus": 3,
+    "ohje": "Ostaja maksaa veron omassa maassaan. Ilmoitetaan myös yhteenvetoilmoituksella."
+  },
+  {
+    "numero": 3120,
+    "tyyppi": "CL",
+    "nimi": {
+      "fi": "Vienti EU:n ulkopuolelle",
+      "sv": "Export utanför EU"
+    },
+    "alvlaji": 19,
+    "alvprosentti": 0,
+    "laajuus": 3,
+    "ohje": "Tavaroiden vienti sekä palvelut, joiden myyntimaa ei ole Suomi."
+  },
+  {
+    "numero": 3130,
+    "tyyppi": "CL",
+    "nimi": {
+      "fi": "Etämyynti EU-kuluttajille (OSS)",
+      "sv": "Distansförsäljning till konsumenter i EU (OSS)"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 4,
+    "ohje": "Ostajan maan arvonlisävero ilmoitetaan unionin erityisjärjestelmässä (OSS), ei kausiveroilmoituksella."
+  },
+  {
+    "numero": 32,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Valmiiden ja keskeneräisten tuotteiden varastojen muutos",
+      "sv": "Förändring av lager av färdiga varor och varor under tillverkning"
+    }
+  },
+  {
+    "numero": 3200,
+    "tyyppi": "C",
+    "nimi": {
+      "fi": "Valmiiden ja keskeneräisten tuotteiden varastojen muutos",
+      "sv": "Förändring av lager av färdiga varor och varor under tillverkning"
+    },
+    "laajuus": 4
+  },
+  {
+    "numero": 33,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Valmistus omaan käyttöön",
+      "sv": "Tillverkning för eget bruk"
+    }
+  },
+  {
+    "numero": 3300,
+    "tyyppi": "C",
+    "nimi": {
+      "fi": "Valmistus omaan käyttöön",
+      "sv": "Tillverkning för eget bruk"
+    },
+    "laajuus": 4,
+    "ohje": "Itse valmistettujen pysyvien vastaavien hyödykkeiden aktivoidut kulut."
+  },
+  {
+    "numero": 34,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Liiketoiminnan muut tuotot",
+      "sv": "Övriga rörelseintäkter"
+    }
+  },
+  {
+    "numero": 3400,
+    "tyyppi": "CZ",
+    "nimi": {
+      "fi": "Avustukset ja tuet",
+      "sv": "Bidrag och stöd"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 3,
+    "ohje": "Yritystuet ja -avustukset. Yrittäjän starttiraha on yrittäjän henkilökohtaista tuloa, ei yrityksen tuottoa."
+  },
+  {
+    "numero": 3410,
+    "tyyppi": "C",
+    "nimi": {
+      "fi": "Vuokratuotot",
+      "sv": "Hyresintäkter"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 4,
+    "ohje": "Kiinteistön vuokra on verotonta, ellei vuokranantaja ole hakeutunut verovelvolliseksi (AVL 30 §)."
+  },
+  {
+    "numero": 3420,
+    "tyyppi": "C",
+    "nimi": {
+      "fi": "Käyttöomaisuuden myyntivoitot",
+      "sv": "Försäljningsvinster på anläggningstillgångar"
+    },
+    "alvlaji": 11,
+    "alvprosentti": 25.5,
+    "laajuus": 4,
+    "ohje": "Myyntihinnan ja poistamatta olevan hankintamenon erotus."
+  },
+  {
+    "numero": 3430,
+    "tyyppi": "C",
+    "nimi": {
+      "fi": "Vakuutus- ja vahingonkorvaukset",
+      "sv": "Försäkrings- och skadeersättningar"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 3
+  },
+  {
+    "numero": 3440,
+    "tyyppi": "C",
+    "nimi": {
+      "fi": "Maksumuistutusmaksut",
+      "sv": "Påminnelseavgifter"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 3,
+    "ohje": "Asiakkailta perityt maksumuistutusten kulut."
+  },
+  {
+    "numero": 3450,
+    "tyyppi": "CZ",
+    "nimi": {
+      "fi": "Arvonlisäveron alarajahuojennus"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 4,
+    "ohje": "Huojennus poistui 1.1.2025. Tili on vuoden 2024 ja sitä aiempien huojennusten kirjaamista varten."
+  },
+  {
+    "numero": 3490,
+    "tyyppi": "C",
+    "nimi": {
+      "fi": "Muut liiketoiminnan tuotot",
+      "sv": "Övriga intäkter"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 3
+  },
+  {
+    "numero": 4,
+    "tyyppi": "H1",
+    "nimi": {
+      "fi": "Materiaalit ja palvelut",
+      "sv": "Material och tjänster"
+    }
+  },
+  {
+    "numero": 40,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Ostot tilikauden aikana",
+      "sv": "Inköp under räkenskapsperioden"
+    }
+  },
+  {
+    "numero": 4010,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Aine- ja tavaraostot 25,5 %",
+      "sv": "Inköp av material och varor 25,5 %"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 4020,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Aine- ja tavaraostot 13,5 %",
+      "sv": "Inköp av material och varor 13,5 %"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 13.5,
+    "laajuus": 3,
+    "ohje": "Esim. elintarvikkeet ja kirjat."
+  },
+  {
+    "numero": 4030,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Tavaroiden yhteisöhankinnat",
+      "sv": "Gemenskapsförvärv av varor"
+    },
+    "alvlaji": 24,
+    "alvprosentti": 25.5,
+    "laajuus": 3,
+    "ohje": "Ostot toisen EU-maan arvonlisäverovelvolliselta myyjältä. Vero lasketaan itse ja vähennetään samalla kaudella."
+  },
+  {
+    "numero": 4040,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Tavaroiden maahantuonti EU:n ulkopuolelta",
+      "sv": "Import av varor från länder utanför EU"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 4,
+    "ohje": "Maahantuonnin arvonlisävero ilmoitetaan oma-aloitteisesti kausiveroilmoituksella; kirjaa vero erikseen."
+  },
+  {
+    "numero": 4050,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Arvonlisäverottomat ostot",
+      "sv": "Momsfria inköp"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 4,
+    "ohje": "Ostot myyjiltä, jotka eivät ole arvonlisäverovelvollisia."
+  },
+  {
+    "numero": 4080,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Rahdit ja kuljetukset",
+      "sv": "Frakter och transporter"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 41,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Varastojen muutos",
+      "sv": "Lagerförändring"
+    }
+  },
+  {
+    "numero": 4100,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Aineiden, tarvikkeiden ja tavaroiden varastojen muutos",
+      "sv": "Förändring av lager av material, förnödenheter och varor"
+    },
+    "laajuus": 4,
+    "ohje": "Tilikauden alun ja lopun varaston erotus tilinpäätöksessä."
+  },
+  {
+    "numero": 42,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Ulkopuoliset palvelut",
+      "sv": "Externa tjänster"
+    }
+  },
+  {
+    "numero": 4200,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Alihankinta",
+      "sv": "Underleveranser"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 4210,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Rakentamispalvelujen ostot, käännetty verovelvollisuus",
+      "sv": "Köp av byggtjänster, omvänd skattskyldighet"
+    },
+    "alvlaji": 26,
+    "alvprosentti": 25.5,
+    "laajuus": 3,
+    "ohje": "Rakentamispalvelut ja rakennustyövoima, kun ostaja itse myy rakentamispalveluja (AVL 8 c §). Ostaja laskee veron."
+  },
+  {
+    "numero": 4220,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Palvelujen yhteisöhankinnat",
+      "sv": "Gemenskapsförvärv av tjänster"
+    },
+    "alvlaji": 25,
+    "alvprosentti": 25.5,
+    "laajuus": 3,
+    "ohje": "Palvelut toisen EU-maan yritykseltä, joka ei veloita arvonlisäveroa. Vero lasketaan itse."
+  },
+  {
+    "numero": 4230,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Palveluostot EU:n ulkopuolelta",
+      "sv": "Köp av tjänster från länder utanför EU"
+    },
+    "alvlaji": 29,
+    "alvprosentti": 25.5,
+    "laajuus": 3,
+    "ohje": "Ostaja laskee veron itse ja vähentää sen samalla kaudella."
+  },
+  {
+    "numero": 4240,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Vuokratyövoima",
+      "sv": "Inhyrd arbetskraft"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 4
+  },
+  {
+    "numero": 4290,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Muut ulkopuoliset palvelut",
+      "sv": "Övriga externa tjänster"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 5,
+    "tyyppi": "H1",
+    "nimi": {
+      "fi": "Henkilöstökulut",
+      "sv": "Personalkostnader"
+    }
+  },
+  {
+    "numero": 50,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Palkat ja palkkiot",
+      "sv": "Löner och arvoden"
+    }
+  },
+  {
+    "numero": 5000,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Palkat",
+      "sv": "Löner"
+    },
+    "laajuus": 3
+  },
+  {
+    "numero": 5010,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Lomapalkat",
+      "sv": "Semesterlöner"
+    },
+    "laajuus": 3
+  },
+  {
+    "numero": 5015,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Lomarahat",
+      "sv": "Semesterpenningar"
+    },
+    "laajuus": 3
+  },
+  {
+    "numero": 5030,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Hallitus- ja kokouspalkkiot",
+      "sv": "Styrelse- och mötesarvoden"
+    },
+    "muodot": [
+      "oy",
+      "osk"
+    ],
+    "laajuus": 4
+  },
+  {
+    "numero": 5050,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Luontoisedut",
+      "sv": "Naturaförmåner"
+    },
+    "laajuus": 3,
+    "ohje": "Luontoisedun verotusarvo palkkaan. Vastakirjaus luontoisetujen vastatilille."
+  },
+  {
+    "numero": 5055,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Luontoisetujen vastatili",
+      "sv": "Motkonto för naturaförmåner"
+    },
+    "laajuus": 3
+  },
+  {
+    "numero": 5060,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Lomapalkkavelan muutos",
+      "sv": "Förändring av semesterlöneskulden"
+    },
+    "laajuus": 4,
+    "ohje": "Tilikauden lopun lomapalkkajaksotus."
+  },
+  {
+    "numero": 5070,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Palkkoihin saadut korvaukset",
+      "sv": "Ersättningar för löner"
+    },
+    "laajuus": 4,
+    "ohje": "Työnantajalle maksetut sairauspäivärahat ja palkkatuet; vähentävät palkkakuluja."
+  },
+  {
+    "numero": 55,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Eläkekulut",
+      "sv": "Pensionskostnader"
+    }
+  },
+  {
+    "numero": 5500,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "TyEL-maksut",
+      "sv": "ArPL-avgifter"
+    },
+    "laajuus": 3
+  },
+  {
+    "numero": 5510,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "YEL-maksut",
+      "sv": "FöPL-avgifter"
+    },
+    "muodot": [
+      "tmi"
+    ],
+    "laajuus": 3,
+    "ohje": "Yrittäjän oma eläkevakuutus."
+  },
+  {
+    "numero": 5520,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Vapaaehtoiset eläkevakuutukset",
+      "sv": "Frivilliga pensionsförsäkringar"
+    },
+    "laajuus": 4
+  },
+  {
+    "numero": 57,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Muut henkilösivukulut",
+      "sv": "Övriga lönebikostnader"
+    }
+  },
+  {
+    "numero": 5700,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Työnantajan sairausvakuutusmaksu",
+      "sv": "Arbetsgivarens sjukförsäkringsavgift"
+    },
+    "laajuus": 3
+  },
+  {
+    "numero": 5710,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Työttömyysvakuutusmaksut",
+      "sv": "Arbetslöshetsförsäkringsavgifter"
+    },
+    "laajuus": 3
+  },
+  {
+    "numero": 5720,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Tapaturma- ja ryhmähenkivakuutusmaksut",
+      "sv": "Olycksfalls- och grupplivförsäkringspremier"
+    },
+    "laajuus": 3
+  },
+  {
+    "numero": 5790,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Muut henkilösivukulut",
+      "sv": "Övriga lönebikostnader"
+    },
+    "laajuus": 4
+  },
+  {
+    "numero": 65,
+    "tyyppi": "H1",
+    "nimi": {
+      "fi": "Poistot ja arvonalentumiset",
+      "sv": "Avskrivningar och nedskrivningar"
+    }
+  },
+  {
+    "numero": 6500,
+    "tyyppi": "DP",
+    "nimi": {
+      "fi": "Poistot aineettomista hyödykkeistä",
+      "sv": "Avskrivningar på immateriella tillgångar"
+    },
+    "laajuus": 3
+  },
+  {
+    "numero": 6510,
+    "tyyppi": "DP",
+    "nimi": {
+      "fi": "Poistot rakennuksista ja rakennelmista",
+      "sv": "Avskrivningar på byggnader och konstruktioner"
+    },
+    "laajuus": 4
+  },
+  {
+    "numero": 6520,
+    "tyyppi": "DP",
+    "nimi": {
+      "fi": "Poistot koneista ja kalustosta",
+      "sv": "Avskrivningar på maskiner och inventarier"
+    },
+    "laajuus": 3
+  },
+  {
+    "numero": 6580,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Arvonalentumiset pysyvien vastaavien hyödykkeistä",
+      "sv": "Nedskrivningar av tillgångar bland bestående aktiva"
+    },
+    "laajuus": 4
+  },
+  {
+    "numero": 6590,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Vaihtuvien vastaavien poikkeukselliset arvonalentumiset",
+      "sv": "Exceptionella nedskrivningar av rörliga aktiva"
+    },
+    "laajuus": 4
+  },
+  {
+    "numero": 7,
+    "tyyppi": "H1",
+    "nimi": {
+      "fi": "Liiketoiminnan muut kulut",
+      "sv": "Övriga rörelsekostnader"
+    }
+  },
+  {
+    "numero": 70,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Toimitilakulut",
+      "sv": "Lokalkostnader"
+    }
+  },
+  {
+    "numero": 7000,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Toimitilavuokrat",
+      "sv": "Lokalhyror"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3,
+    "ohje": "Jos vuokranantaja ei ole hakeutunut arvonlisäverovelvolliseksi, kirjaa vuokra verottomana."
+  },
+  {
+    "numero": 7010,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Työhuonevähennys",
+      "sv": "Arbetsrumsavdrag"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "muodot": [
+      "tmi"
+    ],
+    "laajuus": 3,
+    "ohje": "Kotona työskentelyn kaavamainen vähennys Verohallinnon päätöksen mukaan. Vastakirjaus yksityissijoituksiin."
+  },
+  {
+    "numero": 7020,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Sähkö ja lämmitys",
+      "sv": "El och uppvärmning"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 7030,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Vesi ja jätehuolto",
+      "sv": "Vatten och avfallshantering"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 7040,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Siivous ja kiinteistönhoito",
+      "sv": "Städning och fastighetsskötsel"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 7050,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Toimitilojen korjaus ja kunnossapito",
+      "sv": "Reparation och underhåll av lokaler"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 7060,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Kiinteistövero",
+      "sv": "Fastighetsskatt"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 4
+  },
+  {
+    "numero": 7090,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Muut toimitilakulut",
+      "sv": "Övriga lokalkostnader"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 71,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Ajoneuvokulut",
+      "sv": "Fordonskostnader"
+    }
+  },
+  {
+    "numero": 7100,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Polttoaineet ja lataus",
+      "sv": "Bränsle och laddning"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3,
+    "ohje": "Henkilöauton käyttökulujen arvonlisäveron saa vähentää vain elinkeinokäytön osuudelta."
+  },
+  {
+    "numero": 7110,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Ajoneuvojen huolto ja korjaukset",
+      "sv": "Service och reparationer av fordon"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 7120,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Ajoneuvovakuutukset",
+      "sv": "Fordonsförsäkringar"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 3
+  },
+  {
+    "numero": 7130,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Ajoneuvovero",
+      "sv": "Fordonsskatt"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 3
+  },
+  {
+    "numero": 7140,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Ajoneuvojen leasing ja vuokrat",
+      "sv": "Leasing och hyra av fordon"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3,
+    "ohje": "Henkilöauton leasingin arvonlisävero on vähennyskelpoinen vain, jos auto on yksinomaan elinkeinokäytössä (AVL 114 §)."
+  },
+  {
+    "numero": 7150,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Pysäköinti ja tiemaksut",
+      "sv": "Parkering och vägavgifter"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 7190,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Muut ajoneuvokulut",
+      "sv": "Övriga fordonskostnader"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 72,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Matkakulut",
+      "sv": "Resekostnader"
+    }
+  },
+  {
+    "numero": 7200,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Matkaliput",
+      "sv": "Resebiljetter"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 13.5,
+    "laajuus": 3,
+    "ohje": "Kotimaan henkilökuljetukset 13,5 %. Kansainväliset matkat ovat verottomia."
+  },
+  {
+    "numero": 7205,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Majoitus",
+      "sv": "Logi"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 13.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 7210,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Kilometrikorvaukset",
+      "sv": "Kilometerersättningar"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 3,
+    "ohje": "Verovapaat korvaukset oman auton käytöstä Verohallinnon päätöksen mukaan."
+  },
+  {
+    "numero": 7220,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Päivärahat",
+      "sv": "Dagtraktamenten"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 3,
+    "ohje": "Verovapaat päivärahat Verohallinnon päätöksen mukaan."
+  },
+  {
+    "numero": 7230,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Muut matkakorvaukset",
+      "sv": "Övriga reseersättningar"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 3,
+    "ohje": "Esim. ateriakorvaukset ja yöpymisrahat."
+  },
+  {
+    "numero": 7290,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Muut matkakulut",
+      "sv": "Övriga resekostnader"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 73,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Tietotekniikka ja viestintä",
+      "sv": "IT och kommunikation"
+    }
+  },
+  {
+    "numero": 7300,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Ohjelmistot ja pilvipalvelut",
+      "sv": "Programvara och molntjänster"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 7310,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Ohjelmistot ja pilvipalvelut EU-maista",
+      "sv": "Programvara och molntjänster från EU-länder"
+    },
+    "alvlaji": 25,
+    "alvprosentti": 25.5,
+    "laajuus": 3,
+    "ohje": "Myyjä toisessa EU-maassa eikä veloita Suomen arvonlisäveroa. Vero lasketaan itse."
+  },
+  {
+    "numero": 7315,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Ohjelmistot ja pilvipalvelut EU:n ulkopuolelta",
+      "sv": "Programvara och molntjänster från länder utanför EU"
+    },
+    "alvlaji": 29,
+    "alvprosentti": 25.5,
+    "laajuus": 3,
+    "ohje": "Myyjä EU:n ulkopuolella. Vero lasketaan itse."
+  },
+  {
+    "numero": 7320,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Puhelin ja internet",
+      "sv": "Telefon och internet"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 7330,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "IT-laitteet ja tarvikkeet",
+      "sv": "IT-utrustning och tillbehör"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3,
+    "ohje": "Alle 1 200 euron pienhankinnat saa kirjata suoraan kuluksi, enintään 3 600 euroa vuodessa (EVL 33 §). Kalliimmat hankinnat aktivoidaan."
+  },
+  {
+    "numero": 7340,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "IT-palvelut ja tuki",
+      "sv": "IT-tjänster och support"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 7350,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Posti- ja lähetyskulut",
+      "sv": "Post- och fraktkostnader"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 74,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Kone- ja kalustokulut",
+      "sv": "Maskin- och inventariekostnader"
+    }
+  },
+  {
+    "numero": 7400,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Koneiden ja kaluston pienhankinnat",
+      "sv": "Små anskaffningar av maskiner och inventarier"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3,
+    "ohje": "Alle 1 200 euron pienhankinnat saa kirjata suoraan kuluksi, enintään 3 600 euroa vuodessa (EVL 33 §). Kalliimmat hankinnat aktivoidaan."
+  },
+  {
+    "numero": 7410,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Koneiden ja laitteiden vuokrat",
+      "sv": "Hyror för maskiner och anläggningar"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 7420,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Koneiden ja kaluston korjaukset",
+      "sv": "Reparationer av maskiner och inventarier"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 7430,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Työkalut ja tarvikkeet",
+      "sv": "Verktyg och förnödenheter"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 75,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Markkinointikulut",
+      "sv": "Marknadsföringskostnader"
+    }
+  },
+  {
+    "numero": 7500,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Mainonta ja markkinointi",
+      "sv": "Reklam och marknadsföring"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 7510,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Verkkomainonta EU-maista",
+      "sv": "Onlinereklam från EU-länder"
+    },
+    "alvlaji": 25,
+    "alvprosentti": 25.5,
+    "laajuus": 3,
+    "ohje": "Esim. hakukone- ja somemainonta, jonka myyjä on toisessa EU-maassa. Vero lasketaan itse."
+  },
+  {
+    "numero": 7520,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Messut ja tapahtumat",
+      "sv": "Mässor och evenemang"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 7530,
+    "tyyppi": "DH",
+    "nimi": {
+      "fi": "Edustuskulut",
+      "sv": "Representationskostnader"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 3,
+    "ohje": "Puolet vähennyskelpoisia tuloverotuksessa (EVL 8 §). Arvonlisävero ei ole vähennyskelpoinen (AVL 114 §), joten kirjaa verollinen hinta."
+  },
+  {
+    "numero": 77,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Henkilöstön muut kulut",
+      "sv": "Övriga personalkostnader"
+    }
+  },
+  {
+    "numero": 7700,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Työterveyshuolto",
+      "sv": "Företagshälsovård"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 3,
+    "ohje": "Kelan korvaukset kirjataan tälle tilille kulujen vähennykseksi."
+  },
+  {
+    "numero": 7710,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Koulutus",
+      "sv": "Utbildning"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 7720,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Henkilöstön virkistys",
+      "sv": "Personalens rekreation"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 3,
+    "ohje": "Henkilökunnan virkistyksen arvonlisävero ei yleensä ole vähennyskelpoinen."
+  },
+  {
+    "numero": 7730,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Työvaatteet ja suojavarusteet",
+      "sv": "Arbetskläder och skyddsutrustning"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 7790,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Muut henkilöstökulut",
+      "sv": "Övriga personalkostnader"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 4
+  },
+  {
+    "numero": 8,
+    "tyyppi": "H1",
+    "nimi": {
+      "fi": "Hallinto- ja muut kulut",
+      "sv": "Förvaltnings- och övriga kostnader"
+    }
+  },
+  {
+    "numero": 80,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Hallintokulut",
+      "sv": "Förvaltningskostnader"
+    }
+  },
+  {
+    "numero": 8000,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Kirjanpito- ja tilitoimistopalvelut",
+      "sv": "Bokförings- och redovisningstjänster"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 8010,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Tilintarkastus",
+      "sv": "Revision"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 8020,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Lakiasiain- ja konsulttipalvelut",
+      "sv": "Juridiska tjänster och konsulttjänster"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 8030,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Pankin palvelumaksut",
+      "sv": "Bankavgifter"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 3
+  },
+  {
+    "numero": 8035,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Kortti- ja maksupalvelujen palkkiot",
+      "sv": "Avgifter för kort- och betaltjänster"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 3
+  },
+  {
+    "numero": 8040,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Vakuutukset",
+      "sv": "Försäkringar"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 3,
+    "ohje": "Esim. vastuu-, keskeytys- ja omaisuusvakuutukset. Vakuutukset ovat arvonlisäverottomia."
+  },
+  {
+    "numero": 8050,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Jäsenmaksut",
+      "sv": "Medlemsavgifter"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 3
+  },
+  {
+    "numero": 8060,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Toimistotarvikkeet",
+      "sv": "Kontorsmaterial"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 8070,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Ammattikirjallisuus",
+      "sv": "Facklitteratur"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 13.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 8075,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Lehtitilaukset",
+      "sv": "Tidningsprenumerationer"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 10,
+    "laajuus": 3
+  },
+  {
+    "numero": 8080,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Viranomais- ja rekisterimaksut",
+      "sv": "Myndighets- och registeravgifter"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 3
+  },
+  {
+    "numero": 8090,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Muut hallintokulut",
+      "sv": "Övriga förvaltningskostnader"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 81,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Muut kulut",
+      "sv": "Övriga kostnader"
+    }
+  },
+  {
+    "numero": 8100,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Lahjoitukset",
+      "sv": "Donationer"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 4,
+    "ohje": "Vähennyskelpoisia tuloverotuksessa vain tietyin edellytyksin."
+  },
+  {
+    "numero": 8110,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Käyttöomaisuuden myyntitappiot",
+      "sv": "Försäljningsförluster på anläggningstillgångar"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 4
+  },
+  {
+    "numero": 8120,
+    "tyyppi": "DZ",
+    "nimi": {
+      "fi": "Sakot ja veronkorotukset",
+      "sv": "Böter och skatteförhöjningar"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 3,
+    "ohje": "Vähennyskelvottomia tuloverotuksessa."
+  },
+  {
+    "numero": 8130,
+    "tyyppi": "DZ",
+    "nimi": {
+      "fi": "Muut vähennyskelvottomat kulut",
+      "sv": "Övriga icke avdragsgilla kostnader"
+    },
+    "alvlaji": 0,
+    "alvprosentti": 0,
+    "laajuus": 4
+  },
+  {
+    "numero": 8190,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Muut liiketoiminnan kulut",
+      "sv": "Övriga rörelsekostnader"
+    },
+    "alvlaji": 21,
+    "alvprosentti": 25.5,
+    "laajuus": 3
+  },
+  {
+    "numero": 9,
+    "tyyppi": "H1",
+    "nimi": {
+      "fi": "Rahoituserät, tilinpäätössiirrot ja verot",
+      "sv": "Finansiella poster, bokslutsdispositioner och skatter"
+    }
+  },
+  {
+    "numero": 90,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Rahoitustuotot",
+      "sv": "Finansiella intäkter"
+    }
+  },
+  {
+    "numero": 9000,
+    "tyyppi": "C",
+    "nimi": {
+      "fi": "Tuotot osuuksista saman konsernin yrityksissä",
+      "sv": "Intäkter från andelar i företag inom samma koncern"
+    },
+    "laajuus": 5
+  },
+  {
+    "numero": 9010,
+    "tyyppi": "C",
+    "nimi": {
+      "fi": "Tuotot osuuksista omistusyhteysyrityksissä",
+      "sv": "Intäkter från andelar i ägarintresseföretag"
+    },
+    "laajuus": 5
+  },
+  {
+    "numero": 9020,
+    "tyyppi": "C",
+    "nimi": {
+      "fi": "Tuotot muista pysyvien vastaavien sijoituksista",
+      "sv": "Intäkter från övriga placeringar bland bestående aktiva"
+    },
+    "laajuus": 4
+  },
+  {
+    "numero": 9028,
+    "tyyppi": "C",
+    "nimi": {
+      "fi": "Tuotot pysyvien vastaavien sijoituksista saman konsernin yrityksiltä",
+      "sv": "Intäkter från placeringar bland bestående aktiva från företag inom samma koncern"
+    },
+    "laajuus": 5
+  },
+  {
+    "numero": 9030,
+    "tyyppi": "C",
+    "nimi": {
+      "fi": "Korkotuotot",
+      "sv": "Ränteintäkter"
+    },
+    "laajuus": 3
+  },
+  {
+    "numero": 9035,
+    "tyyppi": "C",
+    "nimi": {
+      "fi": "Viivästyskorkotuotot",
+      "sv": "Dröjsmålsränteintäkter"
+    },
+    "laajuus": 3,
+    "ohje": "Asiakkailta perityt viivästyskorot."
+  },
+  {
+    "numero": 9040,
+    "tyyppi": "C",
+    "nimi": {
+      "fi": "Muut rahoitustuotot",
+      "sv": "Övriga finansiella intäkter"
+    },
+    "laajuus": 4,
+    "ohje": "Esim. lyhytaikaisten sijoitusten osingot ja kurssivoitot."
+  },
+  {
+    "numero": 9048,
+    "tyyppi": "C",
+    "nimi": {
+      "fi": "Korko- ja rahoitustuotot saman konsernin yrityksiltä",
+      "sv": "Ränte- och finansiella intäkter från företag inom samma koncern"
+    },
+    "laajuus": 5
+  },
+  {
+    "numero": 91,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Rahoituskulut",
+      "sv": "Finansiella kostnader"
+    }
+  },
+  {
+    "numero": 9100,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Arvonalentumiset pysyvien vastaavien sijoituksista",
+      "sv": "Nedskrivningar av placeringar bland bestående aktiva"
+    },
+    "laajuus": 4
+  },
+  {
+    "numero": 9110,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Arvonalentumiset vaihtuvien vastaavien rahoitusarvopapereista",
+      "sv": "Nedskrivningar av finansiella värdepapper bland rörliga aktiva"
+    },
+    "laajuus": 4
+  },
+  {
+    "numero": 9120,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Korkokulut",
+      "sv": "Räntekostnader"
+    },
+    "laajuus": 3
+  },
+  {
+    "numero": 9125,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Viivästyskorkokulut",
+      "sv": "Dröjsmålsräntekostnader"
+    },
+    "laajuus": 3,
+    "ohje": "Liiketoiminnan velkojen viivästyskorot. Verojen viivästyskorot kirjataan omalle tililleen."
+  },
+  {
+    "numero": 9130,
+    "tyyppi": "DZ",
+    "nimi": {
+      "fi": "Verojen viivästyskorot ja veronlisäykset",
+      "sv": "Dröjsmålsräntor och skattetillägg"
+    },
+    "laajuus": 3,
+    "ohje": "Vähennyskelvottomia tuloverotuksessa (EVL 16 §)."
+  },
+  {
+    "numero": 9140,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Muut rahoituskulut",
+      "sv": "Övriga finansiella kostnader"
+    },
+    "laajuus": 4,
+    "ohje": "Esim. lainojen järjestelypalkkiot ja kurssitappiot."
+  },
+  {
+    "numero": 9180,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Korkokulut ja muut rahoituskulut saman konsernin yrityksille",
+      "sv": "Räntekostnader och övriga finansiella kostnader till företag inom samma koncern"
+    },
+    "laajuus": 5
+  },
+  {
+    "numero": 92,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Tilinpäätössiirrot",
+      "sv": "Bokslutsdispositioner"
+    }
+  },
+  {
+    "numero": 9200,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Poistoeron muutos",
+      "sv": "Förändring av avskrivningsdifferens"
+    },
+    "laajuus": 4
+  },
+  {
+    "numero": 9210,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Verotusperusteisten varausten muutos",
+      "sv": "Förändring av frivilliga reserver"
+    },
+    "laajuus": 4
+  },
+  {
+    "numero": 9220,
+    "tyyppi": "C",
+    "nimi": {
+      "fi": "Saadut konserniavustukset",
+      "sv": "Erhållna koncernbidrag"
+    },
+    "laajuus": 5
+  },
+  {
+    "numero": 9225,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Annetut konserniavustukset",
+      "sv": "Givna koncernbidrag"
+    },
+    "laajuus": 5
+  },
+  {
+    "numero": 93,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Tuloverot",
+      "sv": "Inkomstskatter"
+    }
+  },
+  {
+    "numero": 9300,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Tilikauden tuloverot",
+      "sv": "Inkomstskatter för räkenskapsperioden"
+    },
+    "muodot": [
+      "oy",
+      "osk"
+    ],
+    "laajuus": 3,
+    "ohje": "Tilinpäätöksessä kirjattava tilikauden verojen jaksotus."
+  },
+  {
+    "numero": 9310,
+    "tyyppi": "DVE",
+    "nimi": {
+      "fi": "Ennakkoverot",
+      "sv": "Förskottsskatter"
+    },
+    "laajuus": 3,
+    "ohje": "Maksetut tuloveron ennakot. Toiminimen yrittäjän omat ennakkoverot voi kirjata myös yksityisotoksi."
+  },
+  {
+    "numero": 9320,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Edellisten tilikausien verot",
+      "sv": "Skatter från tidigare räkenskapsperioder"
+    },
+    "muodot": [
+      "oy",
+      "osk"
+    ],
+    "laajuus": 4
+  },
+  {
+    "numero": 98,
+    "tyyppi": "H2",
+    "nimi": {
+      "fi": "Muut välittömät verot",
+      "sv": "Övriga direkta skatter"
+    }
+  },
+  {
+    "numero": 9800,
+    "tyyppi": "D",
+    "nimi": {
+      "fi": "Muut välittömät verot",
+      "sv": "Övriga direkta skatter"
+    },
+    "laajuus": 4
+  },
+  {
+    "numero": 9810,
+    "tyyppi": "DZ",
+    "nimi": {
+      "fi": "Yle-vero",
+      "sv": "Rundradioskatt"
+    },
+    "muodot": [
+      "oy",
+      "osk"
+    ],
+    "laajuus": 3,
+    "ohje": "Yhteisön Yle-vero; vähennyskelvoton."
+  }
+]

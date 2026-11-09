@@ -1,0 +1,218 @@
+{
+  "kielet": {
+    "fi": {
+      "fi": "suomi",
+      "sv": "finska",
+      "en": "Finnish"
+    },
+    "sv": {
+      "fi": "ruotsi",
+      "sv": "svenska",
+      "en": "Swedish"
+    },
+    "en": {
+      "fi": "englanti",
+      "sv": "engelska",
+      "en": "English"
+    }
+  },
+  "kieli": "fi",
+  "tpkieli": "fi",
+  "muodot": {
+    "tmi": {
+      "fi": "Toiminimi (yksityinen elinkeinonharjoittaja)",
+      "sv": "Enskild näringsidkare"
+    },
+    "oy": {
+      "fi": "Osakeyhtiö",
+      "sv": "Aktiebolag"
+    },
+    "ay": {
+      "fi": "Avoin yhtiö",
+      "sv": "Öppet bolag"
+    },
+    "ky": {
+      "fi": "Kommandiittiyhtiö",
+      "sv": "Kommanditbolag"
+    },
+    "osk": {
+      "fi": "Osuuskunta",
+      "sv": "Andelslag"
+    }
+  },
+  "laajuudet": {
+    "1": {
+      "fi": "Suppea, ei varastoa",
+      "sv": "Begränsad, utan lager"
+    },
+    "2": {
+      "fi": "Suppea",
+      "sv": "Begränsad"
+    },
+    "3": {
+      "fi": "Tavallinen",
+      "sv": "Normal"
+    },
+    "4": {
+      "fi": "Laaja",
+      "sv": "Omfattande"
+    },
+    "5": {
+      "fi": "Konserni",
+      "sv": "Koncern"
+    },
+    "6": {
+      "fi": "Kaikki tilit",
+      "sv": "Alla konton"
+    }
+  },
+  "laajuus": "3",
+  "alvlaajuus": "3",
+  "AlvKausi": "1",
+  "LaskuMaksuaika": "14",
+  "LaskuHuomautusaika": "8",
+  "LaskuNumerointialkaa": "1",
+  "LaskuQR": true,
+  "LaskuIkkunaX": "20",
+  "LaskuIkkunaY": "45",
+  "LaskuIkkunaLeveys": "90",
+  "LaskuIkkunaKorkeus": "35",
+  "Laskuteksti/Maksumuistutuslisatiedot": {
+    "fi": "Jos lasku on jo maksettu, tämä muistutus on aiheeton.",
+    "sv": "Om fakturan redan är betald kan ni bortse från denna påminnelse."
+  },
+  "tositesarjat": {
+    "100": "O",
+    "110": "O",
+    "120": "O",
+    "200": "M",
+    "210": "M",
+    "214": "M",
+    "216": "M",
+    "400": "T",
+    "500": "P",
+    "*": "Y"
+  },
+  "arkistoraportit": "tase/yleinen,tulos/yleinen",
+  "maksutavat+": [
+    {
+      "fi": "Lasku",
+      "sv": "Faktura",
+      "TILI": 1600,
+      "KUVA": "lasku",
+      "ERA": -1
+    },
+    {
+      "fi": "Pankkitili",
+      "sv": "Bankkonto",
+      "TILI": 1930,
+      "KUVA": "pankki"
+    },
+    {
+      "fi": "Käteinen",
+      "sv": "Kontant",
+      "TILI": 1920,
+      "KUVA": "kateinen"
+    },
+    {
+      "fi": "Korttimaksu",
+      "sv": "Kortbetalning",
+      "TILI": 1645,
+      "KUVA": "luottokortti"
+    },
+    {
+      "fi": "Yrittäjän omalle tilille",
+      "sv": "Till företagarens eget konto",
+      "TILI": 2110,
+      "KUVA": "yksityis",
+      "MUOTO": "tmi"
+    }
+  ],
+  "maksutavat-": [
+    {
+      "fi": "Ostolasku",
+      "sv": "Inköpsfaktura",
+      "TILI": 2850,
+      "KUVA": "lasku",
+      "ERA": -1
+    },
+    {
+      "fi": "Pankkitili",
+      "sv": "Bankkonto",
+      "TILI": 1930,
+      "KUVA": "pankki"
+    },
+    {
+      "fi": "Käteinen",
+      "sv": "Kontant",
+      "TILI": 1920,
+      "KUVA": "kateinen"
+    },
+    {
+      "fi": "Luottokortti",
+      "sv": "Kreditkort",
+      "TILI": 2892,
+      "KUVA": "luottokortti"
+    },
+    {
+      "fi": "Maksettu omilla varoilla",
+      "sv": "Betalt med egna medel",
+      "TILI": 2132,
+      "KUVA": "yksityis",
+      "MUOTO": "tmi"
+    },
+    {
+      "fi": "Osakkaan maksama",
+      "sv": "Betalt av delägare",
+      "TILI": 2894,
+      "KUVA": "yksityis",
+      "MUOTO": "oy"
+    }
+  ],
+  "LaskuTilit": "1930",
+  "LaskuSaatavatili": "1600",
+  "LaskuKateistili": "1920",
+  "LaskuKorttitili": "1645",
+  "LaskuEnnakkosaatavat": "1605",
+  "LaskuEnnakkotili": "2840",
+  "LaskuEnnakkoALV": "2915",
+  "LaskuMaksumuistutustili": "3440",
+  "LaskuViivastyskorkotili": "9035",
+  "OletusMyyntitili": "3010",
+  "OletusMenotili": "4010",
+  "Ostovelkatili": "2850",
+  "AlvVelkatili": "2900",
+  "AlvMaksettava": "2910",
+  "AlvPalautettava": "1720",
+  "AlvHuojennusTili": "3450",
+  "VeroOmaverotili": "2920",
+  "Yleverotili": "9810",
+  "Tuloveroennakkotili": "9310",
+  "Tuloverojaksotustili": "9300",
+  "Tuloverosiirtovelat": "2965",
+  "Tuloverosiirtosaamiset": "1760",
+  "PankkiPalvelumaksutili": "8030",
+  "PankkiSaapuvakorko": "9030",
+  "PankkiMaksettavakorko": "9120",
+  "TiliotePankkikorttitili": "2948",
+  "TiliotePankkikorttitiliKaytossa": false,
+  "Yksityistilit/Peruspaaoma": "2100",
+  "palkkatilit": {
+    "PA": 5000,
+    "LK": 5010,
+    "LU": 5050,
+    "LV": 5055,
+    "KM": 7210,
+    "PR": 7220,
+    "AT": 7230,
+    "EP": 2920,
+    "SB": 2920,
+    "SV": 5700,
+    "EL": 5500,
+    "TV": 5710,
+    "TL": 2930,
+    "TT": 2935
+  },
+  "LaskuPeruskorko": 0,
+  "LaskuSeuraavaId": 1
+}
