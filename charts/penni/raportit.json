@@ -178,7 +178,7 @@
       { "L": "93..97*", "V": 1, "fi": "Tuloverot", "sv": "Inkomstskatter" },
       { "L": "98..99*", "fi": "Muut välittömät verot", "sv": "Övriga direkta skatter" },
       {
-        "L": "=",
+        "L": "3..9== S",
         "V": 1,
         "M": "bold",
         "fi": "TILIKAUDEN VOITTO (TAPPIO)",
@@ -338,7 +338,7 @@
       { "L": "93..97*", "V": 1, "fi": "Tuloverot", "sv": "Inkomstskatter" },
       { "L": "98..99*", "fi": "Muut välittömät verot", "sv": "Övriga direkta skatter" },
       {
-        "L": "=",
+        "L": "3..9== S",
         "V": 1,
         "M": "bold",
         "fi": "TILIKAUDEN VOITTO (TAPPIO)",
@@ -381,7 +381,7 @@
       { "L": "93..97*", "fi": "Tuloverot", "sv": "Inkomstskatter" },
       { "L": "98..99*", "fi": "Muut välittömät verot", "sv": "Övriga direkta skatter" },
       {
-        "L": "=",
+        "L": "3..9== S",
         "V": 1,
         "M": "bold",
         "fi": "TILIKAUDEN VOITTO (TAPPIO)",

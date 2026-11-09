@@ -1,9 +1,8 @@
 import {
+  oletusAsetusRivit,
   oletusSuosikit,
+  oletusTilit,
   pienyrittajanPiilotilit,
-  yritysAsetukset,
-  yritysRaportit,
-  yritysTilit,
 } from '@penni/charts';
 import type { TiliData } from '@penni/engine';
 import type { MemorySeed } from '@penni/storage-memory';
@@ -17,37 +16,25 @@ export interface KirjanpitoSyote {
   kausiLoppuu: string;
 }
 
-/** Strings pass through; everything else (objects/arrays/bools/numbers) becomes a JSON string —
- * matching the legacy Asetus table, where complex values are stored JSON-encoded. */
-function arvoMerkkijonoksi(arvo: unknown): string {
-  return typeof arvo === 'string' ? arvo : JSON.stringify(arvo);
-}
-
-/** Build a complete in-memory book seed from the yritys template + the wizard inputs.
+/** Build a complete in-memory book seed from Penni's chart template + the wizard inputs.
  * Backend-agnostic: the same bundle feeds createMemoryStorage today and OPFS/cloud later. */
 export function luoKirjanpidonSiemen(syote: KirjanpitoSyote): MemorySeed {
-  const asetukset: Record<string, string> = {};
-  // 1. template settings (nested objects -> JSON strings)
-  for (const [avain, arvo] of Object.entries(yritysAsetukset)) {
-    asetukset[avain] = arvoMerkkijonoksi(arvo);
-  }
-  // 2. fold the report layouts into settings — laadiRaportti reads asetukset[muoto] (0E-3b)
-  for (const [avain, maaritys] of Object.entries(yritysRaportit)) {
-    asetukset[avain] = JSON.stringify(maaritys);
-  }
+  // 1–2. template settings (nested objects -> JSON strings) with the report layouts folded in —
+  //      laadiRaportti reads asetukset[muoto] (0E-3b)
+  const asetukset = oletusAsetusRivit();
   // 3. user overrides on top
   asetukset.Nimi = syote.nimi;
   asetukset.muoto = syote.muoto;
   asetukset.AlvVelvollinen = syote.alvVelvollinen ? 'true' : 'false';
   // 4. toiminimelle pienyrittäjän näkymä: kartta pysyy täytenä, harvoin tarvitut tilit piiloon
   //    (muut yritysmuodot tarvitsevat omat pääomatilinsä — niille koko kartta näkyy).
-  if (syote.muoto === 'tmi') asetukset.piilotilit = pienyrittajanPiilotilit(yritysTilit);
+  if (syote.muoto === 'tmi') asetukset.piilotilit = pienyrittajanPiilotilit(oletusTilit);
   // 5. perustarpeiden suosikkitilit (pankki, myynti, tavallisimmat kulut, ALV, yksityistilit)
   //    tilikartan ja tilivalitsimen Suosikit-välilehdelle.
   asetukset.suosikkitilit = oletusSuosikit(syote.muoto, syote.alvVelvollinen).join(',');
 
   return {
-    tilit: yritysTilit as unknown as TiliData[],
+    tilit: oletusTilit as unknown as TiliData[],
     tilikaudet: [{ alkaa: syote.kausiAlkaa, loppuu: syote.kausiLoppuu }],
     asetukset,
   };

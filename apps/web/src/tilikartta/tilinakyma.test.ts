@@ -1,4 +1,4 @@
-import { yritysTilit } from '@penni/charts';
+import { oletusTilit } from '@penni/charts';
 import { type TiliData, type TositeVienti, lataaKartta } from '@penni/engine';
 import { Euro } from '@penni/euro';
 import { describe, expect, it } from 'vitest';
@@ -165,32 +165,33 @@ describe('tilitNakymassa', () => {
 });
 
 describe('ryhmanOtsikko ja ryhmitteleTilit', () => {
-  // Ote Kitsaksen yritystilikartan otsikoista.
+  // Synteettinen otsikkopuu: H1 ja H2 samassa kohdassa (1/10, 3/3), H2 ennen ryhmän loppua
+  // (239, 24) ja H3 H2:n alla (5).
   const kartta = lataaKartta([
-    { numero: 1, tyyppi: 'H1', nimi: { fi: 'Vastaavaa' } },
-    { numero: 10, tyyppi: 'H2', nimi: { fi: 'Pysyvät vastaavat' } },
-    { numero: 1900, tyyppi: 'ARP', nimi: { fi: 'Pankki' } },
-    { numero: 2, tyyppi: 'H1', nimi: { fi: 'Vastattavaa' } },
-    { numero: 239, tyyppi: 'H2', nimi: { fi: 'Vähemmistöosuudet' } },
-    { numero: 24, tyyppi: 'H2', nimi: { fi: 'Tilinpäätössiirtojen kertymä' } },
-    { numero: 3, tyyppi: 'H1', nimi: { fi: 'Tuloslaskelma' } },
-    { numero: 3, tyyppi: 'H2', nimi: { fi: 'Myyntituotot' } },
-    { numero: 3000, tyyppi: 'CL', nimi: { fi: 'Myynti' } },
-    { numero: 5, tyyppi: 'H2', nimi: { fi: 'Henkilöstökulut' } },
-    { numero: 5, tyyppi: 'H3', nimi: { fi: 'Palkat ja palkkiot' } },
-    { numero: 6100, tyyppi: 'D', nimi: { fi: 'Eläkevakuutukset' } },
-    { numero: 68, tyyppi: 'H2', nimi: { fi: 'Poistot ja arvonalentumiset' } },
+    { numero: 1, tyyppi: 'H1', nimi: { fi: 'Varat' } },
+    { numero: 10, tyyppi: 'H2', nimi: { fi: 'Käyttöomaisuus' } },
+    { numero: 1900, tyyppi: 'ARP', nimi: { fi: 'Käyttötili' } },
+    { numero: 2, tyyppi: 'H1', nimi: { fi: 'Pääoma ja velat' } },
+    { numero: 239, tyyppi: 'H2', nimi: { fi: 'Muu pääoma' } },
+    { numero: 24, tyyppi: 'H2', nimi: { fi: 'Varaukset' } },
+    { numero: 3, tyyppi: 'H1', nimi: { fi: 'Tulot ja menot' } },
+    { numero: 3, tyyppi: 'H2', nimi: { fi: 'Liikevaihto' } },
+    { numero: 3000, tyyppi: 'CL', nimi: { fi: 'Palvelumyynti' } },
+    { numero: 5, tyyppi: 'H2', nimi: { fi: 'Palkkamenot' } },
+    { numero: 5, tyyppi: 'H3', nimi: { fi: 'Kuukausipalkat' } },
+    { numero: 6100, tyyppi: 'D', nimi: { fi: 'Vakuutusmaksut' } },
+    { numero: 68, tyyppi: 'H2', nimi: { fi: 'Kulujaksotukset' } },
   ]);
 
   it('valitsee ryhmän alkuun osuvan otsikon, H2 ennen H1:tä, ei H3:a', () => {
-    expect(ryhmanOtsikko(kartta, 1)).toBe('Vastaavaa');
-    expect(ryhmanOtsikko(kartta, 2)).toBe('Vastattavaa');
-    expect(ryhmanOtsikko(kartta, 3)).toBe('Myyntituotot');
-    expect(ryhmanOtsikko(kartta, 5)).toBe('Henkilöstökulut');
+    expect(ryhmanOtsikko(kartta, 1)).toBe('Varat');
+    expect(ryhmanOtsikko(kartta, 2)).toBe('Pääoma ja velat');
+    expect(ryhmanOtsikko(kartta, 3)).toBe('Liikevaihto');
+    expect(ryhmanOtsikko(kartta, 5)).toBe('Palkkamenot');
   });
 
   it('perii edellisen otsikon, kun ryhmän alussa ei ole omaa (68 alkaa vasta 6800:sta)', () => {
-    expect(ryhmanOtsikko(kartta, 6)).toBe('Henkilöstökulut');
+    expect(ryhmanOtsikko(kartta, 6)).toBe('Palkkamenot');
   });
 
   it('on tyhjä, kun ennen ryhmää ei ole otsikkoa', () => {
@@ -207,9 +208,9 @@ describe('ryhmanOtsikko ja ryhmitteleTilit', () => {
         r.alaryhmat.map((a) => [a.etuliite, a.tilit.map((t) => t.numero)]),
       ]),
     ).toEqual([
-      ['1', 'Vastaavaa', [1900], [['19', [1900]]]],
-      ['3', 'Myyntituotot', [3000], [['30', [3000]]]],
-      ['6', 'Henkilöstökulut', [6100], [['61', [6100]]]],
+      ['1', 'Varat', [1900], [['19', [1900]]]],
+      ['3', 'Liikevaihto', [3000], [['30', [3000]]]],
+      ['6', 'Palkkamenot', [6100], [['61', [6100]]]],
     ]);
   });
 
@@ -230,24 +231,49 @@ describe('ryhmanOtsikko ja ryhmitteleTilit', () => {
   });
 });
 
-describe('alaryhmanOtsikko vakiotilikartalla', () => {
-  const kartta = lataaKartta(yritysTilit as TiliData[]);
+describe('alaryhmanOtsikko', () => {
+  // Synteettinen otsikkopuu; kommenteissa otsikon kattama väli.
+  const kartta = lataaKartta([
+    { numero: 1, tyyppi: 'H1', nimi: { fi: 'Omaisuus' } },
+    { numero: 10, tyyppi: 'H2', nimi: { fi: 'Pitkäaikainen omaisuus' } }, // 10–15
+    { numero: 11, tyyppi: 'H3', nimi: { fi: 'Koneet ja laitteet' } }, // 11–13
+    { numero: 110, tyyppi: 'H4', nimi: { fi: 'Tietokoneet' } }, // 110–115: vain osa 11:stä
+    { numero: 115, tyyppi: 'H4', nimi: { fi: 'Työkalut' } }, // 115–12
+    { numero: 12, tyyppi: 'H4', nimi: { fi: 'Kulkuneuvot' } }, // 12–13: koko 12
+    { numero: 13, tyyppi: 'H3', nimi: { fi: 'Lainasaamiset' } }, // 13–135: vain osa 13:sta
+    { numero: 135, tyyppi: 'H3', nimi: { fi: 'Osuudet' } }, // 135–15
+    { numero: 15, tyyppi: 'H2', nimi: { fi: 'Lyhytaikainen omaisuus' } }, // 15–2
+    { numero: 2, tyyppi: 'H1', nimi: { fi: 'Rahoituksen lähteet' } },
+    { numero: 20, tyyppi: 'H2', nimi: { fi: 'Omat varat' } }, // 20–239: vain osa 23:sta
+    { numero: 23, tyyppi: 'H3', nimi: { fi: 'Kertyneet voitot' } }, // 23–235
+    { numero: 235, tyyppi: 'H3', nimi: { fi: 'Kauden voitto' } }, // 235–239
+    { numero: 239, tyyppi: 'H2', nimi: { fi: 'Vähemmistön osuus' } }, // 239–9
+    { numero: 9, tyyppi: 'H1', nimi: { fi: 'Rahoitus' } },
+    { numero: 91, tyyppi: 'H4', nimi: { fi: 'Muut rahoitustuotot' } }, // 91–93
+    { numero: 915, tyyppi: 'H5', nimi: { fi: 'Muilta' } }, // 915–93: kattaisi koko 92:n
+    { numero: 93, tyyppi: 'H4', nimi: { fi: 'Korkokulut' } }, // 93–
+  ]);
 
   it('syvin H2–H4-otsikko, joka kattaa koko ryhmän', () => {
-    expect(alaryhmanOtsikko(kartta, '11')).toBe('Aineelliset hyödykkeet');
-    expect(alaryhmanOtsikko(kartta, '15')).toBe('Vaihto-omaisuus');
-    expect(alaryhmanOtsikko(kartta, '19')).toBe('Rahat ja pankkisaamiset');
-    expect(alaryhmanOtsikko(kartta, '29')).toBe('Lyhytaikainen vieras pääoma');
-    expect(alaryhmanOtsikko(kartta, '78')).toBe('Matkakulut');
+    expect(alaryhmanOtsikko(kartta, '12')).toBe('Kulkuneuvot');
+    expect(alaryhmanOtsikko(kartta, '15')).toBe('Lyhytaikainen omaisuus');
   });
 
-  it('ei yläotsikkoa vaativaa H5-otsikkoa ("Muilta")', () => {
-    expect(alaryhmanOtsikko(kartta, '92')).toBe('Muut korko- ja rahoitustuotot');
+  it('ryhmän alusta alkava mutta kesken loppuva otsikko häviää kattavalle', () => {
+    expect(alaryhmanOtsikko(kartta, '11')).toBe('Koneet ja laitteet');
+    expect(alaryhmanOtsikko(kartta, '13')).toBe('Pitkäaikainen omaisuus');
+  });
+
+  it('ei yläotsikkoa vaativaa H5-otsikkoa ("Muilta"), vaikka se kattaisi ryhmän', () => {
+    expect(alaryhmanOtsikko(kartta, '92')).toBe('Muut rahoitustuotot');
   });
 
   it('ilman kattavaa H2–H4-otsikkoa ylin otsikko, jonka alueelle ryhmän alku osuu', () => {
-    expect(alaryhmanOtsikko(kartta, '23')).toBe('Oma pääoma');
-    expect(alaryhmanOtsikko(kartta, '99')).toBe('Tuloverot');
+    expect(alaryhmanOtsikko(kartta, '23')).toBe('Omat varat');
+  });
+
+  it('on tyhjä, kun kartassa ei ole otsikoita', () => {
+    expect(alaryhmanOtsikko(lataaKartta([{ numero: 1900, tyyppi: 'ARP' }]), '19')).toBe('');
   });
 });
 
@@ -273,8 +299,63 @@ describe('tilinEtuliite, tilinRyhmat ja tiliRajauksessa', () => {
   });
 });
 
-describe('ryhmitteleTilit: toistuvien nimien tarkenteet vakiotilikartalla', () => {
-  const kartta = lataaKartta(yritysTilit as TiliData[]);
+describe('ryhmitteleTilit: toistuvien nimien tarkenteet', () => {
+  // Synteettinen kartta. Pääryhmät 5 ja 6 sekä 7 ja 8 perivät saman H2-nimen, alaryhmät 40–42
+  // saman H3-nimen ja 95–96 saman H4-nimen; 30 toistaa pääryhmänsä nimen.
+  const kartta = lataaKartta([
+    { numero: 1, tyyppi: 'H1', nimi: { fi: 'Varat' } },
+    { numero: 10, tyyppi: 'H2', nimi: { fi: 'Käyttöomaisuus' } },
+    { numero: 1000, tyyppi: 'A', nimi: { fi: 'Kalusto' } },
+    { numero: 15, tyyppi: 'H2', nimi: { fi: 'Rahoitusomaisuus' } },
+    { numero: 1500, tyyppi: 'A', nimi: { fi: 'Myyntisaamiset' } },
+    { numero: 2, tyyppi: 'H1', nimi: { fi: 'Pääoma ja velat' } },
+    { numero: 3, tyyppi: 'H2', nimi: { fi: 'Myynti' } },
+    { numero: 3, tyyppi: 'H3', nimi: { fi: 'Tuotemyynti' } },
+    { numero: 3000, tyyppi: 'CL', nimi: { fi: 'Tuotteet' } },
+    { numero: 305, tyyppi: 'H3', nimi: { fi: 'Palvelumyynti' } },
+    { numero: 3050, tyyppi: 'CL', nimi: { fi: 'Konsultointi' } },
+    { numero: 4, tyyppi: 'H2', nimi: { fi: 'Materiaalit' } },
+    { numero: 4, tyyppi: 'H3', nimi: { fi: 'Tavaraostot' } },
+    { numero: 4, tyyppi: 'H5', nimi: { fi: 'Kotimaiset ostot' } },
+    { numero: 4000, tyyppi: 'D', nimi: { fi: 'Ostot kotimaasta' } },
+    { numero: 405, tyyppi: 'H5', nimi: { fi: 'Pienhankinnat' } },
+    { numero: 4050, tyyppi: 'D', nimi: { fi: 'Tarvikkeet' } },
+    { numero: 41, tyyppi: 'H5', nimi: { fi: 'Tuontiostot' } },
+    { numero: 4100, tyyppi: 'D', nimi: { fi: 'Ostot ulkomailta' } },
+    { numero: 415, tyyppi: 'H5', nimi: { fi: 'Rahtikulut' } },
+    { numero: 4150, tyyppi: 'D', nimi: { fi: 'Rahdit' } },
+    { numero: 418, tyyppi: 'H5', nimi: { fi: 'Tullimaksut' } },
+    { numero: 4180, tyyppi: 'D', nimi: { fi: 'Tullit' } },
+    { numero: 42, tyyppi: 'H5', nimi: { fi: 'Ostohyvitykset' } },
+    { numero: 4200, tyyppi: 'D', nimi: { fi: 'Saadut hyvitykset' } },
+    { numero: 5, tyyppi: 'H2', nimi: { fi: 'Henkilöstömenot' } },
+    { numero: 5, tyyppi: 'H3', nimi: { fi: 'Palkat' } },
+    { numero: 5000, tyyppi: 'D', nimi: { fi: 'Kuukausipalkat' } },
+    { numero: 6, tyyppi: 'H3', nimi: { fi: 'Sivukulut' } },
+    { numero: 6100, tyyppi: 'D', nimi: { fi: 'Eläkemaksut' } },
+    { numero: 68, tyyppi: 'H3', nimi: { fi: 'Poistot' } },
+    { numero: 6800, tyyppi: 'D', nimi: { fi: 'Koneiden poistot' } },
+    { numero: 7, tyyppi: 'H2', nimi: { fi: 'Muut kulut' } },
+    { numero: 7, tyyppi: 'H3', nimi: { fi: 'Toimitilat' } },
+    { numero: 7000, tyyppi: 'D', nimi: { fi: 'Vuokrat' } },
+    { numero: 75, tyyppi: 'H3', nimi: { fi: 'Ajoneuvot' } },
+    { numero: 7500, tyyppi: 'D', nimi: { fi: 'Polttoaineet' } },
+    { numero: 8, tyyppi: 'H3', nimi: { fi: 'Markkinointi' } },
+    { numero: 8000, tyyppi: 'D', nimi: { fi: 'Mainonta' } },
+    { numero: 83, tyyppi: 'H3', nimi: { fi: 'Edustus' } },
+    { numero: 8300, tyyppi: 'D', nimi: { fi: 'Asiakastilaisuudet' } },
+    { numero: 86, tyyppi: 'H3', nimi: { fi: 'Hallinto' } },
+    { numero: 8600, tyyppi: 'D', nimi: { fi: 'Kirjanpitopalvelut' } },
+    { numero: 9, tyyppi: 'H2', nimi: { fi: 'Rahoitus' } },
+    { numero: 95, tyyppi: 'H4', nimi: { fi: 'Rahoituskulut' } },
+    { numero: 95, tyyppi: 'H5', nimi: { fi: 'Konserniyhtiöiltä' } },
+    { numero: 9500, tyyppi: 'D', nimi: { fi: 'Lainojen korot' } },
+    { numero: 955, tyyppi: 'H5', nimi: { fi: 'Muille' } },
+    { numero: 9590, tyyppi: 'D', nimi: { fi: 'Viivästyskorot' } },
+    { numero: 96, tyyppi: 'H5', nimi: { fi: 'Muilta' } },
+    { numero: 9600, tyyppi: 'D', nimi: { fi: 'Pankkikulut' } },
+    { numero: 9690, tyyppi: 'D', nimi: { fi: 'Muut rahoituskulut' } },
+  ]);
   const lehdet = kartta.filter((t) => t.otsikkotaso === 0);
   const ryhmat = ryhmitteleTilit(lehdet, kartta);
   const paa = (e: string) => ryhmat.find((r) => r.etuliite === e);
@@ -282,36 +363,37 @@ describe('ryhmitteleTilit: toistuvien nimien tarkenteet vakiotilikartalla', () =
   const otsikko = (r: { nimi: string; tarkenne: string } | undefined) =>
     r && (r.tarkenne ? `${r.nimi} (${r.tarkenne})` : r.nimi);
 
-  it('pääryhmät erottuvat sisältönsä otsikoista', () => {
-    expect(otsikko(paa('5'))).toBe('Henkilöstökulut (palkat ja palkkiot)');
-    expect(otsikko(paa('6'))).toBe(
-      'Henkilöstökulut (henkilösivukulut; poistot ja arvonalentumiset)',
-    );
-    expect(otsikko(paa('8'))).toBe('Liiketoiminnan muut kulut (myyntikulut; markkinointikulut…)');
+  it('pääryhmät erottuvat sisältönsä H3-otsikoista', () => {
+    expect(otsikko(paa('5'))).toBe('Henkilöstömenot (palkat)');
+    expect(otsikko(paa('6'))).toBe('Henkilöstömenot (sivukulut; poistot)');
+    expect(otsikko(paa('7'))).toBe('Muut kulut (toimitilat; ajoneuvot)');
   });
 
-  it('alaryhmät erottuvat H5-otsikoista, ja pääryhmän nimen toistava saa tarkenteen', () => {
-    expect(otsikko(ala('41'))).toBe(
-      'Ostot tilikauden aikana (tavaratuonti; ostot, käytetyt tavarat ja taide- keräily- ja antiikkiesineet)',
-    );
-    expect(otsikko(ala('43'))).toBe('Ostot tilikauden aikana (ostojen oikaisuerät)');
-    expect(otsikko(ala('44'))).toBe(
-      'Materiaalit ja palvelut (aineet, tarvikkeet ja tavarat; ulkopuoliset palvelut)',
-    );
+  it('tarkenteessa enintään kaksi osaa, loput "…"', () => {
+    expect(otsikko(paa('8'))).toBe('Muut kulut (markkinointi; edustus…)');
   });
 
-  it('pelkkä "Muille"-otsikko ei kelpaa: tarkenne ensimmäisestä ja viimeisestä tilistä', () => {
-    expect(otsikko(ala('95'))).toBe(
-      'Korkokulut ja muut rahoituskulut (korkokulut rahoitusvekseleistä … luottovakuutukset)',
-    );
-    expect(otsikko(ala('96'))).toBe(
-      'Korkokulut ja muut rahoituskulut (kiinnityskulut … muut rahoituskulut)',
-    );
+  it('alaryhmät erottuvat H5-otsikoista', () => {
+    expect(otsikko(ala('40'))).toBe('Tavaraostot (kotimaiset ostot; pienhankinnat)');
+    expect(otsikko(ala('41'))).toBe('Tavaraostot (tuontiostot; rahtikulut…)');
+    expect(otsikko(ala('42'))).toBe('Tavaraostot (ostohyvitykset)');
+  });
+
+  it('pääryhmän nimen toistava alaryhmä saa tarkenteen', () => {
+    expect(otsikko(paa('3'))).toBe('Myynti');
+    expect(paa('3')?.alaryhmat.map((a) => a.etuliite)).toEqual(['30']);
+    expect(otsikko(ala('30'))).toBe('Myynti (tuotemyynti; palvelumyynti)');
+  });
+
+  it('pelkkä "Muille"/"Muilta"-otsikko ei kelpaa: tarkenne ensimmäisestä ja viimeisestä tilistä', () => {
+    expect(otsikko(ala('95'))).toBe('Rahoituskulut (lainojen korot … viivästyskorot)');
+    expect(otsikko(ala('96'))).toBe('Rahoituskulut (pankkikulut … muut rahoituskulut)');
   });
 
   it('ainutkertainen nimi ei saa tarkennetta, mutta sisältö on vihjettä varten', () => {
+    expect(paa('1')?.nimi).toBe('Varat');
     expect(paa('1')?.tarkenne).toBe('');
-    expect(paa('1')?.sisalto).toEqual(['Pysyvät vastaavat', 'Vaihtuvat vastaavat']);
+    expect(paa('1')?.sisalto).toEqual(['Käyttöomaisuus', 'Rahoitusomaisuus']);
   });
 
   it('nimi ei vaihdu, vaikka haku jättäisi toistuvan ryhmän pois', () => {
@@ -319,6 +401,24 @@ describe('ryhmitteleTilit: toistuvien nimien tarkenteet vakiotilikartalla', () =
       lehdet.filter((t) => String(t.numero).startsWith('5')),
       kartta,
     );
-    expect(vainVitoset[0]?.tarkenne).toBe('palkat ja palkkiot');
+    expect(vainVitoset.map((r) => r.etuliite)).toEqual(['5']);
+    expect(vainVitoset[0]?.tarkenne).toBe('palkat');
+  });
+});
+
+describe('Pennin oma tilikartta', () => {
+  const kartta = lataaKartta(oletusTilit as TiliData[]);
+  const ryhmat = ryhmitteleTilit(
+    kartta.filter((t) => t.otsikkotaso === 0),
+    kartta,
+  );
+
+  it('pääryhmät 1–9 järjestyksessä, kaikilla nimi', () => {
+    expect(ryhmat.map((r) => r.etuliite)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9']);
+    for (const r of ryhmat) expect(r.nimi).not.toBe('');
+  });
+
+  it('alaryhmän 19 nimi on kartan oma H2-otsikko', () => {
+    expect(alaryhmanOtsikko(kartta, '19')).toBe('Rahat ja pankkisaamiset');
   });
 });

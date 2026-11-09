@@ -1,47 +1,17 @@
+import perustilit from '../../../charts/penni/perustilit.json' with { type: 'json' };
+
+const { yhteiset, alv, toiminimi, yhtio } = perustilit.suosikit;
+
 /**
- * Uuden kirjan oletussuosikit (`suosikkitilit`-asetus): tilikartan ja tilivalitsimen
- * Suosikit-välilehdelle tavallisimmat tilit, jotta pienyrittäjä löytää ne heti. Kaikki ovat
- * vakiotilikartan tilejä ja kuuluvat pienyrittäjän perustileihin (eivät ole piilotettuja).
+ * Default favourites for a new book (`suosikkitilit` setting), shown on the Favourites tab of the
+ * chart and the account picker: the common accounts, the VAT accounts for a VAT-registered
+ * business, and either the owner's private accounts (sole trader) or the self-assessed tax
+ * liability (other forms). Ascending order.
  */
-const YHTEISET: readonly number[] = [
-  1910, // Pankkitili 1
-  1701, // Myyntisaamiset
-  2871, // Ostovelat
-  3000, // Myynti
-  4000, // Ostot
-  7660, // Atk-ohjelmistot, päivitykset ja ylläpito
-  7800, // Matkaliput
-  8380, // Taloushallintopalvelut
-  8500, // Puhelinkulut
-  8560, // Rahaliikenteen kulut
-  8620, // Toimistotarvikkeet
-];
-
-/** Arvonlisäverovelvolliselle. */
-const ALV: readonly number[] = [
-  1763, // Arvonlisäverosaamiset
-  2939, // Arvonlisäverovelka
-];
-
-/** Toiminimelle: yrittäjän omat rahat ja maksut. */
-const TOIMINIMI: readonly number[] = [
-  2361, // Yksityissijoitukset rahana
-  2365, // Yksityisnostot rahana
-  6100, // YEL-maksut
-  7870, // Kilometrikorvaukset
-  9900, // Ennakkoverot
-];
-
-/** Muille yritysmuodoille: oma-aloitteisten verojen velka (ennakonpidätykset, sotu). */
-const YHTIO: readonly number[] = [
-  2920, // Verovelka (oma-aloitteiset verot)
-];
-
-/** Uuden kirjan suosikkitilit yritysmuodon ja ALV-velvollisuuden mukaan, nousevassa järjestyksessä. */
 export function oletusSuosikit(muoto: string, alvVelvollinen: boolean): number[] {
   return [
-    ...YHTEISET,
-    ...(alvVelvollinen ? ALV : []),
-    ...(muoto === 'tmi' ? TOIMINIMI : YHTIO),
+    ...yhteiset,
+    ...(alvVelvollinen ? alv : []),
+    ...(muoto === 'tmi' ? toiminimi : yhtio),
   ].sort((a, b) => a - b);
 }

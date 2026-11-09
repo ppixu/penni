@@ -145,7 +145,7 @@ Payroll codes inside `palkkatilit`. `MP` (paying bank) is not set here; it is th
 | Code | Meaning | Kind |
 |---|---|---|
 | `PA` | gross wages and salaries | `D` (personnel) |
-| `LK` | holiday pay | `D` (personnel) |
+| `LK` | wage extras (lisät: overtime, bonuses) | `D` (personnel) |
 | `LU` | fringe benefits (luontoisedut), income side offset | `D` (personnel) |
 | `LV` | fringe-benefit offset (vastatili) | `D` (personnel) |
 | `KM` | mileage allowances | `D` |

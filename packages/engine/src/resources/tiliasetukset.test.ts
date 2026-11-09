@@ -58,7 +58,7 @@ describe('tiliAsetuksesta: kirjoitusasut', () => {
 
 describe('laskutus oikean tilikarttapohjan asetuksilla', () => {
   const pohja = JSON.parse(
-    readFileSync(new URL('../../../../charts/yritys/asetukset.json', import.meta.url), 'utf8'),
+    readFileSync(new URL('../../../../charts/penni/asetukset.json', import.meta.url), 'utf8'),
   ) as Record<string, unknown>;
   const avaimet = [
     'LaskuSaatavatili',
@@ -72,10 +72,10 @@ describe('laskutus oikean tilikarttapohjan asetuksilla', () => {
   const seed = () =>
     createMemoryStorage({
       tilit: [
-        { numero: 1701, tyyppi: 'AS', nimi: { fi: 'Myyntisaamiset' } },
-        { numero: 1910, tyyppi: 'ARP', nimi: { fi: 'Pankkitili' } },
-        { numero: 3000, tyyppi: 'CL', nimi: { fi: 'Myynti' } },
-        { numero: 2939, tyyppi: 'BL', nimi: { fi: 'Suoritettava alv' } },
+        { numero: 1600, tyyppi: 'AO', nimi: { fi: 'Myyntisaamiset' } },
+        { numero: 1930, tyyppi: 'ARP', nimi: { fi: 'Pankkitili' } },
+        { numero: 3010, tyyppi: 'CL', nimi: { fi: 'Myynti' } },
+        { numero: 2900, tyyppi: 'BL', nimi: { fi: 'Arvonlisäverovelka' } },
       ],
       tilikaudet: [{ alkaa: '2026-01-01', loppuu: '2026-12-31' }],
       asetukset: { AlvVelvollinen: 'true', ...asetukset },
@@ -84,7 +84,7 @@ describe('laskutus oikean tilikarttapohjan asetuksilla', () => {
 
   it('pohjassa ei ole vanhoja avaimia', () => {
     expect(asetukset).not.toHaveProperty('LaskuSaatavaTili');
-    expect(asetukset.LaskuSaatavatili).toBe('1701');
+    expect(asetukset.LaskuSaatavatili).toBe('1600');
   });
 
   it('tallennaMyyntilasku kirjaa ja tallennaSuoritus käyttää LaskuTilit-tiliä', async () => {
@@ -100,14 +100,14 @@ describe('laskutus oikean tilikarttapohjan asetuksilla', () => {
       env,
     );
     expect(lasku.tila).toBe(100);
-    expect(lasku.viennit.find((v) => v.tili === 1701)?.debet).toBe(12550);
-    expect(lasku.viennit.find((v) => v.tili === 2939)?.kredit).toBe(2550);
+    expect(lasku.viennit.find((v) => v.tili === 1600)?.debet).toBe(12550);
+    expect(lasku.viennit.find((v) => v.tili === 2900)?.kredit).toBe(2550);
 
     const suoritus = await tallennaSuoritus(
       s,
       { tosite: lasku.id, pvm: '2026-06-10', summa: Euro.fromCents(12550) },
       env,
     );
-    expect(suoritus.viennit.some((v) => v.tili === 1910)).toBe(true);
+    expect(suoritus.viennit.some((v) => v.tili === 1930)).toBe(true);
   });
 });

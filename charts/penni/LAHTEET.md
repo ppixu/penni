@@ -76,3 +76,9 @@ Tilin neljäs numero jättää väliä käyttäjän omille tileille. Raporttikaa
 - **Poistot:** menojäännöspoistot EVL:n enimmäisprosenteilla, aineettomat erät tasapoistoin 5 vuodessa ja liikearvo 10 vuodessa.
 - **Toiminimi:** yksityisotot ja -sijoitukset ovat omia `BY`-tilejään, ja ne sekä peruspääoma, YEL ja työhuonevähennys on rajattu toiminimelle (`muodot: ["tmi"]`).
 - **Palkat:** ennakonpidätykset ja lähdevero menevät samalle oma-aloitteisten verojen tilille, koska ne ilmoitetaan ja maksetaan samalla kausiveroilmoituksella ja `BV` on uniikki tyyppi.
+
+## Myöhemmät lisäykset (2026-11-09)
+
+- **Ohjetekstit:** jokaisen tilin ja otsikon `ohje` on Pennin oma. Ne kirjoitti erillinen agentti tästä kartasta ja yleisestä kirjanpito- ja verotiedosta (KPL, EVL, AVL); se ei lukenut Kitsaksen lähdekoodia, vanhaa karttaa eikä vanhoja selitteitä.
+- **5020 Palkanlisät:** palkkakoodin `LK` (rahapalkan lisät) tili. Spesifikaatio oli virheellisesti kuvannut koodin lomapalkaksi.
+- **Tilikauden tulos -rivi:** tuloslaskelmien viimeinen rivi on `3..9== S`, kaikkien tulostilien summa, joka näkyy aina. Juokseva välisumma (`=`) jäisi pois, kun se toistaa liikevoiton.

@@ -416,6 +416,24 @@ describe('5. raporttikaavat kattavat jokaisen tilin kerran', () => {
           expect(viimeinen?.arvo).toBe(summa(() => true));
         }
       });
+
+      it.skipIf(tase)('tilikauden tulos näkyy, vaikka alemmat ryhmät ovat tyhjiä', () => {
+        // Only sales and purchases: every subtotal below the operating result repeats it and is
+        // suppressed, but the period result must still be the last row.
+        const saldot = new Map<number, number>([
+          [Number(asetukset.OletusMyyntitili), 30000],
+          [Number(asetukset.OletusMenotili), -12000],
+        ]);
+        const tulos = tulkitseRaportti(
+          maaritys as RaporttiMaaritys,
+          saldot as unknown as Parameters<typeof tulkitseRaportti>[1],
+          kartta,
+          'fi',
+        );
+        const viimeinen = tulos.filter((r) => !r.tyhja).at(-1);
+        expect(viimeinen?.teksti).toBe('TILIKAUDEN VOITTO (TAPPIO)');
+        expect(viimeinen?.arvo).toBe(18000);
+      });
     });
   }
 });

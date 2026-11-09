@@ -79,7 +79,7 @@ penni saldot --alkupvm 2026-01-01 --pvm 2026-06-30 --json
 ### `raportti <muoto> --pvm <YYYY-MM-DD> [--alkupvm <YYYY-MM-DD>]`
 
 Render a report layout, e.g. `tulos/yleinen` (income statement) or `tase/yleinen` (balance
-sheet) — the format id as stored in the book's report layouts (see `charts/yritys/raportit.json`
+sheet) — the format id as stored in the book's report layouts (see `charts/penni/raportit.json`
 for the full list). Requires the format id as a positional arg and `--pvm` (period end date);
 an unknown `muoto` fails with `koodi: EIRAPORTTIA`, a missing `--pvm` fails validation.
 

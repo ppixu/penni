@@ -37,7 +37,7 @@ describe('demokirja', () => {
     expect(asetukset.AlvIlmoitettu).toBe('2026-06-30');
     const myyntilaskut = await client.listaaMyyntilaskut({});
     expect(myyntilaskut.filter((r) => r.avoin > 0)).toHaveLength(3);
-    const viennit = await client.listaaViennit({ tili: 1910 });
+    const viennit = await client.listaaViennit({ tili: 1930 });
     let saldo = 0;
     for (const v of [...viennit].sort((a, b) => (a.pvm < b.pvm ? -1 : 1))) {
       saldo += v.debet - v.kredit;

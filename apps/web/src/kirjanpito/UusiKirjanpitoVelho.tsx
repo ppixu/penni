@@ -3,11 +3,11 @@ import { OLETUS_SYOTE } from '@/client/luoSiemen';
 import { luoOpfsKirjanpito } from '@/client/makeClient';
 import { TopBar } from '@/components/shell/TopBar';
 import { Button } from '@/components/ui/button';
-import { yritysAsetukset } from '@penni/charts';
+import { oletusAsetukset } from '@penni/charts';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 
-const MUODOT = Object.entries(yritysAsetukset.muodot as Record<string, { fi?: string }>).map(
+const MUODOT = Object.entries(oletusAsetukset.muodot as Record<string, { fi?: string }>).map(
   ([koodi, nimet]) => ({ koodi, nimi: nimet.fi ?? koodi }),
 );
 

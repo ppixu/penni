@@ -1,4 +1,5 @@
 import { env, runInDurableObject } from 'cloudflare:test';
+import { oletusTilit } from '@penni/charts';
 import { describe, expect, it } from 'vitest';
 import { pyynto, uusiKayttaja, uusiKirja } from './test/apu.js';
 
@@ -102,7 +103,7 @@ describe('pilvi-Worker: kirjat ja jäsenyys', () => {
     expect(r.body).toMatchObject({ koodi: 'EPAKELPO_SYOTE' });
   });
 
-  it('jäsen: oletuskirja siemennetään yritys-tilikartalla ja kuluvalla tilikaudella', async () => {
+  it('jäsen: oletuskirja siemennetään Pennin tilikartalla ja kuluvalla tilikaudella', async () => {
     const { token } = await uusiKayttaja();
     const kirjaId = await uusiKirja(token);
     const r = await pyynto('GET', `/api/kirjat/${kirjaId}/init`, { token });
@@ -112,7 +113,7 @@ describe('pilvi-Worker: kirjat ja jäsenyys', () => {
       tilikaudet: { alkaa: string }[];
       asetukset: Record<string, string>;
     };
-    expect(init.tilit.length).toBeGreaterThan(500);
+    expect(init.tilit).toHaveLength(oletusTilit.length);
     expect(init.asetukset.Nimi).toBe('Uusi kirjanpito');
     expect(init.asetukset['tulos/yleinen']).toBeDefined();
     expect(init.tilikaudet.map((k) => k.alkaa)).toEqual([`${new Date().getUTCFullYear()}-01-01`]);

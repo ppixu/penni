@@ -2,10 +2,10 @@ import { type Tili, nimi } from '@penni/engine';
 import kartanSelitteet from './selitteet.json';
 
 /**
- * Tilikartan ohjetekstit hiiren alle: mitä tilille tai ryhmään kirjataan ja mitä ei. Tilien ja
- * otsikoiden selitteet on kirjoitettu Kitsaksen yritystilikarttaan (selitteet.json:
- * [numero, nimi, selite]); selite näytetään vain, kun tilin nimi on yhä kartan alkuperäinen,
- * koska uudelleennimetty tili (4010 "Ostot 2" → "Ohjelmistot") on käyttäjän oma.
+ * Tilikartan ohjetekstit hiiren alle: mitä tilille tai ryhmään kirjataan ja mitä ei. Pennin oma
+ * kartta kantaa ohjeen tilin `ohje`-kentässä. Kitsaksesta tuodun kirjan tileille on kirjoitettu
+ * omat selitteet (selitteet.json: [numero, nimi, selite]); ne näytetään vain, kun tilin nimi on
+ * yhä Kitsaksen kartan alkuperäinen, koska uudelleennimetty tili on käyttäjän oma.
  */
 const SELITTEET = new Map(
   (kartanSelitteet as [number, string, string][]).map(([numero, n, selite]) => [
@@ -14,8 +14,10 @@ const SELITTEET = new Map(
   ]),
 );
 
-/** Kartan tilin tai otsikon oma selite, jos nimi on kartan alkuperäinen. */
+/** Kartan tilin tai otsikon oma selite: kartan `ohje`, tai tuodun kartan selite alkuperäiselle nimelle. */
 export function omaSelite(tili: Tili): string | undefined {
+  const ohje = tili.data.ohje;
+  if (typeof ohje === 'string' && ohje.trim() !== '') return ohje;
   return SELITTEET.get(`${tili.numero} ${nimi(tili)}`);
 }
 
