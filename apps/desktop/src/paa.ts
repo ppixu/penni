@@ -1,9 +1,15 @@
 import { existsSync } from 'node:fs';
+import { userInfo } from 'node:os';
 import { basename, join } from 'node:path';
 import { MALLI_SKEEMA } from '@penni/engine';
 import { net, BrowserWindow, app, dialog, protocol, shell } from 'electron';
 import { Asetusvarasto } from './asetusvarasto.js';
-import { type BeetatuontiRiippuvuudet, tarjoaBeetatuonti, tuoBeetakirja } from './beetatuonti.js';
+import {
+  type BeetatuontiRiippuvuudet,
+  beetatuonninKansiot,
+  tarjoaBeetatuonti,
+  tuoBeetakirja,
+} from './beetatuonti.js';
 import { Kansioluvat } from './kansioluvat.js';
 import { asetaSovelluksenKieli } from './kieli.js';
 import { IstuntoHallinta, asetaWebJuuri } from './kirjaIstunto.js';
@@ -238,8 +244,8 @@ function beetatuonninRiippuvuudet(): BeetatuontiRiippuvuudet | null {
     dialogi: dialog,
     kansioluvat,
     oletusKirja: oletusKirja(),
-    vanhaKansio: join(app.getPath('appData'), 'Penni'),
-    kotikansio: app.getPath('documents'),
+    // getpwuid:n koti, ei HOMEa: hiekkalaatikossa app.getPath osoittaisi säiliöön.
+    ...beetatuonninKansiot(userInfo().homedir),
   };
 }
 

@@ -43,6 +43,23 @@ export interface BeetatuontiRiippuvuudet {
   kotikansio: string;
 }
 
+/**
+ * Tuonnin lähtökansiot käyttäjän todellisen kotikansion (`os.userInfo().homedir`) alla.
+ * Hiekkalaatikossa HOME, `os.homedir()` ja `app.getPath('appData' | 'documents')` osoittavat
+ * säiliöön (`~/Library/Containers/pro.penni.desktop/Data/…`): vanhan asennuksen kansio olisi
+ * silloin uuden asennuksen oma userData ja tallennusdialogi alkaisi säiliön piilotetusta
+ * Documents-kansiosta.
+ */
+export function beetatuonninKansiot(todellinenKoti: string): {
+  vanhaKansio: string;
+  kotikansio: string;
+} {
+  return {
+    vanhaKansio: join(todellinenKoti, 'Library', 'Application Support', 'Penni'),
+    kotikansio: join(todellinenKoti, 'Documents'),
+  };
+}
+
 const SUODATIN = [{ name: 'Penni-kirjanpito', extensions: ['penni'] }];
 const OLETUSNIMI = 'oletus.penni';
 

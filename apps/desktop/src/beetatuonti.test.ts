@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Asetusvarasto } from './asetusvarasto.js';
-import { tarjoaBeetatuonti, tuoBeetakirja } from './beetatuonti.js';
+import { beetatuonninKansiot, tarjoaBeetatuonti, tuoBeetakirja } from './beetatuonti.js';
 import { KansiolupaPeruttu } from './kansioluvat.js';
 
 const juuri = mkdtempSync(join(tmpdir(), 'penni-beetatuonti-'));
@@ -197,5 +197,16 @@ describe('tuoBeetakirja', () => {
     writeFileSync(oletus, 'OMA');
     await expect(tuoBeetakirja(riippuvuudet(dialogi({ tallennus: oletus })))).rejects.toThrow();
     expect(readFileSync(oletus, 'utf8')).toBe('OMA');
+  });
+});
+
+describe('beetatuonninKansiot', () => {
+  it('käyttää käyttäjän todellista kotikansiota eikä hiekkalaatikon säiliötä', () => {
+    // Hiekkalaatikossa HOME, os.homedir() ja app.getPath('appData'/'documents') osoittavat
+    // säiliöön (~/Library/Containers/pro.penni.desktop/Data/…), jossa vanhaa kirjaa ei ole.
+    expect(beetatuonninKansiot('/Users/olli')).toEqual({
+      vanhaKansio: '/Users/olli/Library/Application Support/Penni',
+      kotikansio: '/Users/olli/Documents',
+    });
   });
 });
