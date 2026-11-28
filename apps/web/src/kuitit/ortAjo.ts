@@ -12,5 +12,6 @@
 export function kaytaPaketoituaOnnxAjoa(
   onnx: { wasm?: { wasmPaths?: unknown } } | undefined,
 ): void {
+  // biome-ignore lint/performance/noDelete: onnxruntime tutkii, onko avain olemassa, joten se on poistettava eikä asetettava undefinediksi.
   if (onnx?.wasm) delete onnx.wasm.wasmPaths;
 }
