@@ -116,6 +116,7 @@ export function LiiteEsikatselu({
         />
       </div>
     );
+  const tyyppiNimi = tila.vaihe === 'eiTuettu' ? liitteenTyyppiNimi(tila.tyyppi, liite.nimi) : '';
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-[12.5px] text-[var(--text-muted)]">
       {tila.vaihe === 'ladataan' ? (
@@ -125,7 +126,7 @@ export function LiiteEsikatselu({
           <p>
             {tila.vaihe === 'virhe'
               ? tila.viesti
-              : `Tiedostoa ${liite.nimi} ei voi esikatsella tässä${liitteenTyyppiNimi(tila.tyyppi, liite.nimi) ? ` (${liitteenTyyppiNimi(tila.tyyppi, liite.nimi)})` : ''}.`}
+              : `Tiedostoa ${liite.nimi} ei voi esikatsella tässä${tyyppiNimi ? ` (${tyyppiNimi})` : ''}.`}
           </p>
           <Button
             variant="sec"

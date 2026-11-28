@@ -26,8 +26,9 @@ sisältä ulospäin samalla jaolla kuin `oikeudetTiedostolle`: `.node`-moduulit,
 se antaisi pääoikeudet myös apuprosesseille. Käynnistä `open -n Penni.app --args
 --remote-debugging-port=9333`; säiliö syntyy `~/Library/Containers/pro.penni.desktop/`, ja
 hylkäykset näkyvät `/usr/bin/log stream --predicate 'sender == "Sandbox"'`illa (zsh:ssa pelkkä
-`log` on sisäänrakennettu komento). Ensikäynnistyksen tuontikysymys on modaalinen ja pysäyttää
-DevTools-rajapinnan, kunnes siihen vastataan.
+`log` on sisäänrakennettu komento). Aiemman asennuksen tuontia tarjotaan vain, kun
+`~/Library/Application Support/Penni/oletus.penni` on olemassa eikä säiliön oletuskirjaa vielä
+ole; kysymys on arkki pääikkunassa ennen kuin kirja avautuu.
 
 Odotetut, harmittomat hylkäykset (Chromium/macOS, eivät Pennin koodista): `mach-lookup
 com.apple.CoreLocation.agent`, `iokit-open-user-client AppleNVMeEANUC` ja verkkopalveluprosessin
@@ -75,7 +76,7 @@ tai `xcrun altool --upload-app`illa App Store Connectiin (ja sieltä TestFlighti
 |---|---|
 | `app-sandbox` | MAS vaatii |
 | `application-groups` `<Team ID>.pro.penni.desktop` | Electronin MAS-koonnin prosessien väliset resurssit |
-| `network.client` | Kysyn Ollama (`localhost:11434`), kuitinlukumallin lataus (huggingface.co), renderöijän yhteys kirjan palvelimeen |
+| `network.client` | kuitinlukumallin lataus (huggingface.co) ja renderöijän yhteys kirjan palvelimeen loopback-osoitteessa `127.0.0.1:<portti>` |
 | `network.server` | kirja tarjoillaan Fastifylta osoitteessa `127.0.0.1:<portti>` (`src/kirjaIstunto.ts`) |
 | `files.user-selected.read-write` | kirjojen avaus, tallennus, varmuuskopiot ja tuonnit dialogeilla |
 | `files.bookmarks.app-scope` | kansioluvat säilyvät uudelleenkäynnistysten yli (viimeisimmät kirjat, käynnistyksessä avattava kirja) |

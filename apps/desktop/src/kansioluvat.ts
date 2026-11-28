@@ -22,7 +22,10 @@ export interface KansiolupaRiippuvuudet {
    * funktion, joka lopettaa sen.
    */
   aloitaPaasy: (kirjanmerkki: string) => () => void;
-  /** Kansiot, joihin hiekkalaatikko antaa aina pääsyn: sovelluksen oma säiliö (userData, temp). */
+  /**
+   * Kansiot, joihin hiekkalaatikko antaa aina pääsyn ilman kansiolupaa; paa.ts antaa sovelluksen
+   * oman säiliön userData-kansion. Väliaikaiskansio annetaan erikseen kentässä `valiaikainen`.
+   */
   vapaat: string[];
   /** Väliaikaiskopioiden juurikansio (`app.getPath('temp')`). */
   valiaikainen: string;
