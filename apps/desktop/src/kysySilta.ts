@@ -92,9 +92,15 @@ export function peruutaKaikkiKysyt(): void {
 
 /**
  * Rekisteröi Kysy-kirjanpitäjän IPC-kanavat. Kutsutaan kerran käynnistyksessä. Kutsut
- * hyväksytään vain avoimen kirjan omalta paikalliselta palvelimelta.
+ * hyväksytään vain avoimen kirjan omalta paikalliselta palvelimelta. App Store -koonnissa
+ * (process.mas) ei rekisteröidä mitään: Kysy tarvitsee erikseen asennetun Ollaman, eikä
+ * localhost:11434:ään saa päästä.
  */
-export function rekisteroiKysy(annaIstunto: () => KirjaIstunto | null): void {
+export function rekisteroiKysy(
+  annaIstunto: () => KirjaIstunto | null,
+  appStore: boolean = process.mas === true,
+): void {
+  if (appStore) return;
   const kasittelijat = kysyKasittelijat(annaIstunto);
   const tarkista = (tapahtuma: IpcLahettaja): void =>
     tarkistaLahettaja(tapahtuma, annaIstunto()?.osoite);
