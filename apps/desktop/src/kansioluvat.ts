@@ -47,6 +47,12 @@ function sisalla(kansio: string, polku: string): boolean {
  */
 export class Kansioluvat {
   private readonly lopetukset: (() => void)[] = [];
+  /**
+   * Kirjanmerkit, joiden pääsyn aloitus epäonnistui tässä istunnossa (vanhentunut tai rikkinäinen,
+   * esim. kansio siirretty). Ne eivät kata kansiotaan, joten kansio kysytään uudelleen ja uusi
+   * kirjanmerkki korvaa kuolleen rivin.
+   */
+  private readonly kuolleet = new Set<string>();
 
   constructor(private readonly r: KansiolupaRiippuvuudet) {}
 
@@ -54,7 +60,7 @@ export class Kansioluvat {
   lupa(polku: string): Kansiolupa | null {
     let paras: Kansiolupa | null = null;
     for (const lupa of this.r.varasto.kansioluvat()) {
-      if (!sisalla(lupa.kansio, polku)) continue;
+      if (this.kuolleet.has(lupa.kirjanmerkki) || !sisalla(lupa.kansio, polku)) continue;
       if (paras === null || resolve(lupa.kansio).length > resolve(paras.kansio).length)
         paras = lupa;
     }
@@ -113,7 +119,9 @@ export class Kansioluvat {
       try {
         this.aloita(kirjanmerkki);
       } catch {
-        // Vanhentunut tai rikkinäinen kirjanmerkki: kansio kysytään uudelleen, kun sitä tarvitaan.
+        // Vanhentunut tai rikkinäinen kirjanmerkki: lupa ei enää kata kansiotaan, joten kansio
+        // kysytään uudelleen, kun sitä tarvitaan.
+        this.kuolleet.add(kirjanmerkki);
       }
     }
   }

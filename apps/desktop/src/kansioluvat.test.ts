@@ -176,14 +176,15 @@ describe('Kansioluvat: pääsy käynnistyksessä ja lopetuksessa', () => {
     expect(lopetetut).toEqual(['uusi']);
   });
 
-  it('yksi rikkinäinen kirjanmerkki ei estä muiden lupien käyttöä', () => {
+  it('rikkinäinen kirjanmerkki ei estä muita lupia, ja sen kansio kysytään uudelleen', async () => {
     const varasto = uusiVarasto();
     varasto.lisaaKansiolupa({ kansio: '/a', kirjanmerkki: 'rikki' });
     varasto.lisaaKansiolupa({ kansio: '/b', kirjanmerkki: 'ehja' });
     const aloitetut: string[] = [];
+    const d = dialogi('/a', 'uusi');
     const k = new Kansioluvat({
       varasto,
-      dialogi: dialogi(null),
+      dialogi: d,
       aloitaPaasy: (merkki) => {
         if (merkki === 'rikki') throw new Error('stale');
         aloitetut.push(merkki);
@@ -194,6 +195,18 @@ describe('Kansioluvat: pääsy käynnistyksessä ja lopetuksessa', () => {
     });
     expect(() => k.aloitaKaikki()).not.toThrow();
     expect(aloitetut).toEqual(['ehja']);
+    // Kuollut lupa ei kata kansiotaan: avaus kysyy kansion uudelleen, ja uusi kirjanmerkki
+    // korvaa kuolleen rivin.
+    expect(k.kattaa('/a/x.penni')).toBe(false);
+    expect(k.kattaa('/b/x.penni')).toBe(true);
+    await k.varmista('/a/x.penni');
+    expect(d.showOpenDialog).toHaveBeenCalledOnce();
+    expect(varasto.kansioluvat()).toEqual([
+      { kansio: '/b', kirjanmerkki: 'ehja' },
+      { kansio: '/a', kirjanmerkki: 'uusi' },
+    ]);
+    expect(aloitetut).toEqual(['ehja', 'uusi']);
+    expect(k.kattaa('/a/x.penni')).toBe(true);
   });
 });
 
