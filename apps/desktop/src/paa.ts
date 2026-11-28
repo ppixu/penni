@@ -6,8 +6,8 @@ import { net, BrowserWindow, app, dialog, protocol, shell } from 'electron';
 import { Asetusvarasto } from './asetusvarasto.js';
 import {
   type BeetatuontiRiippuvuudet,
+  avaaAlkukirjaTarjoten,
   beetatuonninKansiot,
-  tarjoaBeetatuonti,
   tuoBeetakirja,
 } from './beetatuonti.js';
 import { Kansioluvat } from './kansioluvat.js';
@@ -439,10 +439,7 @@ async function kaynnista(): Promise<void> {
       ? join(process.resourcesPath, 'app', 'resources', 'web')
       : join(import.meta.dirname, '..', '..', 'web', 'dist'),
   );
-  const asetuspolku = join(app.getPath('userData'), 'asetukset.json');
-  // Ensimmäinen käynnistys = asetustiedostoa ei ollut; tämä on tutkittava ennen kuin mikään kirjoittaa sen.
-  const ensimmainenKaynnistys = !existsSync(asetuspolku);
-  asetukset = new Asetusvarasto(asetuspolku);
+  asetukset = new Asetusvarasto(join(app.getPath('userData'), 'asetukset.json'));
   if (process.mas) {
     kansioluvat = new Kansioluvat({
       varasto: asetukset,
@@ -477,7 +474,7 @@ async function kaynnista(): Promise<void> {
   );
   app.setName('Penni');
   if (process.platform === 'darwin') app.dock.setIcon(kuvakePolku());
-  luoIkkuna();
+  const paaikkuna = luoIkkuna();
   // Samassa synkronisessa lohkossa kuin avattavaKaynnistyksessa-luku: tästä eteenpäin open-file
   // avaa kirjan suoraan, eikä yksikään polku jää lukematta.
   kaynnistetty = true;
@@ -491,14 +488,21 @@ async function kaynnista(): Promise<void> {
       dialog.showErrorBox('Kirjanpidon avaaminen epäonnistui', `${polku}\n\n${virheviesti(virhe)}`);
     }
   }
-  await avaaAlkukirja();
-  // MAS: tarjotaan kerran aiemman asennuksen kirjan tuontia, kun oletuskirja on jo auki.
+  // MAS: aiemman asennuksen kirjan tuontia tarjotaan ennen kuin avaaAlkukirja luo säiliön
+  // oletuskirjan, jotta tuonti voi täyttää sen. Finderista avattu kirja (yllä) ohittaa tarjouksen
+  // merkitsemättä mitään: se tehdään ensimmäisellä käynnistyksellä, joka avaisi oletuskirjan.
   const tuonti = beetatuonninRiippuvuudet();
   if (tuonti) {
-    suoritaJaIlmoita('Kirjan tuonti epäonnistui', async () =>
-      avaaTuotu(await tarjoaBeetatuonti(tuonti, ensimmainenKaynnistys)),
-    );
-  }
+    await avaaAlkukirjaTarjoten(tuonti, paaikkuna, {
+      alkukirja: avaaAlkukirja,
+      kirja: avaaKirja,
+      ilmoita: (virhe) => {
+        if (!(virhe instanceof SiirtyminenPeruttu)) {
+          dialog.showErrorBox('Kirjan tuonti epäonnistui', virheviesti(virhe));
+        }
+      },
+    });
+  } else await avaaAlkukirja();
 }
 
 app.on('open-file', (tapahtuma, polku) => {

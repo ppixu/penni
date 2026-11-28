@@ -1,20 +1,25 @@
 import { constants } from 'node:fs';
 import { copyFile, readdir, stat } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
+import type { BaseWindow } from 'electron';
 import type { Asetusvarasto } from './asetusvarasto.js';
 import type { Kansioluvat } from './kansioluvat.js';
 
 /** Se osa Electronin dialog-moduulista, jota tuonti tarvitsee. */
 export interface BeetatuontiDialogi {
-  showMessageBox(asetukset: {
-    type: 'question';
-    title: string;
-    message: string;
-    detail: string;
-    buttons: string[];
-    defaultId: number;
-    cancelId: number;
-  }): Promise<{ response: number }>;
+  /** Isäntäikkunan kanssa: arkki ikkunassa eikä koko sovelluksen (ja pääprosessin) pysäyttävä modaali. */
+  showMessageBox(
+    ikkuna: BaseWindow,
+    asetukset: {
+      type: 'question';
+      title: string;
+      message: string;
+      detail: string;
+      buttons: string[];
+      defaultId: number;
+      cancelId: number;
+    },
+  ): Promise<{ response: number }>;
   showOpenDialog(asetukset: {
     title: string;
     message: string;
@@ -181,27 +186,71 @@ export async function tuoBeetakirja(r: BeetatuontiRiippuvuudet): Promise<string 
 }
 
 /**
- * Ensimmäisellä käynnistyksellä (asetustiedostoa ei ollut) tarjoaa kerran vanhan kirjan tuontia.
- * Tarjous merkitään tehdyksi heti, joten "Ei nyt" ei kysy uudelleen itsestään (valikossa on
- * tuontikohta) ja "Älä kysy enää" tallentuu hylkäyksenä. Palauttaa tuodun kirjan polun tai null.
+ * Tarjoaa kerran vanhan kirjan tuontia, kun tuonti voi täyttää oletuskirjan: vanhan asennuksen
+ * oletuskirja on olemassa, säiliön oletuskirjaa ei vielä ole eikä tarjousta ole tehty. Ilman
+ * vanhaa kirjaa ei näytetä eikä merkitä mitään (valikon tuontikohta jää myöhempää varten).
+ * Tarjous merkitään tehdyksi heti, joten "Ei nyt" ei kysy uudelleen itsestään ja "Älä kysy enää"
+ * tallentuu hylkäyksenä. Palauttaa tuodun kirjan polun tai null.
  */
-export async function tarjoaBeetatuonti(
+async function tarjoaBeetatuonti(
   r: BeetatuontiRiippuvuudet,
-  ensimmainenKaynnistys: boolean,
+  ikkuna: BaseWindow,
 ): Promise<string | null> {
-  if (!ensimmainenKaynnistys || r.varasto.beetatuonti() !== null) return null;
-  const { response } = await r.dialogi.showMessageBox({
+  if (r.varasto.beetatuonti() !== null) return null;
+  if (!(await onTiedosto(join(r.vanhaKansio, OLETUSNIMI)))) return null;
+  if (await onOlemassa(r.oletusKirja)) return null;
+  const { response } = await r.dialogi.showMessageBox(ikkuna, {
     type: 'question',
     title: 'Tuo aiemman asennuksen kirjanpito',
     message: 'Tuodaanko aiemmin asennetun Pennin kirjanpito tähän versioon?',
     detail:
       'Tämä Mac App Store -versio säilyttää tiedot omassa säiliössään, joten aiemman asennuksen ' +
-      'kirjat eivät näy täällä automaattisesti. Voit tuoda kirjan myöhemmin valikosta ' +
-      'Tiedosto > Tuo aiemman asennuksen kirja….',
+      'kirjat eivät näy täällä automaattisesti. Tuonti kopioi aiemman asennuksen oletuskirjan ' +
+      'tämän version oletuskirjaksi.\n\n' +
+      'Sulje ensin aiempi Penni, jos se on auki. Muissa kansioissa olevat kirjat kannattaa avata ' +
+      'valikosta Tiedosto > Avaa… eikä tuoda, jotta samasta kirjasta ei synny kahta erkanevaa ' +
+      'kopiota.\n\n' +
+      'Voit tuoda kirjan myöhemmin valikosta Tiedosto > Tuo aiemman asennuksen kirja….',
     buttons: ['Tuo kirja…', 'Ei nyt', 'Älä kysy enää'],
     defaultId: 0,
     cancelId: 1,
   });
   r.varasto.asetaBeetatuonti(response === 2 ? 'hylatty' : 'tarjottu');
   return response === 0 ? tuoBeetakirja(r) : null;
+}
+
+/** Käynnistyksen kirja-avaukset, jotka paa.ts antaa (avaaAlkukirja, avaaKirja, virheilmoitus). */
+export interface KaynnistyksenAvaus {
+  /** Viimeksi avoinna ollut kirja tai oletuskirja; luo oletuskirjan, jos sitä ei ole. */
+  alkukirja: () => Promise<void>;
+  kirja: (polku: string) => Promise<void>;
+  ilmoita: (virhe: unknown) => void;
+}
+
+/**
+ * MAS-käynnistys ilman Finderista avattavaa kirjaa: tuontitarjous ensin, sitten kirja auki.
+ * Järjestys on olennainen: alkukirjan avaus luo säiliön oletuskirjan, jonka jälkeen tuonti ei
+ * enää voisi täyttää sitä. Onnistunut tuonti avataan suoraan (myös silloin, kun asetuksissa on
+ * jo viimeksi avoinna ollut kirja); peruutus tai virhe avaa alkukirjan kuten ennenkin.
+ */
+export async function avaaAlkukirjaTarjoten(
+  r: BeetatuontiRiippuvuudet,
+  ikkuna: BaseWindow,
+  avaus: KaynnistyksenAvaus,
+): Promise<void> {
+  let tuotu: string | null = null;
+  try {
+    tuotu = await tarjoaBeetatuonti(r, ikkuna);
+  } catch (virhe) {
+    avaus.ilmoita(virhe);
+  }
+  if (tuotu) {
+    try {
+      await avaus.kirja(tuotu);
+      return;
+    } catch (virhe) {
+      avaus.ilmoita(virhe);
+    }
+  }
+  await avaus.alkukirja();
 }

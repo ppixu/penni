@@ -1,9 +1,10 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { BaseWindow } from 'electron';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Asetusvarasto } from './asetusvarasto.js';
-import { beetatuonninKansiot, tarjoaBeetatuonti, tuoBeetakirja } from './beetatuonti.js';
+import { avaaAlkukirjaTarjoten, beetatuonninKansiot, tuoBeetakirja } from './beetatuonti.js';
 import { KansiolupaPeruttu } from './kansioluvat.js';
 
 const juuri = mkdtempSync(join(tmpdir(), 'penni-beetatuonti-'));
@@ -75,57 +76,135 @@ function riippuvuudet(
   };
 }
 
-describe('tarjoaBeetatuonti', () => {
-  it('ensimmäisellä käynnistyksellä tarjotaan ja tuodaan oletuskirjaan', async () => {
+const ikkuna = { nimi: 'pääikkuna' } as unknown as BaseWindow;
+
+/** avaaAlkukirja luo oletuskirjan, jos sitä ei ole — kuten oikea avaaAlkukirja paa.ts:ssä. */
+function avaukset(jarjestys: string[] = []) {
+  return {
+    alkukirja: vi.fn(async () => {
+      jarjestys.push('alkukirja');
+      if (!existsSync(oletus)) writeFileSync(oletus, 'TYHJÄ');
+    }),
+    kirja: vi.fn(async (polku: string) => {
+      jarjestys.push(`kirja:${polku}`);
+    }),
+    ilmoita: vi.fn(),
+  };
+}
+
+describe('avaaAlkukirjaTarjoten', () => {
+  it('ilman vanhan asennuksen kirjaa ei tarjota eikä merkitä mitään, ja alkukirja avataan', async () => {
+    rmSync(join(vanha, 'oletus.penni'));
     const d = dialogi();
-    const tulos = await tarjoaBeetatuonti(riippuvuudet(d), true);
-    expect(d.tarjous).toHaveBeenCalledTimes(1);
-    expect(tulos).toBe(oletus);
-    expect(readFileSync(oletus, 'utf8')).toBe('VANHA');
-    expect(varasto.beetatuonti()).toBe('tarjottu');
+    const a = avaukset();
+    await avaaAlkukirjaTarjoten(riippuvuudet(d), ikkuna, a);
+    expect(d.tarjous).not.toHaveBeenCalled();
+    expect(varasto.beetatuonti()).toBeNull();
+    expect(a.alkukirja).toHaveBeenCalledTimes(1);
   });
 
-  it('ei tarjoa, ellei ole ensimmäinen käynnistys', async () => {
+  it('vanha kirja eikä oletuskirjaa: tarjous ikkunan arkkina ennen avausta, kopio oletukseksi ja se avataan', async () => {
+    const jarjestys: string[] = [];
     const d = dialogi();
-    expect(await tarjoaBeetatuonti(riippuvuudet(d), false)).toBeNull();
+    d.tarjous.mockImplementation(async () => {
+      jarjestys.push('tarjous');
+      return { response: 0 };
+    });
+    const a = avaukset(jarjestys);
+    await avaaAlkukirjaTarjoten(riippuvuudet(d), ikkuna, a);
+    expect(d.tarjous.mock.calls[0]?.[0]).toBe(ikkuna);
+    expect(readFileSync(oletus, 'utf8')).toBe('VANHA');
+    expect(jarjestys).toEqual(['tarjous', `kirja:${oletus}`]);
+    expect(a.alkukirja).not.toHaveBeenCalled();
+    expect(varasto.beetatuonti()).toBe('tarjottu');
+    expect(d.tallennus).not.toHaveBeenCalled();
+  });
+
+  it('oletuskirjan ollessa jo olemassa ei tarjota (tuonti on valikossa)', async () => {
+    writeFileSync(oletus, 'OMA');
+    const d = dialogi();
+    const a = avaukset();
+    await avaaAlkukirjaTarjoten(riippuvuudet(d), ikkuna, a);
     expect(d.tarjous).not.toHaveBeenCalled();
-    expect(existsSync(oletus)).toBe(false);
+    expect(varasto.beetatuonti()).toBeNull();
+    expect(a.alkukirja).toHaveBeenCalledTimes(1);
   });
 
   it('ei tarjoa uudelleen, kun jo tarjottu', async () => {
     varasto.asetaBeetatuonti('tarjottu');
     const d = dialogi();
-    expect(await tarjoaBeetatuonti(riippuvuudet(d), true)).toBeNull();
+    const a = avaukset();
+    await avaaAlkukirjaTarjoten(riippuvuudet(d), ikkuna, a);
     expect(d.tarjous).not.toHaveBeenCalled();
+    expect(a.alkukirja).toHaveBeenCalledTimes(1);
   });
 
   it('ei tarjoa, kun käyttäjä on hylännyt pysyvästi', async () => {
     varasto.asetaBeetatuonti('hylatty');
     const d = dialogi();
-    expect(await tarjoaBeetatuonti(riippuvuudet(d), true)).toBeNull();
+    await avaaAlkukirjaTarjoten(riippuvuudet(d), ikkuna, avaukset());
     expect(d.tarjous).not.toHaveBeenCalled();
   });
 
-  it('"Ei nyt" merkitsee tarjotuksi eikä kopioi mitään', async () => {
+  it('"Ei nyt" merkitsee tarjotuksi, ei kopioi mitään ja avaa alkukirjan vasta vastauksen jälkeen', async () => {
+    const jarjestys: string[] = [];
     const d = dialogi({ tarjous: 1 });
-    expect(await tarjoaBeetatuonti(riippuvuudet(d), true)).toBeNull();
+    d.tarjous.mockImplementation(async () => {
+      jarjestys.push('tarjous');
+      return { response: 1 };
+    });
+    await avaaAlkukirjaTarjoten(riippuvuudet(d), ikkuna, avaukset(jarjestys));
+    expect(jarjestys).toEqual(['tarjous', 'alkukirja']);
     expect(varasto.beetatuonti()).toBe('tarjottu');
     expect(d.avaus).not.toHaveBeenCalled();
-    expect(existsSync(oletus)).toBe(false);
+    expect(readFileSync(oletus, 'utf8')).toBe('TYHJÄ');
   });
 
-  it('"Älä kysy enää" tallentaa hylätyksi', async () => {
+  it('"Älä kysy enää" tallentaa hylätyksi ja avaa alkukirjan', async () => {
     const d = dialogi({ tarjous: 2 });
-    expect(await tarjoaBeetatuonti(riippuvuudet(d), true)).toBeNull();
+    const a = avaukset();
+    await avaaAlkukirjaTarjoten(riippuvuudet(d), ikkuna, a);
     expect(varasto.beetatuonti()).toBe('hylatty');
-    expect(existsSync(oletus)).toBe(false);
+    expect(d.avaus).not.toHaveBeenCalled();
+    expect(a.alkukirja).toHaveBeenCalledTimes(1);
   });
 
-  it('tiedostovalinnan peruutus tarjouksen jälkeen ei kirjoita kirjaa, mutta tarjous on kirjattu', async () => {
+  it('tiedostovalinnan peruutus tarjouksen jälkeen ei kopioi, mutta tarjous on kirjattu', async () => {
     const d = dialogi({ avaus: null });
-    expect(await tarjoaBeetatuonti(riippuvuudet(d), true)).toBeNull();
-    expect(existsSync(oletus)).toBe(false);
+    const a = avaukset();
+    await avaaAlkukirjaTarjoten(riippuvuudet(d), ikkuna, a);
     expect(varasto.beetatuonti()).toBe('tarjottu');
+    expect(a.kirja).not.toHaveBeenCalled();
+    expect(a.alkukirja).toHaveBeenCalledTimes(1);
+    expect(readFileSync(oletus, 'utf8')).toBe('TYHJÄ');
+  });
+
+  it('epäonnistunut tuonti ilmoitetaan, ja alkukirja avataan silti', async () => {
+    const muu = join(vanha, '..', 'muu');
+    mkdirSync(muu);
+    const a = avaukset();
+    await avaaAlkukirjaTarjoten(riippuvuudet(dialogi({ avaus: muu })), ikkuna, a);
+    expect(a.ilmoita).toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringMatching(/oletus\.penni/) }),
+    );
+    expect(a.alkukirja).toHaveBeenCalledTimes(1);
+  });
+
+  it('tuodun kirjan avauksen virhe ilmoitetaan, ja palataan alkukirjaan', async () => {
+    const a = avaukset();
+    const virhe = new Error('ei auennut');
+    a.kirja.mockRejectedValue(virhe);
+    await avaaAlkukirjaTarjoten(riippuvuudet(dialogi()), ikkuna, a);
+    expect(a.ilmoita).toHaveBeenCalledWith(virhe);
+    expect(a.alkukirja).toHaveBeenCalledTimes(1);
+  });
+
+  it('tarjous neuvoo sulkemaan vanhan Pennin ja avaamaan muiden kansioiden kirjat eikä tuomaan', async () => {
+    const d = dialogi({ tarjous: 1 });
+    await avaaAlkukirjaTarjoten(riippuvuudet(d), ikkuna, avaukset());
+    const { detail } = d.tarjous.mock.calls[0]?.[1] as { detail: string };
+    expect(detail).toMatch(/Sulje/);
+    expect(detail).toMatch(/Tiedosto > Avaa…/);
   });
 });
 
