@@ -2,6 +2,7 @@ import { useKpClient } from '@/app/KpClientProvider';
 import { Button } from '@/components/ui/button';
 import type { LiiteMeta } from '@penni/engine';
 import { useEffect, useState } from 'react';
+import { liitteenTyyppiNimi } from './liitteenTyyppiNimi.js';
 
 /** Kuvamuodot, jotka näytetään <img>-elementissä (ei SVG:tä: se on skriptattavaa XML:ää). */
 const KUVAT = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
@@ -124,7 +125,7 @@ export function LiiteEsikatselu({
           <p>
             {tila.vaihe === 'virhe'
               ? tila.viesti
-              : `Tiedostoa ${liite.nimi} ei voi esikatsella tässä${tila.tyyppi ? ` (${tila.tyyppi})` : ''}.`}
+              : `Tiedostoa ${liite.nimi} ei voi esikatsella tässä${liitteenTyyppiNimi(tila.tyyppi, liite.nimi) ? ` (${liitteenTyyppiNimi(tila.tyyppi, liite.nimi)})` : ''}.`}
           </p>
           <Button
             variant="sec"

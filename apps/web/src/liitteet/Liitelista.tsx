@@ -1,4 +1,5 @@
 import type { LiiteMeta } from '@penni/engine';
+import { liitteenTyyppiNimi } from './liitteenTyyppiNimi.js';
 
 /** Tositteen liitteiden lista: nimi, tyyppi sekä Avaa- ja (valinnainen) Poista-painike. */
 export function Liitelista({
@@ -20,7 +21,9 @@ export function Liitelista({
         {liitteet.map((l) => (
           <li key={l.id} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[12.5px]">
             <span className="min-w-0 [overflow-wrap:anywhere]">{l.nimi}</span>
-            <span className="text-[var(--text-subtle)]">{l.tyyppi}</span>
+            <span className="text-[var(--text-subtle)]">
+              {liitteenTyyppiNimi(l.tyyppi, l.nimi)}
+            </span>
             <button
               type="button"
               className="text-[var(--accent)] underline"
