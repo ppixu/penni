@@ -11,8 +11,27 @@ Penni-työpöytäsovelluksella on kaksi macOS-koontia:
 MAS-osuus on `scripts/macAppStore.mjs`:ssä ja sen testit `src/macAppStore.test.ts`:ssä.
 
 > **Tila:** pohjatyö. MAS-koonti rakentuu ja allekirjoittuu, ja kirjojen tiedostopääsy hoidetaan
-> hiekkalaatikossa kansioluvilla (ks. *Tiedostopääsy hiekkalaatikossa* alla), mutta koontia ei ole
-> vielä kokeiltu hiekkalaatikossa. Älä lähetä sitä App Store Connectiin ennen kuin se on tehty.
+> hiekkalaatikossa kansioluvilla (ks. *Tiedostopääsy hiekkalaatikossa* alla). Ad hoc
+> -allekirjoitettu koonti on savutestattu hiekkalaatikossa (ks. *Savutesti ilman jakeluvarmenteita*);
+> dialogeja vaativat polut ja oikealla Team ID:llä allekirjoitettu koonti ovat yhä kokeilematta.
+
+## Savutesti ilman jakeluvarmenteita
+
+Hiekkalaatikon voi kokeilla paikallisesti ilman Apple Distribution -varmennetta tai profiilia:
+rakenna allekirjoittamaton koonti (`pnpm paketoi:mas` ilman allekirjoitusmuuttujia), lisää
+`Info.plist`iin `ElectronTeamID` ja allekirjoita ad hoc (`codesign --force -s - --entitlements …`)
+sisältä ulospäin samalla jaolla kuin `oikeudetTiedostolle`: `.node`-moduulit, kehys ja
+`Penni Helper*.app` periytyvillä oikeuksilla, `LoginItems` kirjautumisapurin oikeuksilla ja lopuksi
+`Penni.app` pääoikeuksilla (`__TEAM_ID__` täydennettynä). Älä käytä `--deep`iä pääsovellukselle:
+se antaisi pääoikeudet myös apuprosesseille. Käynnistä `open -n Penni.app --args
+--remote-debugging-port=9333`; säiliö syntyy `~/Library/Containers/pro.penni.desktop/`, ja
+hylkäykset näkyvät `/usr/bin/log stream --predicate 'sender == "Sandbox"'`illa (zsh:ssa pelkkä
+`log` on sisäänrakennettu komento). Ensikäynnistyksen tuontikysymys on modaalinen ja pysäyttää
+DevTools-rajapinnan, kunnes siihen vastataan.
+
+Odotetut, harmittomat hylkäykset (Chromium/macOS, eivät Pennin koodista): `mach-lookup
+com.apple.CoreLocation.agent`, `iokit-open-user-client AppleNVMeEANUC` ja verkkopalveluprosessin
+`system-info net.link.addr`.
 
 ## Ympäristömuuttujat
 
