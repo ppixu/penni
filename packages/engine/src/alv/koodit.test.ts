@@ -16,7 +16,7 @@ describe('alv/koodit', () => {
     expect(alvKoodilla(AlvKoodi.RAKENNUSPALVELU_OSTO, AlvKoodi.ALVKIRJAUS)).toBe(126);
   });
 
-  it('debetistaKoodilla — verbatim-portin totuustaulu', () => {
+  it('debetistaKoodilla — totuustaulu', () => {
     // 200-299 (vähennys/deductible) => debet
     expect(debetistaKoodilla(221)).toBe(true);
     expect(debetistaKoodilla(224)).toBe(true);

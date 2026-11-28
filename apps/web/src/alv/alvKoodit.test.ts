@@ -46,13 +46,14 @@ describe('koodiRivit', () => {
     expect(rivit.map((r) => r.koodi)).toEqual([308]);
   });
 
-  it('nimet ovat verbatim legacystä ja järjestys kattaa kaikki lasketut koodit', () => {
+  it('nimet ovat OmaVeron kenttänimet nykyisin kannoin ja järjestys kattaa kaikki lasketut koodit', () => {
     expect(KOODIJARJESTYS).toEqual([
       301, 302, 303, 305, 306, 318, 307, 308, 309, 311, 312, 313, 314, 319, 320,
     ]);
-    expect(KOODINIMET.get(301)).toBe('Suoritettava 24% / 25,5%:n vero kotimaan myynnistä');
-    expect(KOODINIMET.get(302)).toBe('Suoritettava 13,5 / 14.0%:n vero kotimaan myynnistä');
+    expect(KOODINIMET.get(301)).toBe('25,5 %:n vero kotimaan myynnistä');
+    expect(KOODINIMET.get(302)).toBe('13,5 %:n vero kotimaan myynnistä');
+    expect(KOODINIMET.get(303)).toBe('10 %:n vero kotimaan myynnistä');
     expect(KOODINIMET.get(308)).toBe('Maksettava vero / Palautukseen oikeuttava vero');
-    expect(KOODINIMET.get(318)).toBe('Vero rakentamispalveluiden ja metalliromun ostoista');
+    expect(KOODINIMET.get(318)).toBe('Vero rakentamispalvelun ja metalliromun ostoista');
   });
 });

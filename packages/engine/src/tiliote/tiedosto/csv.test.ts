@@ -65,6 +65,38 @@ describe('jaaCsv', () => {
     expect(t.rivit).toHaveLength(2);
   });
 
+  it('tasatilanteessa rivimäärästä voittaa suurempi erotinmäärä rivillä', () => {
+    // Kumpikin erotin jakaa molemmat rivit, pilkku kahdesti rivillä, puolipiste kerran.
+    expect(jaaCsv('a,b;c,d\n1,2;3,4\n').otsikot).toEqual(['a', 'b;c', 'd']);
+  });
+
+  it('täydessä tasatilanteessa järjestys on puolipiste, sarkain, pilkku', () => {
+    expect(jaaCsv('a\tb;c\n1\t2;3\n').otsikot).toEqual(['a\tb', 'c']);
+    expect(jaaCsv('a\tb,c\n1\t2,3\n').otsikot).toEqual(['a', 'b,c']);
+  });
+
+  it('eniten rivejä samaan sarakemäärään jakava erotin voittaa, vaikka toisella olisi enemmän erottimia', () => {
+    const t = jaaCsv(
+      [
+        'Raportti, tilit, kaikki, tapahtumat, lokakuu',
+        'Pvm;Summa',
+        '1.10.2026;1,00',
+        '2.10.2026;2,00',
+      ].join('\n'),
+    );
+    expect(t.otsikot).toEqual(['Pvm', 'Summa']);
+    expect(t.rivit).toHaveLength(2);
+  });
+
+  it('katsoo vain 20 ensimmäistä ei-tyhjää riviä', () => {
+    const alku = Array.from({ length: 20 }, (_, i) => `${i};x`);
+    const loppu = Array.from({ length: 30 }, (_, i) => `${i},y,z`);
+    // Puolipiste valitaan, joten pilkkurivit jäävät yksisoluisiksi (ja ovat tavallisin sarakemäärä).
+    const t = jaaCsv(['', ...alku, ...loppu].join('\n'));
+    expect(t.otsikot).toEqual(['0,y,z']);
+    expect(t.rivit.at(-1)).toEqual(['29,y,z']);
+  });
+
   it('ohittaa tyhjät rivit ja BOM:n, pudottaa otsikon perässä olevan tyhjän sarakkeen (OP)', () => {
     const t = jaaCsv('\uFEFFa;b;\r\n\r\n1;2\r\n3;4\r\n');
     expect(t.otsikot).toEqual(['a', 'b']);
@@ -96,8 +128,31 @@ describe('onkoCsv', () => {
     expect(onkoCsv('a;b;c\n1;2;3\n1;2\n1;2;3;4;5\n1;2;3\n')).toBe(false);
   });
 
+  it('sallii OP:n perään jäävän erottimen otsikossa ja riveillä', () => {
+    expect(onkoCsv('a;b;c;\n1;2;3\n4;5;6\n7;8;9\n')).toBe(true);
+    expect(onkoCsv('a;b;c\n1;2;3;\n4;5;6\n7;8;9\n')).toBe(true);
+    // Yhden solun ero ilman tyhjää viimeistä solua ei kelpaa.
+    expect(onkoCsv('a;b;c\n1;2;3;x\n4;5;6\n7;8;9\n')).toBe(false);
+  });
+
+  it('ohittaa johdannon ja ikkunan viimeisen, mahdollisesti katkenneen rivin', () => {
+    expect(onkoCsv('Tili FI7455550000012343, Testi Oy\na;b;c\n1;2;3\n4;5;6\n7;8')).toBe(true);
+    const pitka = ['a;b;c', ...Array.from({ length: 400 }, (_, i) => `${i};rivi;${i}`)].join('\n');
+    expect(pitka.length).toBeGreaterThan(4096);
+    expect(onkoCsv(pitka)).toBe(true);
+  });
+
+  it('kaksisoluinen otsikko ja yksi datarivi riittävät', () => {
+    expect(onkoCsv('a;b\n1;2\n')).toBe(true);
+    expect(onkoCsv('a\n1\n')).toBe(false);
+  });
+
   it('hylkää binäärisisällön', () => {
     expect(onkoCsv('\u0000\u0001\u0002;\u0003\u0004\n\u0005;\u0006\u0007\n')).toBe(false);
+
+    // Yksittäinen ohjausmerkki ei tee tekstistä binääriä, eivätkä sarkaimet ole ohjausmerkkejä.
+    expect(onkoCsv('a;b\u0000\n1;2\n3;4\n')).toBe(true);
+    expect(onkoCsv('a\t\tb\n\t\tc\n\t\td\n')).toBe(true);
   });
 });
 

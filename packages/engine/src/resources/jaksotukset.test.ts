@@ -45,6 +45,83 @@ describe('laskeJaksotus', () => {
   });
 });
 
+describe('laskeJaksotus: spesifikaation tapaukset (vaihe3 §T3)', () => {
+  describe('kirjattu kaudella', () => {
+    it('jakso kokonaan ennen kauden loppua (alkanut jo edellisellä kaudella) -> 0', () => {
+      expect(laskeJaksotus(K, '2026-03-10', '2025-09-01', '2026-02-28', 4_800)).toBe(0);
+    });
+    it('jakso päättyy tasan kauden viimeisenä päivänä -> 0', () => {
+      expect(laskeJaksotus(K, '2026-07-01', '2026-07-01', K, 4_800)).toBe(0);
+    });
+    it('jakso kokonaan kauden jälkeen, loppupäivä annettu -> koko määrä pois', () => {
+      expect(laskeJaksotus(K, '2026-12-20', '2027-01-01', '2027-06-30', 4_800)).toBe(-4_800);
+    });
+    it('ylittää kauden lopun: suhteutus jälkeisillä päivillä', () => {
+      // 2026-12-01..2027-01-30: ennen 31, jälkeen 30 -> 6100 * 30/61 = 3000
+      expect(laskeJaksotus(K, '2026-12-01', '2026-12-01', '2027-01-30', 6_100)).toBe(-3_000);
+    });
+    it('alkaa seuraavana päivänä kauden lopusta ilman loppupäivää -> koko määrä pois', () => {
+      expect(laskeJaksotus(K, '2026-12-31', '2027-01-01', undefined, 999)).toBe(-999);
+    });
+  });
+
+  describe('kirjattu kauden jälkeen', () => {
+    it('jakso kokonaan ennen kautta tai kaudella -> koko määrä päättyvälle kaudelle', () => {
+      expect(laskeJaksotus(K, '2027-02-01', '2026-01-01', '2026-01-31', 4_800)).toBe(4_800);
+    });
+    it('ilman loppupäivää, alkaa kaudella -> koko määrä', () => {
+      expect(laskeJaksotus(K, '2027-02-01', '2026-12-31', undefined, 4_800)).toBe(4_800);
+    });
+    it('ilman loppupäivää, alkaa kauden jälkeen -> 0', () => {
+      expect(laskeJaksotus(K, '2027-02-01', '2027-01-01', undefined, 4_800)).toBe(0);
+    });
+    it('ylittää kauden lopun: suhteutus kauden puoleisilla päivillä', () => {
+      // 2026-12-01..2027-01-30: ennen 31 -> 6100 * 31/61 = 3100
+      expect(laskeJaksotus(K, '2027-01-05', '2026-12-01', '2027-01-30', 6_100)).toBe(3_100);
+    });
+  });
+
+  describe('pyöristys', () => {
+    it('puolikas sentti pyöristyy nollasta poispäin', () => {
+      // 2 päivää, 1 + 1: 301 / 2 = 150.5 -> 151
+      expect(laskeJaksotus(K, '2026-12-31', K, '2027-01-01', 301)).toBe(-151);
+      expect(laskeJaksotus(K, '2027-01-02', K, '2027-01-01', 301)).toBe(151);
+    });
+    it('kerrotaan ennen jakoa: yksi pyöristys tarkasta osamäärästä', () => {
+      // 3 päivää, 1 ennen + 2 jälkeen: 100*2/3 = 66.67 -> 67, 100*1/3 = 33.33 -> 33
+      expect(laskeJaksotus(K, '2026-12-31', K, '2027-01-02', 100)).toBe(-67);
+      expect(laskeJaksotus(K, '2027-01-02', K, '2027-01-02', 100)).toBe(33);
+    });
+    it('karkauspäivä lasketaan mukaan', () => {
+      // K' = 2027-12-31; 2027-12-01..2028-02-29: ennen 31, jälkeen 31 + 29 = 60, yht. 91
+      expect(laskeJaksotus('2027-12-31', '2027-12-01', '2027-12-01', '2028-02-29', 9_100)).toBe(
+        -6_000,
+      );
+    });
+  });
+
+  describe('negatiiviset määrät (kredit)', () => {
+    it('kirjattu kaudella: ylittävä jakso palauttaa positiivisen siirron', () => {
+      expect(laskeJaksotus(K, '2026-12-01', '2026-12-01', '2027-01-30', -6_100)).toBe(3_000);
+    });
+    it('kirjattu kauden jälkeen: suhteutettu osa on negatiivinen', () => {
+      expect(laskeJaksotus(K, '2027-01-05', '2026-12-01', '2027-01-30', -6_100)).toBe(-3_100);
+    });
+    it('puolikas negatiivinen sentti pyöristyy nollasta poispäin', () => {
+      expect(laskeJaksotus(K, '2026-12-31', K, '2027-01-01', -301)).toBe(151);
+      expect(laskeJaksotus(K, '2027-01-02', K, '2027-01-01', -301)).toBe(-151);
+    });
+    it('koko määrän siirrot säilyttävät etumerkin', () => {
+      expect(laskeJaksotus(K, '2026-12-20', '2027-01-01', '2027-06-30', -4_800)).toBe(4_800);
+      expect(laskeJaksotus(K, '2027-02-01', '2026-01-01', '2026-01-31', -4_800)).toBe(-4_800);
+    });
+    it('nollamäärä ei tuota negatiivista nollaa', () => {
+      expect(Object.is(laskeJaksotus(K, '2026-12-20', '2027-01-01', undefined, 0), 0)).toBe(true);
+      expect(Object.is(laskeJaksotus(K, '2026-12-31', K, '2027-01-01', 0), 0)).toBe(true);
+    });
+  });
+});
+
 const SEED = {
   tilit: [
     { numero: 1900, tyyppi: 'ARP', nimi: { fi: 'Pankki' } },

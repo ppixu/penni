@@ -148,58 +148,56 @@ describe('golden: parity with Kitsas euro.cpp', () => {
       expect(Euro.fromString(input)).toBe(cents);
     }
   });
+});
 
-  // Cases ported from kitsas-source/unittest/eurotest/tst_eurotest.cpp
-  // string_to_euro: dot-decimal parsing
-  it('parses dot-decimal strings (ported from kitsas string_to_euro)', () => {
-    expect(Euro.fromString('123.45')).toBe(12345);
-    expect(Euro.fromString('123.4')).toBe(12340);
-    expect(Euro.fromString('-123.45')).toBe(-12345);
-    expect(Euro.fromString('-123.5')).toBe(-12350);
-    expect(Euro.fromString('123')).toBe(12300);
-    expect(Euro.fromString('-123')).toBe(-12300);
+describe('Euro: omat tapaukset', () => {
+  it('parses dot decimals, negatives and one-decimal input', () => {
+    expect(Euro.fromString('317.25')).toBe(31725);
+    expect(Euro.fromString('-317.25')).toBe(-31725);
+    expect(Euro.fromString('42.7')).toBe(4270);
+    expect(Euro.fromString('-42.7')).toBe(-4270);
+    expect(Euro.fromString('9.')).toBe(900);
   });
 
-  // less1string_to_euro: sub-1-euro amounts
-  it('parses sub-1-euro amounts (ported from kitsas less1string_to_euro)', () => {
+  it('parses amounts under one euro', () => {
     expect(Euro.fromString('0.01')).toBe(1);
-    expect(Euro.fromString('-0.01')).toBe(-1);
-    expect(Euro.fromString('0.00')).toBe(0);
-    expect(Euro.fromString('0.99')).toBe(99);
-    expect(Euro.fromString('-0.99')).toBe(-99);
-    expect(Euro.fromString('0.5')).toBe(50);
-    expect(Euro.fromString('-0.5')).toBe(-50);
+    expect(Euro.fromString('0.6')).toBe(60);
+    expect(Euro.fromString('.37')).toBe(37);
+    expect(Euro.fromString('-0.83')).toBe(-83);
+    expect(Euro.fromString('0,9')).toBe(90);
   });
 
-  // qlonglong_to_string: fromCents + toString
-  it('formats cents to string (ported from kitsas qlonglong_to_string)', () => {
-    expect(Euro.toString(Euro.fromCents(12345))).toBe('123.45');
-    expect(Euro.toString(Euro.fromCents(-12304))).toBe('-123.04');
-    expect(Euro.toString(Euro.fromCents(10000))).toBe('100.00');
+  it('formats cents as "N.NN", including a negative amount under one euro', () => {
+    expect(Euro.toString(Euro.fromCents(1))).toBe('0.01');
+    expect(Euro.toString(Euro.fromCents(37))).toBe('0.37');
+    expect(Euro.toString(Euro.fromCents(-37))).toBe('-0.37');
+    expect(Euro.toString(Euro.fromCents(-1))).toBe('-0.01');
+    expect(Euro.toString(Euro.fromCents(100007))).toBe('1000.07');
+    expect(Euro.toString(Euro.fromCents(-1234567890))).toBe('-12345678.90');
   });
 
-  // neg_to_str: negative sub-1-euro
-  it('formats negative sub-1-euro (ported from kitsas neg_to_str)', () => {
-    expect(Euro.toString(Euro.fromCents(-65))).toBe('-0.65');
+  it('adds cents exactly, across signs and the euro boundary', () => {
+    expect(Euro.add(Euro.fromCents(55), Euro.fromCents(46))).toBe(101);
+    expect(Euro.add(Euro.fromCents(-31725), Euro.fromCents(31725))).toBe(0);
+    expect(Euro.add(Euro.fromCents(-83), Euro.fromCents(20))).toBe(-63);
+    // 0.10 + 0.20 is exact in cents (no float drift)
+    expect(Euro.add(Euro.fromString('0.10'), Euro.fromString('0.20'))).toBe(
+      Euro.fromString('0.30'),
+    );
   });
 
-  // euroSumma: addition
-  it('adds two amounts (ported from kitsas euroSumma)', () => {
-    expect(Euro.add(Euro.fromCents(1200), Euro.fromCents(2450))).toBe(3650);
+  it('tests equality by cent value, independent of input notation', () => {
+    expect(Euro.equals(Euro.fromString('42.7'), Euro.fromString('42,70'))).toBe(true);
+    expect(Euro.equals(Euro.fromString('1 000,00'), Euro.fromCents(100000))).toBe(true);
+    expect(Euro.equals(Euro.fromString('0.01'), Euro.fromString('-0.01'))).toBe(false);
+    expect(Euro.equals(Euro.fromString('-0'), Euro.fromCents(0))).toBe(true);
   });
 
-  // euro_eq_euro: equality
-  it('equality checks (ported from kitsas euro_eq_euro)', () => {
-    expect(Euro.equals(Euro.fromString('5.12'), Euro.fromString('5.12'))).toBe(true);
-    expect(Euro.equals(Euro.fromString('5.12'), Euro.fromString('-1.12'))).toBe(false);
-    expect(Euro.equals(Euro.fromString('-1.12'), Euro.fromString('0.12'))).toBe(false);
-  });
-
-  // str1/str2: fromString with thousands spacing and comma decimal.
-  // NOTE: kitsas-source Euro::fromString also supports TRAILING sign ("1 234,56 -"),
-  // which our spec does not (leading sign only). We only port the leading-sign cases here.
-  it('parses thousands-spaced comma-decimal with leading sign (ported from kitsas str2)', () => {
-    expect(Euro.fromString('- 7 654,32')).toBe(-765432);
-    expect(Euro.fromString('+ 7 654,32')).toBe(765432);
+  it('parses thousands-spaced comma-decimal strings with a leading sign', () => {
+    expect(Euro.fromString('-12 480,15')).toBe(-1248015);
+    expect(Euro.fromString('+12 480,15')).toBe(1248015);
+    expect(Euro.fromString('-3 600 000,09')).toBe(-360000009);
+    expect(Euro.fromString('  -7 005,5  ')).toBe(-700550);
+    expect(Euro.fromString('+1 250,00')).toBe(125000);
   });
 });

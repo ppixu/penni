@@ -90,7 +90,7 @@ export function oikaisunVerokoodi(o: BruttoOikaisu): number {
 }
 
 /**
- * Bruttokirjauksen oikaisuvientien selite, verbatim alvlaskelma.cpp:1030-1031 / :1074-1075.
+ * Bruttokirjauksen oikaisuvientien selite.
  * Yhteinen kirjattavalle oikaisulle (bruttoOikaisuViennit) ja alv-erittelyn oikaisuriville,
  * jotta näytetty ja kirjattu selite eivät voi erota.
  */
@@ -98,7 +98,8 @@ export function bruttoOikaisuSelite(o: BruttoOikaisu, chart: readonly Tili[]): s
   const myynti = o.alvKoodi === AlvKoodi.MYYNNIT_BRUTTO;
   const tili = chart.find((t) => t.numero === o.tili);
   const tiliNimi = tili ? `${o.tili} ${nimi(tili)}` : String(o.tili);
-  return `${myynti ? 'Bruttomyyntien' : 'Brutto-ostojen'} oikaisu ${tiliNimi} BRUTTO ${muotoileEuro(o.brutto)}, NETTO ${muotoileEuro(o.netto)}`;
+  const mista = myynti ? 'bruttomyynneistä' : 'brutto-ostoista';
+  return `Alv erotettu ${mista} (${tiliNimi}): brutto ${muotoileEuro(o.brutto)}, netto ${muotoileEuro(o.netto)}`;
 }
 
 /**

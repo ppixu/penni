@@ -187,7 +187,7 @@ export async function tallennaTulovero(
   };
 
   const jaksotustili = varmistaTili(tiliNumero(asetukset, 'Tuloverojaksotustili', 9940));
-  const selite = `Tuloveron jaksotus tilikaudelta ${syote.alkupvm} – ${syote.loppupvm}`;
+  const selite = `Tilikauden tulovero ${syote.alkupvm} – ${syote.loppupvm}`;
   const vienti = (tili: number, debet: number, kredit: number): TositeVienti => ({
     tili,
     debet: debet as Cents,

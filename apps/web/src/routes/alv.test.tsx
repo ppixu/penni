@@ -98,9 +98,7 @@ describe('ALV-sivu — laskelma ja kausikortti', () => {
     expect(within(kortti).getByText('Kuukausi')).toBeInTheDocument();
 
     const taulu = await within(kortti).findByLabelText('alv-laskelma');
-    const r301 = within(taulu)
-      .getByText('Suoritettava 24% / 25,5%:n vero kotimaan myynnistä')
-      .closest('tr');
+    const r301 = within(taulu).getByText('25,5 %:n vero kotimaan myynnistä').closest('tr');
     expect(r301).toHaveTextContent('51,00');
     const r307 = within(taulu).getByText('Verokauden vähennettävä vero').closest('tr');
     expect(r307).toHaveTextContent('25,50');
@@ -203,7 +201,7 @@ describe('ALV-sivu — laskelma ja kausikortti', () => {
 
     const dialogiMaaliskuu = await screen.findByRole('dialog', { name: 'Tilitä arvonlisävero' });
     const r301Maaliskuu = await within(dialogiMaaliskuu).findByText(
-      'Suoritettava 24% / 25,5%:n vero kotimaan myynnistä',
+      '25,5 %:n vero kotimaan myynnistä',
     );
     expect(r301Maaliskuu.closest('tr')).toHaveTextContent('51,00 €');
 
@@ -217,7 +215,7 @@ describe('ALV-sivu — laskelma ja kausikortti', () => {
     const dialogiHuhtikuu = await screen.findByRole('dialog', { name: 'Tilitä arvonlisävero' });
     expect(within(dialogiHuhtikuu).getByText(/1\.4\.2026\s*–\s*30\.4\.2026/)).toBeInTheDocument();
     const r301Huhtikuu = await within(dialogiHuhtikuu).findByText(
-      'Suoritettava 24% / 25,5%:n vero kotimaan myynnistä',
+      '25,5 %:n vero kotimaan myynnistä',
     );
     expect(r301Huhtikuu.closest('tr')).toHaveTextContent('25,50 €');
   });
@@ -264,11 +262,11 @@ describe('ALV-sivu — laskelma ja kausikortti', () => {
     expect(within(dokumentti).getByText('01.03.2026 – 31.03.2026')).toBeInTheDocument();
 
     const erittely = within(dokumentti).getByLabelText('alv-erittely');
-    const ryhma = within(erittely).getByText('Verollinen myynti (netto)').closest('tr');
+    const ryhma = within(erittely).getByText('Verollinen myynti, alv erikseen').closest('tr');
     expect(ryhma).toHaveTextContent('25,50');
     expect(ryhma).toHaveTextContent('200,00');
     expect(
-      within(erittely).getByText('VÄHENNYKSEN MÄÄRÄ Verollinen osto (netto)'),
+      within(erittely).getByText('Vähennettävä vero: Verollinen osto, alv erikseen'),
     ).toBeInTheDocument();
 
     const [lasku] = await client.listaaTositteet({ tyyppi: TositeTyyppi.MYYNTILASKU });
@@ -388,9 +386,7 @@ describe('ALV-sivu — EU-myynti ja maksuperusteinen', () => {
         /Valmistelu kirjasi tositteet: Maksuperusteisen alv:n vanhennus/,
       ),
     ).toBeInTheDocument();
-    const r301 = within(dialogi)
-      .getByText('Suoritettava 24% / 25,5%:n vero kotimaan myynnistä')
-      .closest('tr');
+    const r301 = within(dialogi).getByText('25,5 %:n vero kotimaan myynnistä').closest('tr');
     expect(r301).toHaveTextContent('25,50 €');
     // Vanhennustosite syntyi oikeasti.
     const jarjestelma = await client.listaaTositteet({ tyyppi: TositeTyyppi.JARJESTELMATOSITE });
@@ -499,7 +495,7 @@ describe('ALV-sivu — annetut ilmoitukset ja poisto', () => {
 
     await user.click(poistoNapit[0] as HTMLElement);
     expect(confirmSpy).toHaveBeenCalledWith(
-      'Haluatko todellakin poistaa valitun alv-ilmoituksen?\nPoistamisen jälkeen sinun on laadittava uusi alv-ilmoitus.',
+      'Poistetaanko tämä alv-ilmoitus?\nKausi avautuu taas muokattavaksi, ja siitä on tehtävä uusi ilmoitus.',
     );
 
     // Raja kelautui tammikuun loppuun (jäljelle jääneen ilmoituksen parsittu loppupvm).

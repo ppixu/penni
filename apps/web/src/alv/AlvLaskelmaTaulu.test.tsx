@@ -27,7 +27,7 @@ describe('AlvLaskelmaTaulu', () => {
     const taulu = screen.getByLabelText('alv-laskelma');
     const rivit = within(taulu).getAllByRole('row');
     expect(rivit).toHaveLength(3);
-    expect(rivit[0]).toHaveTextContent('Suoritettava 24% / 25,5%:n vero kotimaan myynnistä');
+    expect(rivit[0]).toHaveTextContent('25,5 %:n vero kotimaan myynnistä');
     expect(rivit[0]).toHaveTextContent('51,00 €');
     expect(rivit[1]).toHaveTextContent('Verokauden vähennettävä vero');
     expect(rivit[2]).toHaveTextContent('Maksettava vero / Palautukseen oikeuttava vero');

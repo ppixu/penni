@@ -481,47 +481,61 @@ const tasapainossa = (viennit: readonly { debet: number; kredit: number }[]) => 
 };
 
 describe('bruttokirjaukset alv-laskelmassa (koodit 12/22)', () => {
-  // Golden: kitsas-source/unittest/AlvLaskelmaTesti/tst_alvlaskelma.cpp:89-132 (bruttoMyynti)
-  it('bruttomyynti 124,00 @ 24 %: 301 = 24,00, maksettava 24,00; tilityksen jälkeen myynti 100,00', async () => {
+  // Odotusarvot laskettu käsin: vero = round(brutto × kanta / (100 + kanta)), netto = brutto − vero.
+
+  it('bruttomyynti 4 321,00 @ 25,5 % -> vero 877,97 kenttään 301, netto 3 443,03 myyntitilille', async () => {
     const s = seed();
-    await tallennaTosite(s, brutto('2026-06-10', 12400, 24), env);
+    // 4 321,00 × 25,5 / 125,5 = 877,9721… -> 877,97
+    await tallennaTosite(s, brutto('2026-06-12', 432100, 25.5), env);
     const t = await haeAlvLaskelma(s, KAUSI);
-    expect(t.koodit.get(301)).toBe(2400);
-    expect(t.koodit.get(308)).toBe(2400);
-    expect(t.maksettava).toBe(2400);
+    expect(t.koodit.get(301)).toBe(87797);
+    expect(t.koodit.has(307)).toBe(false);
+    expect(t.maksettava).toBe(87797);
 
     const tosite = await tallennaAlvTilitys(s, KAUSI, env);
     tasapainossa(tosite.viennit);
     const sa = await saldot(s);
-    expect(sa.get(3000)).toBe(-10000); // myynti 100,00 (kredit)
-    expect(sa.get(2939) ?? 0).toBe(0); // alv-velka nollautuu
-    expect(sa.get(2940)).toBe(-2400); // verovelka 24,00
+    expect(sa.get(3000)).toBe(-344303); // kredit: 4 321,00 − 877,97
+    expect(sa.get(2939) ?? 0).toBe(0); // alv-velka nollautuu tilityksessä
+    expect(sa.get(2940)).toBe(-87797); // verovelka kreditissä
   });
 
-  // Golden: tst_alvlaskelma.cpp:134-174 (bruttoOsto)
-  it('brutto-osto 124,00 @ 24 %: 307 = 24,00, maksettava −24,00; tilityksen jälkeen osto 100,00', async () => {
+  it('brutto-osto 1 234,56 @ 13,5 % -> vähennys 146,84 kenttään 307, palautus', async () => {
     const s = seed();
-    await tallennaTosite(s, brutto('2026-06-10', 12400, 24, { koodi: 22 }), env);
+    // 1 234,56 × 13,5 / 113,5 = 146,8419… -> 146,84
+    await tallennaTosite(s, brutto('2026-06-18', 123456, 13.5, { koodi: 22 }), env);
     const t = await haeAlvLaskelma(s, KAUSI);
-    expect(t.koodit.get(307)).toBe(2400);
-    expect(t.koodit.get(308)).toBe(-2400);
-    expect(t.maksettava).toBe(-2400);
+    expect(t.koodit.get(307)).toBe(14684);
+    expect(t.koodit.has(302)).toBe(false);
+    expect(t.maksettava).toBe(-14684);
 
     const tosite = await tallennaAlvTilitys(s, KAUSI, env);
     tasapainossa(tosite.viennit);
+    expect(tosite.viennit.find((v) => v.alvKoodi === 222)).toMatchObject({
+      tili: 1763,
+      debet: 14684,
+      kredit: 0,
+    });
     const sa = await saldot(s);
-    expect(sa.get(4000)).toBe(10000);
+    expect(sa.get(4000)).toBe(108772); // debet: 1 234,56 − 146,84
     expect(sa.get(1763) ?? 0).toBe(0);
-    expect(sa.get(2940)).toBe(2400); // palautettava = debet verovelalla
+    expect(sa.get(2940)).toBe(14684); // verotili debetissä (palautettava)
   });
 
-  // Golden: tst_alvlaskelma.cpp:285-317 (alijaamahyvitys) — vain 301-osuus; alarajahuojennus
-  // (315-317) päättyi 1.1.2025 eikä Penni laske sitä.
-  it('bruttomyynti 18 600,00 @ 24 %: 301 = 3 600,00', async () => {
+  it('suuri bruttomyynti 1 234 567,89 @ 25,5 % pyöristyy sentilleen ylöspäin', async () => {
     const s = seed();
-    await tallennaTosite(s, brutto('2026-06-10', 1860000, 24), env);
+    // 1 234 567,89 × 25,5 / 125,5 = 250 848,4557… -> 250 848,46 (katkaisu antaisi ,45)
+    await tallennaTosite(s, brutto('2026-06-25', 123456789, 25.5), env);
     const t = await haeAlvLaskelma(s, KAUSI);
-    expect(t.koodit.get(301)).toBe(360000);
+    expect(t.koodit.get(301)).toBe(25084846);
+    expect(t.maksettava).toBe(25084846);
+
+    const tosite = await tallennaAlvTilitys(s, KAUSI, env);
+    tasapainossa(tosite.viennit);
+    const sa = await saldot(s);
+    expect(sa.get(3000)).toBe(-98371943); // 1 234 567,89 − 250 848,46
+    expect(sa.get(2939) ?? 0).toBe(0);
+    expect(sa.get(2940)).toBe(-25084846);
   });
 
   it('todellinen tapaus: 9 755,43 @ 25,5 % -> vero 1 982,18 (netto 7 773,25)', async () => {
@@ -535,7 +549,7 @@ describe('bruttokirjaukset alv-laskelmassa (koodit 12/22)', () => {
     const pois = tosite.viennit.find((v) => v.tili === 3000);
     expect(pois).toMatchObject({ debet: 198218, kredit: 0, alvKoodi: 12, alvProsentti: 25.5 });
     expect(pois?.tyyppi).toBe(VientiTyyppi.BRUTTOOIKAISU);
-    expect(pois?.selite).toContain('Bruttomyyntien oikaisu 3000 Myynti');
+    expect(pois?.selite).toContain('Alv erotettu bruttomyynneistä (3000 Myynti)');
     expect(tosite.viennit.find((v) => v.alvKoodi === 112)).toMatchObject({
       tili: 2939,
       debet: 0,

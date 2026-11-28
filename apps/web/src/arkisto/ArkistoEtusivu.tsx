@@ -125,21 +125,20 @@ export function varmenneHtml(t: EtusivunTiedot): string {
     rivi('Arkistoitu', e(paivaysJaKello(t.arkistoitu))),
     rivi('SHA256-tiiviste', `<code>${e(t.juuriTiiviste)}</code>`),
     '</table>',
-    '<p>Sähköisen arkiston muuttumattomuus voidaan varmentaa tällä sivulla olevalla ' +
-      'sha256-tiivisteellä. Menettely edellyttää, että tämä sivu voidaan säilyttää luotettavasti ' +
-      'esimerkiksi siten, että sivu allekirjoitetaan tai muuten varmennetaan niin, ettei ' +
-      'muutosten tekeminen ole mahdollista.</p>',
-    '<h3>Näin arkisto varmennetaan</h3>',
+    '<p>Tämän sivun SHA256-tiivisteellä voit todeta, ettei arkiston tiedostoja ole muutettu ' +
+      'arkistoinnin jälkeen. Tarkistukseen voi luottaa vain, jos tämä sivu on itse tallessa ' +
+      'muuttumattomana, esimerkiksi allekirjoitettuna tai muualla säilytettynä.</p>',
+    '<h3>Tarkistuksen vaiheet</h3>',
     '<ol>',
-    '<li>Pura arkiston zip-tiedosto omaan kansioonsa.</li>',
-    '<li>Aja kansiossa komento <code>sha256sum -c arkisto.sha256</code> ' +
+    '<li>Pura arkiston zip-tiedosto tyhjään kansioon.</li>',
+    '<li>Tarkista tiedostot kansiossa komennolla <code>sha256sum -c arkisto.sha256</code> ' +
       '(macOS: <code>shasum -a 256 -c arkisto.sha256</code>). ' +
-      'Jokaisen tiedoston pitää olla merkitty OK.</li>',
-    '<li>Laske tiedoston tiiviste komennolla <code>sha256sum arkisto.sha256</code> ' +
+      'Jokaisen tiedoston kohdalla pitää lukea OK.</li>',
+    '<li>Laske tiedostoluettelon tiiviste komennolla <code>sha256sum arkisto.sha256</code> ' +
       '(macOS: <code>shasum -a 256 arkisto.sha256</code>, Windows PowerShell: ' +
-      '<code>Get-FileHash arkisto.sha256 -Algorithm SHA256</code>, joka näyttää tiivisteen ' +
-      'isoin kirjaimin) ja vertaa tulosta tällä sivulla olevaan SHA256-tiivisteeseen. ' +
-      'Niiden pitää olla samat.</li>',
+      '<code>Get-FileHash arkisto.sha256 -Algorithm SHA256</code>, joka tulostaa kirjaimet ' +
+      'isoina) ja vertaa sitä tämän sivun SHA256-tiivisteeseen. Jos ne ovat samat, arkisto ' +
+      'on ennallaan.</li>',
     '</ol>',
     '<p><a href="index.html">Takaisin etusivulle</a></p>',
     '</div>',

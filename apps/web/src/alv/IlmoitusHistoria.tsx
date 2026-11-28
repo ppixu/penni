@@ -7,9 +7,9 @@ import { Link } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 import { type AlvKausi, type KausiPituus, alvErapaiva, parsiIlmoitusOtsikko } from './alvKaudet.js';
 
-/** Legacy-vahvistusteksti (alvsivu.cpp:158-159). */
+/** Uusimman ilmoituksen poiston vahvistus: poisto avaa kauden uudelleen. */
 const POISTOVAHVISTUS =
-  'Haluatko todellakin poistaa valitun alv-ilmoituksen?\nPoistamisen jälkeen sinun on laadittava uusi alv-ilmoitus.';
+  'Poistetaanko tämä alv-ilmoitus?\nKausi avautuu taas muokattavaksi, ja siitä on tehtävä uusi ilmoitus.';
 
 const OTSIKKOLUOKKA =
   'pb-[7px] text-left text-[9px] font-semibold uppercase tracking-[0.6px] text-[var(--text-subtle)]';
