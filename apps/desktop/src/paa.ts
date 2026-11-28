@@ -3,6 +3,7 @@ import { basename, join } from 'node:path';
 import { MALLI_SKEEMA } from '@penni/engine';
 import { net, BrowserWindow, app, dialog, protocol, shell } from 'electron';
 import { Asetusvarasto } from './asetusvarasto.js';
+import { type BeetatuontiRiippuvuudet, tarjoaBeetatuonti, tuoBeetakirja } from './beetatuonti.js';
 import { Kansioluvat } from './kansioluvat.js';
 import { asetaSovelluksenKieli } from './kieli.js';
 import { IstuntoHallinta, asetaWebJuuri } from './kirjaIstunto.js';
@@ -229,8 +230,35 @@ function rekisteroiKasittelijat(): void {
   rekisteroiSuodattimet({ annaOsoite, asetukset: () => asetukset });
 }
 
+/** MAS-koonnissa: tuonnin riippuvuudet, tai null muissa koonneissa (ei tuontia). */
+function beetatuonninRiippuvuudet(): BeetatuontiRiippuvuudet | null {
+  if (!kansioluvat) return null;
+  return {
+    varasto: asetukset,
+    dialogi,
+    kansioluvat,
+    oletusKirja: oletusKirja(),
+    vanhaKansio: join(app.getPath('appData'), 'Penni'),
+    kotikansio: app.getPath('documents'),
+  };
+}
+
+/** Avaa tuodun kirjan (jos käyttäjä ei perunut). */
+async function avaaTuotu(polku: string | null): Promise<void> {
+  if (polku) await avaaKirja(polku);
+}
+
 function paivitaValikko(): void {
+  const tuonti = beetatuonninRiippuvuudet();
   rakennaValikko({
+    ...(tuonti
+      ? {
+          tuoBeetakirja: () =>
+            suoritaJaIlmoita('Kirjan tuonti epäonnistui', async () =>
+              avaaTuotu(await tuoBeetakirja(tuonti)),
+            ),
+        }
+      : {}),
     uusiKirja: () => suoritaJaIlmoita('Uuden kirjanpidon luonti epäonnistui', uusiKirja),
     avaaKirja: () => suoritaJaIlmoita('Kirjanpidon avaaminen epäonnistui', valitseJaAvaa),
     avaaViimeisin: (polku) =>
@@ -404,7 +432,10 @@ async function kaynnista(): Promise<void> {
       ? join(process.resourcesPath, 'app', 'resources', 'web')
       : join(import.meta.dirname, '..', '..', 'web', 'dist'),
   );
-  asetukset = new Asetusvarasto(join(app.getPath('userData'), 'asetukset.json'));
+  const asetuspolku = join(app.getPath('userData'), 'asetukset.json');
+  // Ensimmäinen käynnistys = asetustiedostoa ei ollut; tämä on tutkittava ennen kuin mikään kirjoittaa sen.
+  const ensimmainenKaynnistys = !existsSync(asetuspolku);
+  asetukset = new Asetusvarasto(asetuspolku);
   if (process.mas) {
     kansioluvat = new Kansioluvat({
       varasto: asetukset,
@@ -454,6 +485,13 @@ async function kaynnista(): Promise<void> {
     }
   }
   await avaaAlkukirja();
+  // MAS: tarjotaan kerran aiemman asennuksen kirjan tuontia, kun oletuskirja on jo auki.
+  const tuonti = beetatuonninRiippuvuudet();
+  if (tuonti) {
+    suoritaJaIlmoita('Kirjan tuonti epäonnistui', async () =>
+      avaaTuotu(await tarjoaBeetatuonti(tuonti, ensimmainenKaynnistys)),
+    );
+  }
 }
 
 app.on('open-file', (tapahtuma, polku) => {

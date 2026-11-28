@@ -1,0 +1,150 @@
+import { copyFile, readdir, stat } from 'node:fs/promises';
+import { basename, join, resolve } from 'node:path';
+import type { Asetusvarasto } from './asetusvarasto.js';
+import type { Kansioluvat } from './kansioluvat.js';
+
+/** Se osa Electronin dialog-moduulista, jota tuonti tarvitsee. */
+export interface BeetatuontiDialogi {
+  showMessageBox(asetukset: {
+    type: 'question';
+    title: string;
+    message: string;
+    detail: string;
+    buttons: string[];
+    defaultId: number;
+    cancelId: number;
+  }): Promise<{ response: number }>;
+  showOpenDialog(asetukset: {
+    title: string;
+    message: string;
+    buttonLabel: string;
+    defaultPath: string;
+    filters: { name: string; extensions: string[] }[];
+    properties: ('openFile' | 'openDirectory')[];
+  }): Promise<{ canceled: boolean; filePaths: string[] }>;
+  showSaveDialog(asetukset: {
+    title: string;
+    message: string;
+    defaultPath: string;
+    filters: { name: string; extensions: string[] }[];
+  }): Promise<{ canceled: boolean; filePath: string }>;
+}
+
+export interface BeetatuontiRiippuvuudet {
+  varasto: Pick<Asetusvarasto, 'beetatuonti' | 'asetaBeetatuonti'>;
+  dialogi: BeetatuontiDialogi;
+  /** Kansioluvan varmistus ennen kirjoitusta (Task 1); säiliön ulkopuolinen kohde kysyy luvan. */
+  kansioluvat: Pick<Kansioluvat, 'varmista'>;
+  /** Säiliön oletuskirja (`userData/oletus.penni`). */
+  oletusKirja: string;
+  /** Vanhan asennuksen kansio (`~/Library/Application Support/Penni`), dialogin lähtöpaikka. */
+  vanhaKansio: string;
+  /** Tallennusdialogin lähtökansio, kun oletuskirja on jo olemassa. */
+  kotikansio: string;
+}
+
+const SUODATIN = [{ name: 'Penni-kirjanpito', extensions: ['penni'] }];
+const OLETUSNIMI = 'oletus.penni';
+
+async function onTiedosto(polku: string): Promise<boolean> {
+  return stat(polku).then(
+    (s) => s.isFile(),
+    () => false,
+  );
+}
+
+async function onKansio(polku: string): Promise<boolean> {
+  return stat(polku).then(
+    (s) => s.isDirectory(),
+    () => false,
+  );
+}
+
+/** Kopioi kirjan ja sen SQLite-sisarukset (`-wal`, `-shm`), jos ne ovat olemassa ja luettavissa. */
+async function kopioiKirja(lahde: string, kohde: string): Promise<void> {
+  await copyFile(lahde, kohde);
+  for (const pääte of ['-wal', '-shm']) {
+    try {
+      await copyFile(lahde + pääte, kohde + pääte);
+    } catch {
+      // Puuttuva tai hiekkalaatikon takia lukukelvoton sisarus ohitetaan hiljaa.
+    }
+  }
+}
+
+/**
+ * Tuo aiemman (suoralatauksen) asennuksen kirjan Mac App Storen säiliöön. Käyttäjä valitsee
+ * vanhan kirjan tai sen kansion. Kirja kopioidaan oletuspaikkaan, ellei siellä jo ole kirjaa;
+ * muuten kohde kysytään tallennusdialogilla ja kansioon pyydetään lupa ennen kopiointia.
+ * Palauttaa tuodun kirjan polun tai null, jos käyttäjä perui; peruutus ei kirjoita mitään.
+ */
+export async function tuoBeetakirja(r: BeetatuontiRiippuvuudet): Promise<string | null> {
+  const valinta = await r.dialogi.showOpenDialog({
+    title: 'Tuo aiemman asennuksen kirja',
+    message: 'Valitse aiemmasta Penni-asennuksesta tuotava kirja tai sen kansio.',
+    buttonLabel: 'Tuo',
+    defaultPath: r.vanhaKansio,
+    filters: SUODATIN,
+    properties: ['openFile', 'openDirectory'],
+  });
+  const valittu = valinta.filePaths[0];
+  if (valinta.canceled || !valittu) return null;
+
+  let lahde = valittu;
+  if (await onKansio(valittu)) {
+    lahde = join(valittu, OLETUSNIMI);
+    if (!(await onTiedosto(lahde))) {
+      const loydetyt = (await readdir(valittu).catch(() => [])).filter((n) => n.endsWith('.penni'));
+      const ehdotus = loydetyt.length > 0 ? ` Valitse kirja suoraan: ${loydetyt.join(', ')}.` : '';
+      throw new Error(`Kansiosta ${valittu} ei löydy kirjaa ${OLETUSNIMI}.${ehdotus}`);
+    }
+  }
+
+  let kohde = r.oletusKirja;
+  if (await onTiedosto(r.oletusKirja)) {
+    const tallennus = await r.dialogi.showSaveDialog({
+      title: 'Tuo kirja',
+      message:
+        'Penni-sovelluksen oletuskirja on jo olemassa. Valitse, minne tuotava kirja tallennetaan.',
+      defaultPath: join(r.kotikansio, basename(lahde)),
+      filters: SUODATIN,
+    });
+    if (tallennus.canceled || !tallennus.filePath) return null;
+    kohde = tallennus.filePath;
+    if (resolve(kohde) === resolve(r.oletusKirja) || resolve(kohde) === resolve(lahde)) {
+      throw new Error(
+        'Kohteeksi ei voi valita olemassa olevaa oletuskirjaa tai tuotavaa kirjaa itseään.',
+      );
+    }
+    // Peruutus heittää KansiolupaPeruttu ennen kuin mitään on kirjoitettu.
+    await r.kansioluvat.varmista(kohde);
+  }
+  await kopioiKirja(lahde, kohde);
+  return kohde;
+}
+
+/**
+ * Ensimmäisellä käynnistyksellä (asetustiedostoa ei ollut) tarjoaa kerran vanhan kirjan tuontia.
+ * Tarjous merkitään tehdyksi heti, joten "Ei nyt" ei kysy uudelleen itsestään (valikossa on
+ * tuontikohta) ja "Älä kysy enää" tallentuu hylkäyksenä. Palauttaa tuodun kirjan polun tai null.
+ */
+export async function tarjoaBeetatuonti(
+  r: BeetatuontiRiippuvuudet,
+  ensimmainenKaynnistys: boolean,
+): Promise<string | null> {
+  if (!ensimmainenKaynnistys || r.varasto.beetatuonti() !== null) return null;
+  const { response } = await r.dialogi.showMessageBox({
+    type: 'question',
+    title: 'Tuo aiemman asennuksen kirjanpito',
+    message: 'Tuodaanko aiemmin asennetun Pennin kirjanpito tähän versioon?',
+    detail:
+      'Tämä Mac App Store -versio säilyttää tiedot omassa säiliössään, joten aiemman asennuksen ' +
+      'kirjat eivät näy täällä automaattisesti. Voit tuoda kirjan myöhemmin valikosta ' +
+      'Tiedosto > Tuo aiemman asennuksen kirja….',
+    buttons: ['Tuo kirja…', 'Ei nyt', 'Älä kysy enää'],
+    defaultId: 0,
+    cancelId: 1,
+  });
+  r.varasto.asetaBeetatuonti(response === 2 ? 'hylatty' : 'tarjottu');
+  return response === 0 ? tuoBeetakirja(r) : null;
+}

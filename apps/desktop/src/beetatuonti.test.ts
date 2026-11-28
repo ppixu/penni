@@ -1,0 +1,201 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Asetusvarasto } from './asetusvarasto.js';
+import { tarjoaBeetatuonti, tuoBeetakirja } from './beetatuonti.js';
+import { KansiolupaPeruttu } from './kansioluvat.js';
+
+const juuri = mkdtempSync(join(tmpdir(), 'penni-beetatuonti-'));
+afterAll(() => rmSync(juuri, { recursive: true, force: true }));
+
+let n = 0;
+let vanha: string;
+let sailio: string;
+let oletus: string;
+let varasto: Asetusvarasto;
+
+beforeEach(() => {
+  n += 1;
+  const kansio = join(juuri, `t${n}`);
+  vanha = join(kansio, 'vanha');
+  sailio = join(kansio, 'sailio');
+  mkdirSync(vanha, { recursive: true });
+  mkdirSync(sailio, { recursive: true });
+  writeFileSync(join(vanha, 'oletus.penni'), 'VANHA');
+  oletus = join(sailio, 'oletus.penni');
+  varasto = new Asetusvarasto(join(sailio, 'asetukset.json'));
+});
+
+interface Valinnat {
+  tarjous?: number;
+  avaus?: string | null;
+  tallennus?: string | null;
+}
+
+function dialogi(v: Valinnat = {}) {
+  const avaus = v.avaus === undefined ? join(vanha, 'oletus.penni') : v.avaus;
+  const tallennus = v.tallennus === undefined ? null : v.tallennus;
+  return {
+    tarjous: vi.fn().mockResolvedValue({ response: v.tarjous ?? 0 }),
+    avaus: vi
+      .fn()
+      .mockResolvedValue(
+        avaus === null
+          ? { canceled: true, filePaths: [] }
+          : { canceled: false, filePaths: [avaus] },
+      ),
+    tallennus: vi
+      .fn()
+      .mockResolvedValue(
+        tallennus === null
+          ? { canceled: true, filePath: '' }
+          : { canceled: false, filePath: tallennus },
+      ),
+  };
+}
+
+function riippuvuudet(
+  d: ReturnType<typeof dialogi>,
+  varmista = vi.fn().mockResolvedValue(undefined),
+) {
+  return {
+    varasto,
+    dialogi: {
+      showMessageBox: d.tarjous,
+      showOpenDialog: d.avaus,
+      showSaveDialog: d.tallennus,
+    },
+    kansioluvat: { varmista },
+    oletusKirja: oletus,
+    vanhaKansio: vanha,
+    kotikansio: sailio,
+  };
+}
+
+describe('tarjoaBeetatuonti', () => {
+  it('ensimmäisellä käynnistyksellä tarjotaan ja tuodaan oletuskirjaan', async () => {
+    const d = dialogi();
+    const tulos = await tarjoaBeetatuonti(riippuvuudet(d), true);
+    expect(d.tarjous).toHaveBeenCalledTimes(1);
+    expect(tulos).toBe(oletus);
+    expect(readFileSync(oletus, 'utf8')).toBe('VANHA');
+    expect(varasto.beetatuonti()).toBe('tarjottu');
+  });
+
+  it('ei tarjoa, ellei ole ensimmäinen käynnistys', async () => {
+    const d = dialogi();
+    expect(await tarjoaBeetatuonti(riippuvuudet(d), false)).toBeNull();
+    expect(d.tarjous).not.toHaveBeenCalled();
+    expect(existsSync(oletus)).toBe(false);
+  });
+
+  it('ei tarjoa uudelleen, kun jo tarjottu', async () => {
+    varasto.asetaBeetatuonti('tarjottu');
+    const d = dialogi();
+    expect(await tarjoaBeetatuonti(riippuvuudet(d), true)).toBeNull();
+    expect(d.tarjous).not.toHaveBeenCalled();
+  });
+
+  it('ei tarjoa, kun käyttäjä on hylännyt pysyvästi', async () => {
+    varasto.asetaBeetatuonti('hylatty');
+    const d = dialogi();
+    expect(await tarjoaBeetatuonti(riippuvuudet(d), true)).toBeNull();
+    expect(d.tarjous).not.toHaveBeenCalled();
+  });
+
+  it('"Ei nyt" merkitsee tarjotuksi eikä kopioi mitään', async () => {
+    const d = dialogi({ tarjous: 1 });
+    expect(await tarjoaBeetatuonti(riippuvuudet(d), true)).toBeNull();
+    expect(varasto.beetatuonti()).toBe('tarjottu');
+    expect(d.avaus).not.toHaveBeenCalled();
+    expect(existsSync(oletus)).toBe(false);
+  });
+
+  it('"Älä kysy enää" tallentaa hylätyksi', async () => {
+    const d = dialogi({ tarjous: 2 });
+    expect(await tarjoaBeetatuonti(riippuvuudet(d), true)).toBeNull();
+    expect(varasto.beetatuonti()).toBe('hylatty');
+    expect(existsSync(oletus)).toBe(false);
+  });
+
+  it('tiedostovalinnan peruutus tarjouksen jälkeen ei kirjoita kirjaa, mutta tarjous on kirjattu', async () => {
+    const d = dialogi({ avaus: null });
+    expect(await tarjoaBeetatuonti(riippuvuudet(d), true)).toBeNull();
+    expect(existsSync(oletus)).toBe(false);
+    expect(varasto.beetatuonti()).toBe('tarjottu');
+  });
+});
+
+describe('tuoBeetakirja', () => {
+  it('kopioi vanhan kirjan oletuspaikkaan ja -wal/-shm-sisarukset mukaan', async () => {
+    writeFileSync(join(vanha, 'oletus.penni-wal'), 'WAL');
+    writeFileSync(join(vanha, 'oletus.penni-shm'), 'SHM');
+    const d = dialogi();
+    const varmista = vi.fn();
+    expect(await tuoBeetakirja(riippuvuudet(d, varmista))).toBe(oletus);
+    expect(readFileSync(`${oletus}-wal`, 'utf8')).toBe('WAL');
+    expect(readFileSync(`${oletus}-shm`, 'utf8')).toBe('SHM');
+    expect(d.tallennus).not.toHaveBeenCalled();
+    expect(varmista).not.toHaveBeenCalled();
+  });
+
+  it('puuttuvat sisarukset ohitetaan hiljaa', async () => {
+    expect(await tuoBeetakirja(riippuvuudet(dialogi()))).toBe(oletus);
+    expect(existsSync(`${oletus}-wal`)).toBe(false);
+  });
+
+  it('kansion valinta etsii kansiosta oletus.penni-kirjan', async () => {
+    const d = dialogi({ avaus: vanha });
+    expect(await tuoBeetakirja(riippuvuudet(d))).toBe(oletus);
+    expect(readFileSync(oletus, 'utf8')).toBe('VANHA');
+  });
+
+  it('kansio ilman oletuskirjaa heittää eikä kirjoita mitään', async () => {
+    rmSync(join(vanha, 'oletus.penni'));
+    await expect(tuoBeetakirja(riippuvuudet(dialogi({ avaus: vanha })))).rejects.toThrow(
+      /oletus\.penni/,
+    );
+    expect(existsSync(oletus)).toBe(false);
+  });
+
+  it('oletuskirjan ollessa olemassa kysytään kohde ja kulkee kansioluvan kautta', async () => {
+    writeFileSync(oletus, 'OMA');
+    const kohde = join(sailio, 'tuotu.penni');
+    const d = dialogi({ tallennus: kohde });
+    const varmista = vi.fn().mockResolvedValue(undefined);
+    expect(await tuoBeetakirja(riippuvuudet(d, varmista))).toBe(kohde);
+    expect(varmista).toHaveBeenCalledWith(kohde);
+    expect(readFileSync(kohde, 'utf8')).toBe('VANHA');
+    expect(readFileSync(oletus, 'utf8')).toBe('OMA');
+  });
+
+  it('kohteen valinnan peruutus ei kirjoita mitään', async () => {
+    writeFileSync(oletus, 'OMA');
+    const varmista = vi.fn();
+    expect(await tuoBeetakirja(riippuvuudet(dialogi({ tallennus: null }), varmista))).toBeNull();
+    expect(varmista).not.toHaveBeenCalled();
+    expect(readFileSync(oletus, 'utf8')).toBe('OMA');
+  });
+
+  it('kansioluvan peruutus heittää eikä kopioi', async () => {
+    writeFileSync(oletus, 'OMA');
+    const kohde = join(sailio, 'tuotu.penni');
+    const varmista = vi.fn().mockRejectedValue(new KansiolupaPeruttu('peruttu'));
+    await expect(
+      tuoBeetakirja(riippuvuudet(dialogi({ tallennus: kohde }), varmista)),
+    ).rejects.toBeInstanceOf(KansiolupaPeruttu);
+    expect(existsSync(kohde)).toBe(false);
+  });
+
+  it('lähteen valinnan peruutus ei kirjoita mitään', async () => {
+    expect(await tuoBeetakirja(riippuvuudet(dialogi({ avaus: null })))).toBeNull();
+    expect(existsSync(oletus)).toBe(false);
+  });
+
+  it('ei ylikirjoita oletuskirjaa save-dialogin kautta', async () => {
+    writeFileSync(oletus, 'OMA');
+    await expect(tuoBeetakirja(riippuvuudet(dialogi({ tallennus: oletus })))).rejects.toThrow();
+    expect(readFileSync(oletus, 'utf8')).toBe('OMA');
+  });
+});

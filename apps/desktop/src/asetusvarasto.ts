@@ -26,6 +26,7 @@ interface Asetukset {
   malliLupa: boolean;
   suodattimet: Suodattimet;
   kansioluvat: Kansiolupa[];
+  beetatuonti: Beetatuonti | null;
 }
 
 function onNakyma(nakyma: unknown): nakyma is string {
@@ -52,6 +53,12 @@ function lueKansioluvat(arvo: unknown): Kansiolupa[] {
     .map(({ kansio, kirjanmerkki }) => ({ kansio, kirjanmerkki }));
 }
 
+/**
+ * Onko MAS-koonnissa tarjottu aiemman asennuksen kirjan tuontia: `tarjottu` (kerran kysytty, valikko
+ * jää) tai `hylatty` (käyttäjä ei halua kysymystä enää). Kumpikaan ei kysy uudelleen itsestään.
+ */
+export type Beetatuonti = 'tarjottu' | 'hylatty';
+
 /** Small JSON-file settings store. Plain Node, no Electron import, so it is testable. */
 export class Asetusvarasto {
   constructor(private readonly polku: string) {}
@@ -67,12 +74,23 @@ export class Asetusvarasto {
           malliLupa: rivi.malliLupa === true,
           suodattimet: lueSuodattimet(rivi.suodattimet),
           kansioluvat: lueKansioluvat(rivi.kansioluvat),
+          beetatuonti:
+            rivi.beetatuonti === 'tarjottu' || rivi.beetatuonti === 'hylatty'
+              ? rivi.beetatuonti
+              : null,
         };
       }
     } catch {
       // Puuttuva tai rikkinäinen tiedosto: aloitetaan puhtaalta pöydältä.
     }
-    return { viimeisimmat: [], avoin: null, malliLupa: false, suodattimet: {}, kansioluvat: [] };
+    return {
+      viimeisimmat: [],
+      avoin: null,
+      malliLupa: false,
+      suodattimet: {},
+      kansioluvat: [],
+      beetatuonti: null,
+    };
   }
 
   /**
@@ -171,5 +189,14 @@ export class Asetusvarasto {
         { kansio: lupa.kansio, kirjanmerkki: lupa.kirjanmerkki },
       ],
     });
+  }
+
+  /** Onko aiemman asennuksen kirjan tuontia jo tarjottu (null = ei vielä). */
+  beetatuonti(): Beetatuonti | null {
+    return this.lue().beetatuonti;
+  }
+
+  asetaBeetatuonti(tila: Beetatuonti): void {
+    this.kirjoita({ ...this.lue(), beetatuonti: tila });
   }
 }
