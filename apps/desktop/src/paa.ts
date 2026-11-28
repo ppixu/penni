@@ -235,7 +235,7 @@ function beetatuonninRiippuvuudet(): BeetatuontiRiippuvuudet | null {
   if (!kansioluvat) return null;
   return {
     varasto: asetukset,
-    dialogi,
+    dialogi: dialog,
     kansioluvat,
     oletusKirja: oletusKirja(),
     vanhaKansio: join(app.getPath('appData'), 'Penni'),
