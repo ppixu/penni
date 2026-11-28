@@ -58,6 +58,7 @@ function dialogi(v: Valinnat = {}) {
 function riippuvuudet(
   d: ReturnType<typeof dialogi>,
   varmista = vi.fn().mockResolvedValue(undefined),
+  avoin: string | null = null,
 ) {
   return {
     varasto,
@@ -67,6 +68,7 @@ function riippuvuudet(
       showSaveDialog: d.tallennus,
     },
     kansioluvat: { varmista },
+    avoinKirja: () => avoin,
     oletusKirja: oletus,
     vanhaKansio: vanha,
     kotikansio: sailio,
@@ -197,6 +199,51 @@ describe('tuoBeetakirja', () => {
     writeFileSync(oletus, 'OMA');
     await expect(tuoBeetakirja(riippuvuudet(dialogi({ tallennus: oletus })))).rejects.toThrow();
     expect(readFileSync(oletus, 'utf8')).toBe('OMA');
+  });
+});
+
+describe('tuoBeetakirja ei korvaa olemassa olevaa kirjaa', () => {
+  it('kieltäytyy tallennusdialogissa valitusta olemassa olevasta kirjasta', async () => {
+    writeFileSync(oletus, 'OMA');
+    const kohde = join(sailio, 'toinen.penni');
+    writeFileSync(kohde, 'TOINEN');
+    const varmista = vi.fn();
+    await expect(
+      tuoBeetakirja(riippuvuudet(dialogi({ tallennus: kohde }), varmista)),
+    ).rejects.toThrow(/on jo kirja/);
+    expect(readFileSync(kohde, 'utf8')).toBe('TOINEN');
+    expect(varmista).not.toHaveBeenCalled();
+  });
+
+  it('kieltäytyy, kun kohteen vieressä on SQLite-sisarus, eikä kirjoita mitään', async () => {
+    writeFileSync(oletus, 'OMA');
+    const kohde = join(sailio, 'toinen.penni');
+    writeFileSync(`${kohde}-wal`, 'VIERAS-WAL');
+    writeFileSync(join(vanha, 'oletus.penni-shm'), 'SHM');
+    await expect(tuoBeetakirja(riippuvuudet(dialogi({ tallennus: kohde })))).rejects.toThrow(
+      /on jo kirja/,
+    );
+    expect(existsSync(kohde)).toBe(false);
+    expect(existsSync(`${kohde}-shm`)).toBe(false);
+    expect(readFileSync(`${kohde}-wal`, 'utf8')).toBe('VIERAS-WAL');
+  });
+
+  it('oletuspaikan jäänyt -wal estää tuonnin oletuskirjaksi', async () => {
+    writeFileSync(`${oletus}-wal`, 'JÄÄNYT');
+    await expect(tuoBeetakirja(riippuvuudet(dialogi()))).rejects.toThrow(/on jo kirja/);
+    expect(existsSync(oletus)).toBe(false);
+    expect(readFileSync(`${oletus}-wal`, 'utf8')).toBe('JÄÄNYT');
+  });
+
+  it('kieltäytyy kirjoittamasta avoimen kirjan päälle', async () => {
+    writeFileSync(oletus, 'OMA');
+    const kohde = join(sailio, 'auki.penni');
+    const varmista = vi.fn();
+    await expect(
+      tuoBeetakirja(riippuvuudet(dialogi({ tallennus: kohde }), varmista, kohde)),
+    ).rejects.toThrow(/auki/);
+    expect(existsSync(kohde)).toBe(false);
+    expect(varmista).not.toHaveBeenCalled();
   });
 });
 

@@ -243,6 +243,7 @@ function beetatuonninRiippuvuudet(): BeetatuontiRiippuvuudet | null {
     varasto: asetukset,
     dialogi: dialog,
     kansioluvat,
+    avoinKirja: () => hallinta.nykyinen()?.polku ?? null,
     oletusKirja: oletusKirja(),
     // getpwuid:n koti, ei HOMEa: hiekkalaatikossa app.getPath osoittaisi säiliöön.
     ...beetatuonninKansiot(userInfo().homedir),

@@ -1,3 +1,4 @@
+import { constants } from 'node:fs';
 import { copyFile, readdir, stat } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import type { Asetusvarasto } from './asetusvarasto.js';
@@ -35,6 +36,8 @@ export interface BeetatuontiRiippuvuudet {
   dialogi: BeetatuontiDialogi;
   /** Kansioluvan varmistus ennen kirjoitusta (Task 1); säiliön ulkopuolinen kohde kysyy luvan. */
   kansioluvat: Pick<Kansioluvat, 'varmista'>;
+  /** Parhaillaan avoimen kirjan polku tai null; tuonti ei koskaan kirjoita sen päälle. */
+  avoinKirja: () => string | null;
   /** Säiliön oletuskirja (`userData/oletus.penni`). */
   oletusKirja: string;
   /** Vanhan asennuksen kansio (`~/Library/Application Support/Penni`), dialogin lähtöpaikka. */
@@ -77,13 +80,46 @@ async function onKansio(polku: string): Promise<boolean> {
   );
 }
 
-/** Kopioi kirjan ja sen SQLite-sisarukset (`-wal`, `-shm`), jos ne ovat olemassa ja luettavissa. */
+const SISARUKSET = ['-wal', '-shm'];
+
+async function onOlemassa(polku: string): Promise<boolean> {
+  return stat(polku).then(
+    () => true,
+    () => false,
+  );
+}
+
+/**
+ * Kieltäytyy kohteesta, joka on avoin kirja tai jossa (tai jonka vieressä `-wal`/`-shm`) on jo
+ * tiedosto: SQLite-päätiedoston korvaaminen elävien sisarusten vieressä rikkoisi kirjan.
+ * Tarkistetaan ennen kuin mitään kirjoitetaan tai kansiolupaa kysytään.
+ */
+async function varmistaVapaaKohde(kohde: string, avoin: string | null): Promise<void> {
+  if (avoin !== null && resolve(avoin) === resolve(kohde)) {
+    throw new Error(
+      `Kirja ${kohde} on parhaillaan auki. Tuonti ei kirjoita avoimen kirjan päälle; valitse uusi tiedostonimi.`,
+    );
+  }
+  for (const polku of [kohde, ...SISARUKSET.map((p) => kohde + p)]) {
+    if (await onOlemassa(polku)) {
+      throw new Error(
+        `Kohteessa ${kohde} on jo kirja tai sen SQLite-tiedosto (${basename(polku)}). Tuonti ei korvaa olemassa olevaa kirjaa; valitse uusi tiedostonimi.`,
+      );
+    }
+  }
+}
+
+/**
+ * Kopioi kirjan ja sen SQLite-sisarukset (`-wal`, `-shm`), jos ne ovat olemassa ja luettavissa.
+ * COPYFILE_EXCL: olemassa olevaa tiedostoa ei korvata, vaikka se ilmestyisi tarkistuksen jälkeen.
+ */
 async function kopioiKirja(lahde: string, kohde: string): Promise<void> {
-  await copyFile(lahde, kohde);
-  for (const pääte of ['-wal', '-shm']) {
+  await copyFile(lahde, kohde, constants.COPYFILE_EXCL);
+  for (const pääte of SISARUKSET) {
     try {
-      await copyFile(lahde + pääte, kohde + pääte);
-    } catch {
+      await copyFile(lahde + pääte, kohde + pääte, constants.COPYFILE_EXCL);
+    } catch (virhe) {
+      if ((virhe as NodeJS.ErrnoException).code === 'EEXIST') throw virhe;
       // Puuttuva tai hiekkalaatikon takia lukukelvoton sisarus ohitetaan hiljaa.
     }
   }
@@ -93,6 +129,7 @@ async function kopioiKirja(lahde: string, kohde: string): Promise<void> {
  * Tuo aiemman (suoralatauksen) asennuksen kirjan Mac App Storen säiliöön. Käyttäjä valitsee
  * vanhan kirjan tai sen kansion. Kirja kopioidaan oletuspaikkaan, ellei siellä jo ole kirjaa;
  * muuten kohde kysytään tallennusdialogilla ja kansioon pyydetään lupa ennen kopiointia.
+ * Olemassa olevaa tai avointa kirjaa ei koskaan korvata (ks. varmistaVapaaKohde).
  * Palauttaa tuodun kirjan polun tai null, jos käyttäjä perui; peruutus ei kirjoita mitään.
  */
 export async function tuoBeetakirja(r: BeetatuontiRiippuvuudet): Promise<string | null> {
@@ -118,6 +155,7 @@ export async function tuoBeetakirja(r: BeetatuontiRiippuvuudet): Promise<string 
   }
 
   let kohde = r.oletusKirja;
+  let kysytty = false;
   if (await onTiedosto(r.oletusKirja)) {
     const tallennus = await r.dialogi.showSaveDialog({
       title: 'Tuo kirja',
@@ -128,14 +166,16 @@ export async function tuoBeetakirja(r: BeetatuontiRiippuvuudet): Promise<string 
     });
     if (tallennus.canceled || !tallennus.filePath) return null;
     kohde = tallennus.filePath;
+    kysytty = true;
     if (resolve(kohde) === resolve(r.oletusKirja) || resolve(kohde) === resolve(lahde)) {
       throw new Error(
         'Kohteeksi ei voi valita olemassa olevaa oletuskirjaa tai tuotavaa kirjaa itseään.',
       );
     }
-    // Peruutus heittää KansiolupaPeruttu ennen kuin mitään on kirjoitettu.
-    await r.kansioluvat.varmista(kohde);
   }
+  await varmistaVapaaKohde(kohde, r.avoinKirja());
+  // Peruutus heittää KansiolupaPeruttu ennen kuin mitään on kirjoitettu.
+  if (kysytty) await r.kansioluvat.varmista(kohde);
   await kopioiKirja(lahde, kohde);
   return kohde;
 }
