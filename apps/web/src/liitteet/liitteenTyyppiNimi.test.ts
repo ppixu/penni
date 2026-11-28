@@ -30,4 +30,19 @@ describe('liitteenTyyppiNimi', () => {
     expect(liitteenTyyppiNimi('application/octet-stream', 'kuitti')).toBe('');
     expect(liitteenTyyppiNimi('', '.piilo')).toBe('');
   });
+
+  it('ei palauta Object.prototypen jäseniä MIME-tyyppinä', () => {
+    for (const mime of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
+      const tulos = liitteenTyyppiNimi(mime, 'kuitti');
+      expect(typeof tulos).toBe('string');
+      expect(tulos).toBe('');
+    }
+    expect(liitteenTyyppiNimi('constructor', 'a.pdf')).toBe('PDF');
+  });
+
+  it('siivoaa ja rajaa tiedostopäätteen', () => {
+    expect(liitteenTyyppiNimi('', 'a.verylongextension')).toBe('VERYLONG');
+    expect(liitteenTyyppiNimi('', 'a.<b>x!')).toBe('BX');
+    expect(liitteenTyyppiNimi('', 'a.<>')).toBe('');
+  });
 });
