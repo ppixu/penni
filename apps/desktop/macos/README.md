@@ -10,9 +10,9 @@ Penni-työpöytäsovelluksella on kaksi macOS-koontia:
 `paketoi:mas` ajaa saman `scripts/paketoi.mjs`:n `--mas`-lipulla. Ilman lippua koonti ei muutu.
 MAS-osuus on `scripts/macAppStore.mjs`:ssä ja sen testit `src/macAppStore.test.ts`:ssä.
 
-> **Tila:** pohjatyö. MAS-koonti rakentuu ja allekirjoittuu, mutta sovellus ei vielä toimi
-> hiekkalaatikossa (ks. *Tunnetut esteet* alla). Älä lähetä sitä App Store Connectiin ennen kuin
-> ne on korjattu.
+> **Tila:** pohjatyö. MAS-koonti rakentuu ja allekirjoittuu, ja kirjojen tiedostopääsy hoidetaan
+> hiekkalaatikossa kansioluvilla (ks. *Tiedostopääsy hiekkalaatikossa* alla), mutta koontia ei ole
+> vielä kokeiltu hiekkalaatikossa. Älä lähetä sitä App Store Connectiin ennen kuin se on tehty.
 
 ## Ympäristömuuttujat
 
@@ -59,7 +59,7 @@ tai `xcrun altool --upload-app`illa App Store Connectiin (ja sieltä TestFlighti
 | `network.client` | Kysyn Ollama (`localhost:11434`), kuitinlukumallin lataus (huggingface.co), renderöijän yhteys kirjan palvelimeen |
 | `network.server` | kirja tarjoillaan Fastifylta osoitteessa `127.0.0.1:<portti>` (`src/kirjaIstunto.ts`) |
 | `files.user-selected.read-write` | kirjojen avaus, tallennus, varmuuskopiot ja tuonnit dialogeilla |
-| `files.bookmarks.app-scope` | viimeisimmät kirjat ja käynnistyksessä avattava kirja |
+| `files.bookmarks.app-scope` | kansioluvat säilyvät uudelleenkäynnistysten yli (viimeisimmät kirjat, käynnistyksessä avattava kirja) |
 | `print` | ALV-laskelman ja tilinpäätöksen tulostus |
 
 `entitlements.mas.inherit.plist` (apuprosessit, kehykset, natiivimoduulit): `app-sandbox` + `inherit`.
@@ -67,21 +67,37 @@ tai `xcrun altool --upload-app`illa App Store Connectiin (ja sieltä TestFlighti
 `entitlements.mas.loginhelper.plist` (`Contents/Library/LoginItems/Penni Login Helper.app`):
 pelkkä `app-sandbox`. launchd käynnistää apurin itsenäisesti, joten `inherit` kaataisi sen.
 
+## Tiedostopääsy hiekkalaatikossa: kansioluvat
+
+Hiekkalaatikko antaa käyttäjän valitsemaan **tiedostoon** pääsyn, ei sen kansioon. Penni kirjoittaa
+kuitenkin kirjan viereen: SQLite-WAL (`<kirja>.penni-wal`, `-shm`), päivittäiset varmuuskopiot
+(`<kirjan kansio>/varmuuskopiot/`), käsin otetun varmuuskopion ja Kitsas-tuonnin väliaikainen
+`<kohde>.osittainen`. Siksi MAS-koonnissa (`process.mas`) Penni toimii **käyttäjän myöntämissä
+kansioissa** (`src/kansioluvat.ts`):
+
+- Kun kirja avataan, luodaan, tuodaan tai varmuuskopioidaan kansioon, jolle ei vielä ole lupaa,
+  Penni kysyy kansiota (`openDirectory`, oletuksena tiedoston oma kansio,
+  `securityScopedBookmarks: true`) ja tallentaa app-scope-kirjanmerkin `asetukset.json`in
+  `kansioluvat`-kenttään. Lupa kattaa kansion ja kaikki sen alikansiot; kelpaa siis myös
+  yläkansio, esim. koko `Kirjanpidot`-kansio kerralla.
+- Kaikki kirjan avaukset kulkevat `paa.ts`:n `avaaKirja`n kautta: avausdialogi, uusi kirja,
+  viimeisimmät (valikko ja sivun kirjanvaihto), Finderin `open-file` ja tuodun kirjan avaus.
+  Käsin otetun varmuuskopion ja Kitsas-tuonnin kohde tarkistetaan ennen kirjoitusta.
+- Peruutus tai kansio, joka ei sisällä tiedostoa, peruu toiminnon suomenkielisellä viestillä
+  ennen kuin mitään kirjoitetaan.
+- Käynnistyksessä Penni kutsuu `app.startAccessingSecurityScopedResource`a jokaiselle
+  tallennetulle luvalle ja lopettaa pääsyn sovelluksen sulkeutuessa, kun kirjat on suljettu.
+  Viimeksi avoinna ollutta kirjaa, jonka kansioon ei ole lupaa, ei avata käynnistyksessä (eikä
+  lupaa kysytä); auki tulee oletuskirja, ja kirja on yhä viimeisimmissä.
+- Kitsas-tuonnin **lähde** luetaan vain lukien. Ellei sen kansioon ole lupaa, Penni kopioi
+  tiedoston säiliön väliaikaiskansioon (`app.getPath('temp')`), lukee kopion ja poistaa sen.
+  Kitsas tyhjentää WAL-tiedostonsa sulkiessaan kirjan, joten pelkkä `.kitsas` riittää.
+- Oletuskirja (`userData/oletus.penni`) on säiliön sisällä eikä tarvitse lupaa.
+- *Näytä varmuuskopiot* toimii ennallaan: `varmuuskopiot/` on kirjan kansiossa, siis luvan alla.
+
+Suoraan ladattava koonti ei käytä kansiolupia lainkaan.
+
 ## Tunnetut esteet hiekkalaatikossa
-
-Hiekkalaatikko antaa käyttäjän valitsemaan **tiedostoon** pääsyn, ei sen kansioon. Nämä koodipolut
-kirjoittavat valitun tiedoston viereen ja epäonnistuvat siksi MAS-koonnissa:
-
-- SQLite-WAL: `packages/storage-sqlite/src/ajuri-better.ts` (`journal_mode = WAL`) luo
-  `<kirja>.penni-wal`- ja `-shm`-tiedostot kirjan viereen.
-- Päivittäiset varmuuskopiot: `src/varmuuskopiot.ts` kirjoittaa `<kirjan kansio>/varmuuskopiot/`-kansioon.
-- Käsin otettu varmuuskopio: `packages/storage-sqlite/src/sqlite.ts` kirjoittaa ensin
-  `<kohde>.osittainen`-tiedoston ja linkittää sen kohteeseen.
-- Kitsas-tuonti: `src/tuoKirja.ts` rakentaa kirjan `<kohde>.osittainen`-tiedostoon.
-- Viimeisimmät kirjat ja `avoin`: `src/asetusvarasto.ts` tallentaa pelkät polut; hiekkalaatikossa
-  ne tarvitsevat security-scoped bookmarkit (`dialog.showOpenDialog({ securityScopedBookmarks: true })`
-  ja `app.startAccessingSecurityScopedResource`).
-- `naytaVarmuuskopiot` (`src/paa.ts`) avaa kansion `shell.openPath`illa.
 
 Universal-koonti (`PENNI_MAS_ARCH=universal`) on testaamatta: `pdfjs-dist` tuo mukaan
 arkkitehtuurikohtaisen `@napi-rs/canvas-darwin-<arch>`-natiivimoduulin, joka asentuu vain

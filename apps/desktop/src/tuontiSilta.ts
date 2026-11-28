@@ -33,6 +33,13 @@ export interface TuontiRiippuvuudet {
     kohde: string,
     edistyminen: (e: TuontiEdistyminen) => void,
   ) => Promise<TuonninTulos>;
+  /**
+   * Kääre Kitsas-lähteen lukemiselle (MAS: kopio säiliöön, ellei lähteen kansioon ole lupaa).
+   * Oletus lukee valitun tiedoston sellaisenaan.
+   */
+  lueLahde?: <T>(polku: string, lue: (luettava: string) => Promise<T>) => Promise<T>;
+  /** Varmistaa pääsyn kohdetiedoston kansioon ennen tuontia (MAS: kansiolupa); heittää peruutuksessa. */
+  varmistaKohde?: (polku: string) => Promise<void>;
 }
 
 /**
@@ -45,6 +52,9 @@ export function tuontiKasittelijat(dialogi: TuontiDialogi, riippuvuudet: TuontiR
   const { annaOsoite, avaaKirja } = riippuvuudet;
   const esikatsele = riippuvuudet.esikatsele ?? ((polku) => yhteenveto(lueKitsas(polku)));
   const tuo = riippuvuudet.tuo ?? tuoKirja;
+  const lueLahde =
+    riippuvuudet.lueLahde ??
+    (<T>(polku: string, lue: (luettava: string) => Promise<T>) => lue(polku));
   const lahteet = new ValitutPolut();
   const tuodut = new ValitutPolut();
 
@@ -62,7 +72,7 @@ export function tuontiKasittelijat(dialogi: TuontiDialogi, riippuvuudet: TuontiR
       if (valinta.canceled || !polku) return null;
       await lahteet.lisaaTiedosto(polku);
       // lueKitsas heittää TuontiVirheen; Electron välittää viestin renderöijälle sellaisenaan.
-      return { polku, yhteenveto: esikatsele(polku) };
+      return { polku, yhteenveto: await lueLahde(polku, async (luettava) => esikatsele(luettava)) };
     },
 
     async suorita(tapahtuma: TuontiTapahtuma, polku: string): Promise<TuonninTulos | null> {
@@ -74,8 +84,10 @@ export function tuontiKasittelijat(dialogi: TuontiDialogi, riippuvuudet: TuontiR
         filters: [{ name: 'Penni-kirjanpito', extensions: ['penni'] }],
       });
       if (valinta.canceled || !valinta.filePath) return null;
-      const tulos = await tuo(polku, valinta.filePath, (e) =>
-        tapahtuma.sender.send('tuonti:edistyminen', e),
+      const kohde = valinta.filePath;
+      await riippuvuudet.varmistaKohde?.(kohde);
+      const tulos = await lueLahde(polku, (luettava) =>
+        tuo(luettava, kohde, (e) => tapahtuma.sender.send('tuonti:edistyminen', e)),
       );
       await tuodut.lisaaTiedosto(tulos.kohde);
       return tulos;

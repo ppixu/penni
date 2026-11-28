@@ -87,4 +87,40 @@ describe('tuontiKasittelijat', () => {
     expect(d.showOpenDialog).toHaveBeenCalledTimes(1);
     expect(r.avaaKirja).not.toHaveBeenCalled();
   });
+
+  it('lukee lähteen lueLahde-kääreen kautta sekä esikatselussa että tuonnissa', async () => {
+    const r = riippuvuudet();
+    const kopio = join(juuri, 'kopio.kitsas');
+    const luetut: string[] = [];
+    const k = tuontiKasittelijat(dialogi(), {
+      ...r,
+      lueLahde: async (polku, lue) => {
+        luetut.push(polku);
+        return lue(kopio);
+      },
+    });
+    await k.valitse(tapahtuma());
+    expect(r.esikatsele).toHaveBeenCalledWith(kopio);
+    await k.suorita(tapahtuma(), lahde);
+    expect(r.tuo).toHaveBeenCalledWith(kopio, kohde, expect.any(Function));
+    expect(luetut).toEqual([lahde, lahde]);
+  });
+
+  it('varmistaa kohteen kansion ennen tuontia, ja epäonnistunut varmistus peruu tuonnin', async () => {
+    const r = riippuvuudet();
+    const varmistaKohde = vi.fn().mockResolvedValue(undefined);
+    const k = tuontiKasittelijat(dialogi(), { ...r, varmistaKohde });
+    await k.valitse(tapahtuma());
+    await k.suorita(tapahtuma(), lahde);
+    expect(varmistaKohde).toHaveBeenCalledWith(kohde);
+
+    const r2 = riippuvuudet();
+    const k2 = tuontiKasittelijat(dialogi(), {
+      ...r2,
+      varmistaKohde: vi.fn().mockRejectedValue(new Error('toiminto peruttiin')),
+    });
+    await k2.valitse(tapahtuma());
+    await expect(k2.suorita(tapahtuma(), lahde)).rejects.toThrow(/peruttiin/);
+    expect(r2.tuo).not.toHaveBeenCalled();
+  });
 });

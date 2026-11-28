@@ -11,11 +11,21 @@ const NAKYMIA_ENINTAAN = 64;
 /** Näkymien suodatinvalinnat näkymäavaimittain (sama avain kuin web-sovelluksen lib/muisti.ts). */
 export type Suodattimet = Record<string, unknown>;
 
+/**
+ * Mac App Storen hiekkalaatikossa käyttäjän myöntämä pääsy kansioon (ja sen alikansioihin):
+ * kansion polku ja sen app-scope security-scoped bookmark base64-muodossa.
+ */
+export interface Kansiolupa {
+  kansio: string;
+  kirjanmerkki: string;
+}
+
 interface Asetukset {
   viimeisimmat: string[];
   avoin: string | null;
   malliLupa: boolean;
   suodattimet: Suodattimet;
+  kansioluvat: Kansiolupa[];
 }
 
 function onNakyma(nakyma: unknown): nakyma is string {
@@ -26,6 +36,20 @@ function onNakyma(nakyma: unknown): nakyma is string {
 function lueSuodattimet(arvo: unknown): Suodattimet {
   if (typeof arvo !== 'object' || arvo === null || Array.isArray(arvo)) return {};
   return Object.fromEntries(Object.entries(arvo).filter(([avain]) => onNakyma(avain)));
+}
+
+/** Tallennettu kansioluvat-kenttä: vain taulukko, ja siitä vain kelvolliset rivit. */
+function lueKansioluvat(arvo: unknown): Kansiolupa[] {
+  if (!Array.isArray(arvo)) return [];
+  return arvo
+    .filter(
+      (rivi): rivi is Kansiolupa =>
+        typeof rivi === 'object' &&
+        rivi !== null &&
+        typeof (rivi as Kansiolupa).kansio === 'string' &&
+        typeof (rivi as Kansiolupa).kirjanmerkki === 'string',
+    )
+    .map(({ kansio, kirjanmerkki }) => ({ kansio, kirjanmerkki }));
 }
 
 /** Small JSON-file settings store. Plain Node, no Electron import, so it is testable. */
@@ -42,12 +66,13 @@ export class Asetusvarasto {
           avoin: typeof rivi.avoin === 'string' ? rivi.avoin : null,
           malliLupa: rivi.malliLupa === true,
           suodattimet: lueSuodattimet(rivi.suodattimet),
+          kansioluvat: lueKansioluvat(rivi.kansioluvat),
         };
       }
     } catch {
       // Puuttuva tai rikkinäinen tiedosto: aloitetaan puhtaalta pöydältä.
     }
-    return { viimeisimmat: [], avoin: null, malliLupa: false, suodattimet: {} };
+    return { viimeisimmat: [], avoin: null, malliLupa: false, suodattimet: {}, kansioluvat: [] };
   }
 
   /**
@@ -128,6 +153,23 @@ export class Asetusvarasto {
     this.kirjoita({
       ...asetukset,
       suodattimet: { ...suodattimet, [nakyma]: JSON.parse(json) as unknown },
+    });
+  }
+
+  /** Käyttäjän myöntämät kansioluvat (vain MAS-koonti käyttää niitä). */
+  kansioluvat(): Kansiolupa[] {
+    return this.lue().kansioluvat;
+  }
+
+  /** Tallenna kansiolupa; saman kansion aiempi lupa korvataan uudella kirjanmerkillä. */
+  lisaaKansiolupa(lupa: Kansiolupa): void {
+    const asetukset = this.lue();
+    this.kirjoita({
+      ...asetukset,
+      kansioluvat: [
+        ...asetukset.kansioluvat.filter((l) => l.kansio !== lupa.kansio),
+        { kansio: lupa.kansio, kirjanmerkki: lupa.kirjanmerkki },
+      ],
     });
   }
 }
