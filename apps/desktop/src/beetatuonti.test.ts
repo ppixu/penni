@@ -1,4 +1,12 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BaseWindow } from 'electron';
@@ -6,6 +14,30 @@ import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Asetusvarasto } from './asetusvarasto.js';
 import { avaaAlkukirjaTarjoten, beetatuonninKansiot, tuoBeetakirja } from './beetatuonti.js';
 import { KansiolupaPeruttu } from './kansioluvat.js';
+
+// Tiedostojärjestelmän virheiden simulointi: hiekkalaatikon EPERM statissa ja kilpatilanteen
+// EEXIST sisaruksen kopioinnissa.
+const vika = vi.hoisted(() => ({
+  stat: new Map<string, string>(),
+  kopio: new Map<string, string>(),
+}));
+vi.mock('node:fs/promises', async (alkuperainen) => {
+  const fs = await alkuperainen<typeof import('node:fs/promises')>();
+  const virhe = (koodi: string) => Object.assign(new Error(koodi), { code: koodi });
+  return {
+    ...fs,
+    stat: async (polku: string) => {
+      const koodi = vika.stat.get(polku);
+      if (koodi) throw virhe(koodi);
+      return fs.stat(polku);
+    },
+    copyFile: async (lahde: string, kohde: string, tila?: number) => {
+      const koodi = vika.kopio.get(kohde);
+      if (koodi) throw virhe(koodi);
+      return fs.copyFile(lahde, kohde, tila);
+    },
+  };
+});
 
 const juuri = mkdtempSync(join(tmpdir(), 'penni-beetatuonti-'));
 afterAll(() => rmSync(juuri, { recursive: true, force: true }));
@@ -17,6 +49,8 @@ let oletus: string;
 let varasto: Asetusvarasto;
 
 beforeEach(() => {
+  vika.stat.clear();
+  vika.kopio.clear();
   n += 1;
   const kansio = join(juuri, `t${n}`);
   vanha = join(kansio, 'vanha');
@@ -320,9 +354,84 @@ describe('tuoBeetakirja ei korvaa olemassa olevaa kirjaa', () => {
     const varmista = vi.fn();
     await expect(
       tuoBeetakirja(riippuvuudet(dialogi({ tallennus: kohde }), varmista, kohde)),
-    ).rejects.toThrow(/auki/);
+    ).rejects.toThrow(/parhaillaan auki/);
     expect(existsSync(kohde)).toBe(false);
     expect(varmista).not.toHaveBeenCalled();
+  });
+});
+
+describe('tuoBeetakirja: kohteen tarkistus ei päästä läpi epävarmaa', () => {
+  it('kohteen stat-virhe (hiekkalaatikon EPERM) tulkitaan varatuksi eikä mitään kirjoiteta', async () => {
+    writeFileSync(oletus, 'OMA');
+    const kohde = join(sailio, 'toinen.penni');
+    vika.stat.set(kohde, 'EPERM');
+    const varmista = vi.fn();
+    await expect(
+      tuoBeetakirja(riippuvuudet(dialogi({ tallennus: kohde }), varmista)),
+    ).rejects.toThrow(/on jo kirja/);
+    expect(existsSync(kohde)).toBe(false);
+    expect(varmista).not.toHaveBeenCalled();
+  });
+
+  it('sisaruksen stat-virhe (EPERM) estää tuonnin', async () => {
+    writeFileSync(oletus, 'OMA');
+    const kohde = join(sailio, 'toinen.penni');
+    vika.stat.set(`${kohde}-shm`, 'EPERM');
+    await expect(tuoBeetakirja(riippuvuudet(dialogi({ tallennus: kohde })))).rejects.toThrow(
+      /on jo kirja/,
+    );
+    expect(existsSync(kohde)).toBe(false);
+  });
+
+  it('tarkistus toistetaan kansioluvan jälkeen: luvan myötä näkyvä sisarus estää tuonnin', async () => {
+    writeFileSync(oletus, 'OMA');
+    const kohde = join(sailio, 'toinen.penni');
+    // Ennen lupaa kohde ei näy; luvan jälkeen sen vieressä on vieras -wal.
+    const varmista = vi.fn(async () => {
+      writeFileSync(`${kohde}-wal`, 'VIERAS-WAL');
+    });
+    await expect(
+      tuoBeetakirja(riippuvuudet(dialogi({ tallennus: kohde }), varmista)),
+    ).rejects.toThrow(/on jo kirja/);
+    expect(varmista).toHaveBeenCalledWith(kohde);
+    expect(existsSync(kohde)).toBe(false);
+    expect(readFileSync(`${kohde}-wal`, 'utf8')).toBe('VIERAS-WAL');
+  });
+
+  it('sisaruksen kopioinnin epäonnistuessa jo kopioitu päätiedosto poistetaan', async () => {
+    writeFileSync(join(vanha, 'oletus.penni-wal'), 'WAL');
+    writeFileSync(join(vanha, 'oletus.penni-shm'), 'SHM');
+    vika.kopio.set(`${oletus}-shm`, 'EEXIST');
+    await expect(tuoBeetakirja(riippuvuudet(dialogi()))).rejects.toThrow();
+    expect(existsSync(oletus)).toBe(false);
+    expect(existsSync(`${oletus}-wal`)).toBe(false);
+  });
+
+  it('avoin kirja tunnistetaan myös symlinkin kautta valitusta polusta', async () => {
+    writeFileSync(oletus, 'OMA');
+    const avoin = join(sailio, 'auki.penni');
+    writeFileSync(avoin, 'AUKI');
+    const linkki = join(sailio, '..', 'linkki');
+    symlinkSync(sailio, linkki);
+    await expect(
+      tuoBeetakirja(
+        riippuvuudet(dialogi({ tallennus: join(linkki, 'auki.penni') }), vi.fn(), avoin),
+      ),
+    ).rejects.toThrow(/parhaillaan auki/);
+    expect(readFileSync(avoin, 'utf8')).toBe('AUKI');
+  });
+
+  it('avoin kirja tunnistetaan, kun sen oma polku kulkee symlinkin kautta', async () => {
+    writeFileSync(oletus, 'OMA');
+    const linkki = join(sailio, '..', 'linkki');
+    symlinkSync(sailio, linkki);
+    const kohde = join(sailio, 'uusi.penni');
+    await expect(
+      tuoBeetakirja(
+        riippuvuudet(dialogi({ tallennus: kohde }), vi.fn(), join(linkki, 'uusi.penni')),
+      ),
+    ).rejects.toThrow(/parhaillaan auki/);
+    expect(existsSync(kohde)).toBe(false);
   });
 });
 
