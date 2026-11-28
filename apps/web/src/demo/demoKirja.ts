@@ -262,7 +262,7 @@ const KULUT: [IsoDate, string, ToimittajaAvain, number, number, string, [string,
   ['2026-09-09', '06:55', 'junat', 7800, 13.5, 'Junaliput Turku, asiakastapaaminen', [['Helsinki-Turku-Helsinki', '52,20']]],
   ['2026-09-09', '12:15', 'ravintola', 7830, 13.5, 'Lounas asiakkaan kanssa', [['Päivän lounas', '15,75'], ['Päivän lounas', '15,75']]],
   ['2026-09-24', '17:02', 'sivu', 8450, 13.5, 'Alan kirjallisuus', [['Muotoilun käsikirja', '45,90']]],
-  ['2026-10-08', '13:37', 'datakauppa', 7680, 25.5, 'Testipuhelin', [['Puhelin (testilaite)', '279,00']]],
+  ['2026-10-08', '13:37', 'datakauppa', 7680, 25.5, 'Verkkokamera ja mikrofoni', [['Verkkokamera 4K', '179,00'], ['Mikrofoni', '100,00']]],
 ];
 
 /** Kuittilaatikon luonnokset (luettu valmiiksi, odottavat kirjausta). */
