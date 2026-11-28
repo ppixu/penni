@@ -19,7 +19,7 @@ MAS-osuus on `scripts/macAppStore.mjs`:ssä ja sen testit `src/macAppStore.test.
 | Muuttuja | Pakollinen | Merkitys |
 |---|---|---|
 | `PENNI_MAS_ARCH` | ei | `arm64` (oletus), `x64` tai `universal` |
-| `PENNI_VERSIO` | allekirjoitetulle | `CFBundleShortVersionString`, esim. `1.0.0` (ei `0.0.0`) |
+| `PENNI_VERSIO` | ei | `CFBundleShortVersionString`; oletuksena `apps/desktop/package.json`in `version` (nyt `1.0.0`), ei `0.0.0` allekirjoitetulle |
 | `PENNI_KOONTI` | allekirjoitetulle | `CFBundleVersion`; kasvaa joka lähetyksellä |
 | `PENNI_TEAM_ID` | allekirjoitukseen | Apple Developer -tiimin 10-merkkinen Team ID |
 | `PENNI_MAS_IDENTITEETTI` | allekirjoitukseen | `Apple Distribution: <nimi> (<Team ID>)` |
@@ -31,7 +31,7 @@ koonti, jonka rakennetta ja `Info.plist`iä voi tarkastella. Sertifikaatit ja pr
 repoon; pidä ne avainnipussa ja repon ulkopuolella.
 
 ```bash
-PENNI_VERSIO=1.0.0 PENNI_KOONTI=1 PENNI_TEAM_ID=… PENNI_MAS_IDENTITEETTI='Apple Distribution: …' \
+PENNI_KOONTI=1 PENNI_TEAM_ID=… PENNI_MAS_IDENTITEETTI='Apple Distribution: …' \
 PENNI_MAS_ASENNIN_IDENTITEETTI='3rd Party Mac Developer Installer: …' \
 PENNI_MAS_PROFIILI=/polku/Penni_MAS.provisionprofile pnpm --filter @penni/desktop paketoi:mas
 ```

@@ -89,6 +89,19 @@ describe('lueMasAsetukset', () => {
     });
   });
 
+  it('versio tulee package.jsonista, ja PENNI_VERSIO ohittaa sen', () => {
+    expect(lueMasAsetukset({}, '1.0.0').versio).toBe('1.0.0');
+    expect(lueMasAsetukset({ PENNI_VERSIO: '1.2.3' }, '1.0.0').versio).toBe('1.2.3');
+    expect(lueMasAsetukset({ ...ALLEKIRJOITUS, PENNI_KOONTI: '1' }, '1.0.0')).toMatchObject({
+      versio: '1.0.0',
+      koonti: '1',
+    });
+  });
+
+  it('allekirjoitettu koonti ilman PENNI_KOONTIa hylätään', () => {
+    expect(() => lueMasAsetukset(ALLEKIRJOITUS, '1.0.0')).toThrow('PENNI_KOONTI');
+  });
+
   it('osittainen allekirjoitus nimeää puuttuvat muuttujat', () => {
     expect(() => lueMasAsetukset({ PENNI_TEAM_ID: 'ABCDE12345' }, '0.0.0')).toThrow(
       ALLEKIRJOITUS_MUUTTUJAT.slice(1).join(', '),

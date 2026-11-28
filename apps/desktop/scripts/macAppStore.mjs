@@ -80,8 +80,9 @@ export function lueMasAsetukset(env, pakettiVersio) {
     throw new Error(`PENNI_TEAM_ID=${allekirjoitus.teamId} ei ole 10-merkkinen Team ID.`);
 
   // App Store Connect hylkää 0.0.0:n ja vaatii jokaiselle lähetykselle kasvavan koontinumeron.
-  // Allekirjoittamattomassa tarkastelukoonnissa kelpaa package.jsonin versio.
-  const versio = env.PENNI_VERSIO ?? (allekirjoitus ? undefined : pakettiVersio);
+  // Versio tulee oletuksena package.jsonista (PENNI_VERSIO ohittaa); koontinumero vaaditaan
+  // allekirjoitetulle koonnille aina erikseen.
+  const versio = env.PENNI_VERSIO ?? pakettiVersio;
   const koonti = env.PENNI_KOONTI ?? (allekirjoitus ? undefined : versio);
   if (!versio || !VERSIO.test(versio) || (allekirjoitus && versio === '0.0.0'))
     throw new Error(`PENNI_VERSIO puuttuu tai ei kelpaa (esim. 1.0.0): ${versio}`);
