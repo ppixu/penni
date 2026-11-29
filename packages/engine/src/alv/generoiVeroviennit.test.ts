@@ -1,6 +1,7 @@
 import type { Cents } from '@penni/euro';
 import { describe, expect, it } from 'vitest';
 import { type Tili, lataaKartta } from '../accounts/tili.js';
+import { ResourceError } from '../resources/storage.js';
 import { VientiTyyppi } from '../vouchers/enums.js';
 import { type VerollinenRivi, generoiVeroviennit } from './generoiVeroviennit.js';
 import { AlvKoodi } from './koodit.js';
@@ -326,4 +327,96 @@ describe('generoiVeroviennit: kohdennus ja merkkaukset', () => {
     v[0]?.merkkaukset?.push(99);
     expect(v[1]?.merkkaukset).toEqual([1]);
   });
+});
+
+describe('T7 posting rules', () => {
+  it('keeps reverse-charge legs in row order and signed amounts on the specified sides', () => {
+    const credit = rivi({
+      alvKoodi: AlvKoodi.YHTEISOHANKINNAT_PALVELUT,
+      alvProsentti: 25,
+      bruttoSyotto: false,
+      maara: c(-2),
+      kohdennus: 0,
+      selite: 'Hyvitys',
+    });
+    const invoice = { ...credit, puoli: 'debet' as const, maara: c(2), alvVahennys: false };
+    const legs = generoiVeroviennit([credit, invoice], CHART);
+    expect(legs.map((v) => [v.alvKoodi, v.debet, v.kredit, v.tyyppi])).toEqual([
+      [25, 0, -2, 201],
+      [225, 0, -1, 203],
+      [125, -1, 0, 203],
+      [25, 2, 0, 101],
+      [125, 0, 1, 103],
+      [932, 1, 0, 132],
+    ]);
+    for (const leg of legs) {
+      expect(leg).toMatchObject({ pvm: PVM, alvProsentti: 25, kohdennus: 0, selite: 'Hyvitys' });
+    }
+  });
+
+  it.each([
+    [AlvKoodi.YHTEISOMYYNTI_TAVARAT, 10000, 0],
+    [AlvKoodi.OSTOT_BRUTTO, 12550, 25.5],
+    [AlvKoodi.MYYNNIT_MARGINAALI, 10000, 25.5],
+    [97, 12550, 25.5],
+  ])('expands net input for code %i without a system account', (alvKoodi, kredit, alvProsentti) => {
+    const row = rivi({ alvKoodi, bruttoSyotto: false, maara: c(10000), selite: '' });
+    expect(generoiVeroviennit([row], [], true)).toStrictEqual([
+      { tili: 3000, alvKoodi, alvProsentti, kredit, debet: 0, pvm: PVM, tyyppi: 201 },
+    ]);
+  });
+
+  it.each([
+    [false, 21],
+    [true, 28],
+  ] as const)(
+    'omits the VAT leg for a non-deductible net purchase (cash basis %s)',
+    (cash, code) => {
+      const row = rivi({
+        tili: 4000,
+        puoli: 'debet',
+        alvKoodi: AlvKoodi.OSTOT_NETTO,
+        alvVahennys: false,
+      });
+      expect(generoiVeroviennit([row], [], cash)).toStrictEqual([
+        {
+          tili: 4000,
+          alvKoodi: code,
+          alvProsentti: 25.5,
+          debet: 10000,
+          kredit: 0,
+          pvm: PVM,
+          tyyppi: 101,
+        },
+      ]);
+    },
+  );
+
+  it('emits both reverse-charge VAT legs when gross input rounds to zero VAT', () => {
+    const row = rivi({ alvKoodi: AlvKoodi.YHTEISOHANKINNAT_TAVARAT, maara: c(-1) });
+    expect(generoiVeroviennit([row], CHART).map((v) => [v.alvKoodi, v.debet, v.kredit])).toEqual([
+      [24, 0, -1],
+      [224, 0, 0],
+      [124, 0, 0],
+    ]);
+  });
+
+  it.each([
+    [AlvKoodi.OSTOT_NETTO, false, 'EIALVTILIA', 'ALV-tiliä (saatava) ei löydy tilikartasta'],
+    [AlvKoodi.MYYNNIT_NETTO, true, 'EIALVTILIA', 'ALV-tiliä (velka) ei löydy tilikartasta'],
+    [
+      AlvKoodi.OSTOT_NETTO,
+      true,
+      'EIKOHDENTAMATONTILIA',
+      'Maksuperusteisen alv:n kohdentamaton saatavatili puuttuu tilikartasta',
+    ],
+  ] as const)(
+    'reports the missing account even at zero VAT (code %i, cash basis %s)',
+    (alvKoodi, cash, code, message) => {
+      const row = rivi({ alvKoodi, alvProsentti: 0 });
+      expect(() => generoiVeroviennit([row], [], cash)).toThrowError(
+        expect.objectContaining({ constructor: ResourceError, code, message }),
+      );
+    },
+  );
 });

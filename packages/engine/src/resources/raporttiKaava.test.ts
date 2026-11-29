@@ -43,6 +43,14 @@ describe('jasennaKaava — ranges', () => {
     ]);
     expect(jasennaKaava('30..35 S *').alueet).toEqual([{ alku: '30', loppu: '35' }]);
   });
+
+  it('preserves eight-digit bounds and treats an empty upper bound as a single prefix', () => {
+    expect(jasennaKaava('00012345..,4..12345678,03').alueet).toEqual([
+      { alku: '00012345', loppu: '00012345' },
+      { alku: '4', loppu: '12345678' },
+      { alku: '03', loppu: '03' },
+    ]);
+  });
 });
 
 describe('tilitAlueille — lexicographic prefix matching', () => {
@@ -62,5 +70,11 @@ describe('tilitAlueille — lexicographic prefix matching', () => {
         tilit,
       ),
     ).toEqual([2]);
+  });
+
+  it('uses each bound’s width and returns unique accounts in input order', () => {
+    expect(
+      tilitAlueille(jasennaKaava('3..35,34').alueet, ['3500', '3600', '340', '3500', '3']),
+    ).toEqual([3500, 340, 3]);
   });
 });

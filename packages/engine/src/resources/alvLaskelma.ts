@@ -41,45 +41,39 @@ export interface BruttoOikaisu {
   vero: Cents;
 }
 
-/**
- * Kauden bruttokirjausten oikaisut. Port of AlvLaskelma::oikaiseBruttoKirjaukset
- * (kitsas/alv/alvlaskelma.cpp:1014-1103): viennit ryhmitellään koodin, verokannan
- * (qRound(alvprosentti*100), KoodiTaulu::lisaa :1151) ja tilin mukaan, ryhmän brutto
- * summataan ja vasta SUMMASTA lasketaan netto = qRound64(brutto * 10000 / (10000 + kanta))
- * (:1028, :1072) ja vero = brutto − netto — yksi pyöristys tiliä ja kantaa kohden, ei
- * tositteittain. Järjestys kuten Kitsaksen QMap-iteraatio: myynnit ennen ostoja, kanta ja
- * tili nousevasti. BRUTTOOIKAISU-viennit (aiemman tilityksen omat oikaisut) ohitetaan —
- * Kitsas ohittaa ne jättämällä ALVLASKELMA-tositteet pois summauksesta (:707).
- */
+/** Ks. docs/design/spec/vaihe4.md T9. */
 export function laskeBruttoOikaisut(viennit: readonly TositeVienti[]): BruttoOikaisu[] {
   const ryhmat = new Map<
     string,
-    { alvKoodi: number; kanta: number; tili: number; brutto: number }
+    { alvKoodi: number; kanta: number; tili: number; summa: bigint }
   >();
-  for (const v of viennit) {
-    if (v.alvKoodi !== AlvKoodi.MYYNNIT_BRUTTO && v.alvKoodi !== AlvKoodi.OSTOT_BRUTTO) continue;
-    if (v.tyyppi === VientiTyyppi.BRUTTOOIKAISU) continue;
-    const kanta = Math.round(v.alvProsentti * 100);
-    const avain = `${v.alvKoodi}:${kanta}:${v.tili}`;
-    const ryhma = ryhmat.get(avain) ?? { alvKoodi: v.alvKoodi, kanta, tili: v.tili, brutto: 0 };
-    ryhma.brutto += debetistaKoodilla(v.alvKoodi) ? v.debet - v.kredit : v.kredit - v.debet;
-    ryhmat.set(avain, ryhma);
+  for (const { alvKoodi, alvProsentti, tili, tyyppi, debet, kredit } of viennit) {
+    if (alvKoodi !== AlvKoodi.MYYNNIT_BRUTTO && alvKoodi !== AlvKoodi.OSTOT_BRUTTO) continue;
+    if (tyyppi === VientiTyyppi.BRUTTOOIKAISU) continue;
+
+    const kanta = roundHalfAway(alvProsentti * 100);
+    const avain = `${alvKoodi}/${kanta}/${tili}`;
+    const maara = BigInt(debet) - BigInt(kredit);
+    const summa = debetistaKoodilla(alvKoodi) ? maara : -maara;
+    const ryhma = ryhmat.get(avain);
+    if (ryhma) ryhma.summa += summa;
+    else ryhmat.set(avain, { alvKoodi, kanta, tili, summa });
   }
-  return [...ryhmat.values()]
-    .sort((a, b) => a.alvKoodi - b.alvKoodi || a.kanta - b.kanta || a.tili - b.tili)
-    .map((r) => {
-      // Kokonaislukujen jakolasku on IEEE-tarkasti pyöristetty, eikä tarkkaa puolikasta voi
-      // syntyä voimassa olevilla kannoilla (2400/2550/1350/1400/1000), joten tulos == qRound64.
-      const netto = roundHalfAway((r.brutto * 10000) / (10000 + r.kanta));
-      return {
-        alvKoodi: r.alvKoodi,
-        tili: r.tili,
-        kanta: r.kanta,
-        brutto: r.brutto as Cents,
-        netto: netto as Cents,
-        vero: (r.brutto - netto) as Cents,
-      };
-    });
+
+  return Array.from(ryhmat.values(), ({ alvKoodi, kanta, tili, summa }) => {
+    // Kokonaislukujako katkaisee kohti nollaa. Puoli jakajaa pyöristää myös hyvityksen oikein.
+    const jakaja = BigInt(10000 + kanta);
+    const puoli = jakaja / 2n;
+    const netto = (summa * 10000n + (summa < 0n ? -puoli : puoli)) / jakaja;
+    return {
+      alvKoodi,
+      kanta,
+      tili,
+      brutto: Number(summa) as Cents,
+      netto: Number(netto) as Cents,
+      vero: Number(summa - netto) as Cents,
+    };
+  }).sort((a, b) => a.alvKoodi - b.alvKoodi || a.kanta - b.kanta || a.tili - b.tili);
 }
 
 /** Oikaisun alv-vientikoodi: 12 -> 112 (ALVKIRJAUS), 22 -> 222 (ALVVAHENNYS). */
@@ -270,57 +264,34 @@ export async function tallennaAlvTilitys(
   return tosite;
 }
 
-/**
- * Bruttokirjausten oikaisuviennit ALVLASKELMA-tositteelle, verbatim
- * AlvLaskelma::oikaiseBruttoKirjaukset (alvlaskelma.cpp:1014-1103): kultakin
- * (koodi, kanta, tili) -ryhmältä sisältyvä vero siirretään pois tulo-/menotililtä
- * (koodi 12/22) alv-velalle (112) / alv-saatavalle (222). Molemmat viennit ovat
- * VientiTyyppi.BRUTTOOIKAISU, jolloin kauden summaus ohittaa ne uudelleenlaskennassa.
- * Nollaveroiset ryhmät jätetään pois (Kitsas kirjaisi nollasummaisen vientiparin).
- */
+/** Ks. docs/design/spec/vaihe4.md T9. */
 function bruttoOikaisuViennit(
   oikaisut: readonly BruttoOikaisu[],
   chart: readonly Tili[],
   pvm: IsoDate,
   tilit: { alvVelka: number | undefined; alvSaatava: number | undefined },
 ): TositeVienti[] {
-  /** Positiivinen summa annetulle puolelle, negatiivinen itseisarvona vastakkaiselle. */
-  const puolelle = (summa: number, debetiin: boolean): { debet: Cents; kredit: Cents } => {
-    const debetPuoli = debetiin === summa > 0;
-    return {
-      debet: (debetPuoli ? Math.abs(summa) : 0) as Cents,
-      kredit: (debetPuoli ? 0 : Math.abs(summa)) as Cents,
-    };
-  };
-  const out: TositeVienti[] = [];
+  const viennit: TositeVienti[] = [];
   for (const o of oikaisut) {
     if (o.vero === 0) continue;
     const myynti = o.alvKoodi === AlvKoodi.MYYNNIT_BRUTTO;
-    const alvTili = myynti ? tilit.alvVelka : tilit.alvSaatava;
-    if (alvTili === undefined)
+    const verotili = myynti ? tilit.alvVelka : tilit.alvSaatava;
+    if (verotili === undefined)
       throw new ResourceError('EIALVTILIA', 'ALV-tili puuttuu tilikartasta');
-    const selite = bruttoOikaisuSelite(o, chart);
-    const alvProsentti = o.kanta / 100;
-    // Myynti: vero pois tulotililtä debetiin, alv-velalle kreditiin (:1036-1056).
-    // Osto: vero pois menotililtä kreditiin, alv-saatavalle debetiin (:1080-1100).
-    out.push({
-      tili: o.tili,
-      ...puolelle(o.vero, myynti),
+
+    const erotettava = myynti ? o.vero : -o.vero;
+    const debet = Math.max(0, erotettava) as Cents;
+    const kredit = Math.max(0, -erotettava) as Cents;
+    const yhteiset = {
       pvm,
-      alvKoodi: o.alvKoodi,
-      alvProsentti,
+      alvProsentti: o.kanta / 100,
       tyyppi: VientiTyyppi.BRUTTOOIKAISU,
-      selite,
-    });
-    out.push({
-      tili: alvTili,
-      ...puolelle(o.vero, !myynti),
-      pvm,
-      alvKoodi: oikaisunVerokoodi(o),
-      alvProsentti,
-      tyyppi: VientiTyyppi.BRUTTOOIKAISU,
-      selite,
-    });
+      selite: bruttoOikaisuSelite(o, chart),
+    };
+    viennit.push(
+      { ...yhteiset, tili: o.tili, alvKoodi: o.alvKoodi, debet, kredit },
+      { ...yhteiset, tili: verotili, alvKoodi: oikaisunVerokoodi(o), debet: kredit, kredit: debet },
+    );
   }
-  return out;
+  return viennit;
 }

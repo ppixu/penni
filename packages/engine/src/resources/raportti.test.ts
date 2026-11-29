@@ -79,6 +79,51 @@ describe('tulkitseRaportti', () => {
     const r = tulkitseRaportti(m, saldot, chart, 'fi');
     expect(r.find((x) => x.teksti === 'Yhteensä')?.arvo).toBe(6000); // 10000 + (-4000)
   });
+
+  it('skips repeated subtotals across titles, omitted rows and spacers', () => {
+    const r = tulkitseRaportti(
+      {
+        rivit: [
+          { L: '3' },
+          { L: '4 h' },
+          { L: '7 ==' },
+          { L: '4 =' },
+          { L: '' },
+          { L: '5', V: 2 },
+          { L: '6', V: 1 },
+          { L: '7 =', V: 1 },
+          { L: '5 H' },
+          { L: '=' },
+        ],
+      },
+      saldot,
+      chart,
+    );
+    expect(r.map((x) => [x.kaavarivi, x.arvo])).toEqual([
+      [0, 10000],
+      [1, null],
+      [2, -1000],
+      [3, 2000],
+      [4, null],
+      [undefined, null],
+      [8, null],
+      [9, 6000],
+    ]);
+    expect(r[5]).toEqual({ teksti: '', sisennys: 0, lihava: false, arvo: null, tyhja: true });
+  });
+
+  it('treats fields of the wrong type as missing and reads labels in the requested language', () => {
+    const m = {
+      rivit: [
+        { fi: 'Otsikko', sv: 1, L: 3, S: '2', V: '1', M: ['bold'] },
+        { sv: 'Rubrik', L: 'S', S: 2, M: 'italic bold' },
+      ],
+    };
+    expect(tulkitseRaportti(m, saldot, chart, 'sv')).toEqual([
+      { teksti: '', sisennys: 0, lihava: false, arvo: null, kaavarivi: 0 },
+      { teksti: 'Rubrik', sisennys: 2, lihava: true, arvo: 0, kaavarivi: 1 },
+    ]);
+  });
 });
 
 describe('tulkitseRaportti — tilikohtaiset erittelyt (*)', () => {
@@ -358,5 +403,44 @@ describe('tulkitseRaportti — kaikkiRivit', () => {
     ]);
     // Välirivi (V) säilyy.
     expect(r.filter((x) => x.tyhja)).toHaveLength(1);
+  });
+
+  it('keeps rows with matching accounts even when balances or filtered sums are zero', () => {
+    const kartta = lataaKartta([
+      { numero: 35, tyyppi: 'CL', nimi: { fi: 'Myynti', sv: 'Försäljning' } },
+      { numero: 300, tyyppi: 'CL', nimi: { fi: 'Palvelut' } },
+      { numero: 32, tyyppi: 'CL', nimi: { en: 'Other' } },
+      { numero: 38, tyyppi: 'H1' },
+    ]);
+    const saldot = new Map([
+      [35, c(15)],
+      [32, c(25)],
+      [300, c(35)],
+      [38, c(45)],
+      [39, c(55)],
+      [50, c(0)],
+    ]);
+    const m = {
+      rivit: ['3 + *', '38,39 *', '38,39 + *', '3 + -', '5', '6 h', '6 H', '6 S'].map((L) => ({
+        L,
+      })),
+    };
+    const r = tulkitseRaportti(m, saldot, kartta, 'sv', { kaikkiRivit: true, erittelyt: true });
+    expect(r.map((x) => [x.kaavarivi, x.teksti, x.arvo, x.kaavaLaji])).toEqual([
+      [0, '', 75, undefined],
+      [0, '300 Palvelut', 35, undefined],
+      [0, '32 ', 25, undefined],
+      [0, '35 Försäljning', 15, undefined],
+      [1, '', 100, undefined],
+      [2, '', 0, undefined],
+      [3, '', 0, undefined],
+      [4, '', 0, undefined],
+      [5, '', null, 'ohitettava'],
+      [6, '', null, undefined],
+      [7, '', 0, undefined],
+    ]);
+    expect(tulkitseRaportti(m, saldot, kartta, 'sv').map((x) => x.kaavarivi)).toEqual([
+      0, 1, 2, 3, 4, 6, 7,
+    ]);
   });
 });

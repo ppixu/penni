@@ -58,81 +58,84 @@ const ORDER: VirheKoodi[] = [
   'ERA_ILMAN_ERITTELYA',
 ];
 
+/** Päivämäärän tarkastukset: kelvollisuus, tilikauden rajat ja lukitus. */
+function tarkastaPaiva(pvm: IsoDate, ctx: ValidationContext, loydetyt: Set<VirheKoodi>): void {
+  if (!onkoPvmValidi(pvm)) loydetyt.add('PVMPUUTTUU');
+  // Rajatarkastus tehdään myös virheelliselle päivälle (merkkijonovertailu).
+  if (pvm < ctx.kausiAlkaa || pvm > ctx.kausiLoppuu) {
+    loydetyt.add('EIAVOINTAKUTTA');
+  } else if (ctx.tilitPaatetty !== null && pvm <= ctx.tilitPaatetty) {
+    loydetyt.add('PVMLUKITTU');
+  }
+}
+
+/** Erä saa olla vain eriteltävällä tilillä tai kohdentamattoman ALV:n tilillä. */
+function eraIlmanErittelya(era: number | undefined, tili: Tili | undefined): boolean {
+  if (!era || tili === undefined) return false;
+  if (eritellaankoTase(tili)) return false;
+  return (
+    !onko(tili.luonne, Luonne.KOHDENTAMATONALVVELKA) &&
+    !onko(tili.luonne, Luonne.KOHDENTAMATONALVSAATAVA)
+  );
+}
+
 /**
- * Validate a voucher. Pure function: returns one Violation per distinct code.
- * Mirrors Tosite::tarkasta (tosite.cpp:445-521) for the flag set plus the
- * interactive confirm guards from Tosite::tallenna (tosite.cpp:398-420).
+ * Tarkastaa tositteen ja palauttaa yhden rikkeen kutakin löytynyttä koodia kohden,
+ * ORDER-taulukon järjestyksessä. Ks. docs/design/spec/vaihe4.md T8.
  */
 export function tarkasta(t: Tosite, ctx: ValidationContext): Violation[] {
-  const flags = new Set<VirheKoodi>();
-
-  // Voucher-level date checks (tosite.cpp:465-471).
-  if (!onkoPvmValidi(t.pvm)) flags.add('PVMPUUTTUU');
-  if (t.pvm < ctx.kausiAlkaa || t.pvm > ctx.kausiLoppuu) flags.add('EIAVOINTAKUTTA');
-  else if (ctx.tilitPaatetty !== null && t.pvm <= ctx.tilitPaatetty) flags.add('PVMLUKITTU');
-
-  let debet = Euro.fromCents(0);
-  let kredit = Euro.fromCents(0);
-  const perPvm = new Map<IsoDate, Cents>();
-
-  for (const v of t.viennit) {
-    debet = Euro.add(debet, v.debet);
-    kredit = Euro.add(kredit, v.kredit);
-
-    const tili = ctx.chart.find((a) => a.numero === v.tili);
-    if (!tili && (v.debet !== 0 || v.kredit !== 0)) flags.add('TILIPUUTTUU');
-
-    if (v.alvKoodi && ctx.onkoAlvIlmoitettu(v.pvm) && t.tyyppi !== TositeTyyppi.ALVLASKELMA)
-      flags.add('PVMALV');
-
-    if (!onkoPvmValidi(v.pvm)) flags.add('PVMPUUTTUU');
-    if (v.pvm < ctx.kausiAlkaa || v.pvm > ctx.kausiLoppuu) flags.add('EIAVOINTAKUTTA');
-    else if (ctx.tilitPaatetty !== null && v.pvm <= ctx.tilitPaatetty) flags.add('PVMLUKITTU');
-
-    // Per-posting-date running balance (tosite.cpp:498-500).
-    const prev = perPvm.get(v.pvm) ?? Euro.fromCents(0);
-    perPvm.set(v.pvm, Euro.sub(Euro.add(prev, v.debet), v.kredit));
-
-    // Confirm guards (tosite.cpp:398-420).
-    if (!ctx.onkoAlvVelvollinen(v.pvm) && (v.alvKoodi !== EIALV || v.alvProsentti > 0)) {
-      flags.add('ALVITON_ALVKIRJAUS');
-    }
-    // C++ vienti.eraId() returns 0 when there is no era (key absent OR id 0);
-    // the guard only fires for a non-zero era id, so treat era 0 as "no era".
-    if (
-      tili &&
-      v.era !== undefined &&
-      v.era !== 0 &&
-      !eritellaankoTase(tili) &&
-      !onko(tili.luonne, Luonne.KOHDENTAMATONALVVELKA) &&
-      !onko(tili.luonne, Luonne.KOHDENTAMATONALVSAATAVA)
-    ) {
-      flags.add('ERA_ILMAN_ERITTELYA');
-    }
+  const loydetyt = new Set<VirheKoodi>();
+  const tilit = new Map<number, Tili>();
+  for (const tili of ctx.chart) {
+    if (!tilit.has(tili.numero)) tilit.set(tili.numero, tili); // ensimmäinen samannumeroinen
   }
 
-  // Overall balance — TILINAVAUS is exempt (tosite.cpp:424).
-  if (!Euro.equals(debet, kredit) && t.tyyppi !== TositeTyyppi.TILINAVAUS) flags.add('EITASMAA');
+  tarkastaPaiva(t.pvm, ctx, loydetyt);
 
-  // Per-date balance (tosite.cpp:507-515).
-  for (const saldo of perPvm.values()) {
-    if (saldo !== 0) {
-      flags.add('EITASMAAPVM');
+  let debetYht = 0 as Cents;
+  let kreditYht = 0 as Cents;
+  const erotusPaivittain = new Map<IsoDate, Cents>();
+
+  for (const v of t.viennit) {
+    tarkastaPaiva(v.pvm, ctx, loydetyt);
+    const tili = tilit.get(v.tili);
+
+    if ((v.debet !== 0 || v.kredit !== 0) && tili === undefined) loydetyt.add('TILIPUUTTUU');
+
+    if (v.alvKoodi !== 0 && t.tyyppi !== TositeTyyppi.ALVLASKELMA && ctx.onkoAlvIlmoitettu(v.pvm)) {
+      loydetyt.add('PVMALV');
+    }
+
+    if (!ctx.onkoAlvVelvollinen(v.pvm) && (v.alvKoodi !== EIALV || v.alvProsentti > 0)) {
+      loydetyt.add('ALVITON_ALVKIRJAUS');
+    }
+
+    if (eraIlmanErittelya(v.era, tili)) loydetyt.add('ERA_ILMAN_ERITTELYA');
+
+    debetYht = Euro.add(debetYht, v.debet);
+    kreditYht = Euro.add(kreditYht, v.kredit);
+    const aiempi = erotusPaivittain.get(v.pvm) ?? (0 as Cents);
+    erotusPaivittain.set(v.pvm, Euro.sub(Euro.add(aiempi, v.debet), v.kredit));
+  }
+
+  if (debetYht !== kreditYht && t.tyyppi !== TositeTyyppi.TILINAVAUS) loydetyt.add('EITASMAA');
+  for (const erotus of erotusPaivittain.values()) {
+    if (erotus !== 0) {
+      loydetyt.add('EITASMAAPVM');
       break;
     }
   }
 
-  return ORDER.filter((code) => flags.has(code)).map((code) => ({
+  return ORDER.filter((koodi) => loydetyt.has(koodi)).map((code) => ({
     code,
     severity: SEVERITY[code],
   }));
 }
 
 /**
- * The finalize rule (kirjauswg.cpp:522-523, primary clause `!(virheet & ~EITASMAAPVM)`):
- * a voucher may move to tila >= KIRJANPIDOSSA iff no block-severity violation is present.
- * EITASMAAPVM (warn) is permitted; confirm-severity violations are resolved interactively
- * by the resource/UI layer, not by this rule. (PVMALV/TILIOTE overrides: deferred.)
+ * Saako tosite siirtyä kirjanpitoon (tila >= KIRJANPIDOSSA): kyllä, jos yksikään rike ei ole
+ * estävä. EITASMAAPVM (varoitus) sallitaan; vahvistettavat rikkeet ratkaisee käyttöliittymä
+ * tai resurssikerros kysymällä käyttäjältä.
  */
 export function voiValmistua(violations: readonly Violation[]): boolean {
   return !violations.some((v) => v.severity === 'block');

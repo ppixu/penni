@@ -481,8 +481,6 @@ const tasapainossa = (viennit: readonly { debet: number; kredit: number }[]) => 
 };
 
 describe('bruttokirjaukset alv-laskelmassa (koodit 12/22)', () => {
-  // Odotusarvot laskettu käsin: vero = round(brutto × kanta / (100 + kanta)), netto = brutto − vero.
-
   it('bruttomyynti 4 321,00 @ 25,5 % -> vero 877,97 kenttään 301, netto 3 443,03 myyntitilille', async () => {
     const s = seed();
     // 4 321,00 × 25,5 / 125,5 = 877,9721… -> 877,97
@@ -560,7 +558,7 @@ describe('bruttokirjaukset alv-laskelmassa (koodit 12/22)', () => {
     expect((await saldot(s)).get(3000)).toBe(-777325);
   });
 
-  it('pyöristää tilin ja kannan summasta, ei tositteittain (alvlaskelma.cpp:1023-1029)', async () => {
+  it('pyöristää tilin ja kannan summasta, ei tositteittain', async () => {
     const s = seed();
     // 2 × 1,00 € brutto @ 25,5 %: tositteittain 0,20 + 0,20 = 0,40; summasta 2,00 -> 0,41.
     await tallennaTosite(s, brutto('2026-06-05', 100, 25.5), env);
@@ -678,9 +676,52 @@ describe('bruttokirjaukset alv-laskelmassa (koodit 12/22)', () => {
     await tallennaTosite(s, brutto('2026-06-10', 12400, 24, { koodi: 22 }), env);
     await expect(tallennaAlvTilitys(s, KAUSI, env)).rejects.toMatchObject({ code: 'EIALVTILIA' });
   });
+
+  it('kirjaa hyvitysten oikaisuparit järjestyksessä ja ohittaa nollaveron', async () => {
+    const s = seed();
+    await tallennaTosite(s, brutto('2026-06-05', -124, 24, { koodi: 22 }), env);
+    await tallennaTosite(s, brutto('2026-06-06', 1, 14), env);
+    await tallennaTosite(s, brutto('2026-06-07', -248, 24), env);
+
+    const tosite = await tallennaAlvTilitys(s, KAUSI, env);
+    const oikaisut = tosite.viennit.filter((v) => v.tyyppi === VientiTyyppi.BRUTTOOIKAISU);
+    expect(oikaisut.map((v) => [v.tili, v.alvKoodi, v.debet, v.kredit])).toEqual([
+      [3000, 12, 0, 48],
+      [2939, 112, 48, 0],
+      [4000, 22, 24, 0],
+      [1763, 222, 0, 24],
+    ]);
+    for (const v of oikaisut) {
+      expect(v).toMatchObject({ pvm: KAUSI.loppupvm, alvProsentti: 24 });
+    }
+    expect(oikaisut[0]?.selite).toContain('3000 Myynti');
+    expect(oikaisut[0]?.selite).toBe(oikaisut[1]?.selite);
+    expect(oikaisut[2]?.selite).toContain('4000 Ostot');
+    expect(oikaisut[2]?.selite).toBe(oikaisut[3]?.selite);
+  });
 });
 
 describe('laskeBruttoOikaisut', () => {
+  it('yhdistää samaan sadasosaan pyöristyvät kannat ja palauttaa nollaryhmän', () => {
+    const viennit = [
+      ...brutto(KAUSI.alkupvm, 100, 13.506).viennit,
+      ...brutto(KAUSI.loppupvm, -100, 13.511).viennit,
+    ];
+    expect(laskeBruttoOikaisut(viennit)).toEqual([
+      { alvKoodi: 12, kanta: 1351, tili: 3000, brutto: 0, netto: 0, vero: 0 },
+    ]);
+  });
+
+  it.each([
+    [3, 3, 0],
+    [-3, -3, 0],
+    [9_000_000_000_000_003, 7_500_000_000_000_003, 1_500_000_000_000_000],
+  ])('pyöristää nettosumman puolen sentin poispäin nollasta (brutto %i)', (summa, netto, vero) => {
+    expect(laskeBruttoOikaisut(brutto(KAUSI.alkupvm, summa, 20).viennit)).toEqual([
+      { alvKoodi: 12, kanta: 2000, tili: 3000, brutto: summa, netto, vero },
+    ]);
+  });
+
   it('ryhmittelee koodin, kannan ja tilin mukaan, myynnit ennen ostoja', () => {
     const v = (tili: number, debet: number, kredit: number, alvKoodi: number, p: number) => ({
       tili,

@@ -52,23 +52,6 @@ export interface TulkintaValinnat {
   kaikkiRivit?: boolean;
 }
 
-function lukuArvo(v: unknown): number {
-  return typeof v === 'number' ? v : 0;
-}
-function tekstiArvo(v: unknown): string {
-  return typeof v === 'string' ? v : '';
-}
-
-/**
- * Render a report layout against sign-normalized saldot (mirrors LaatijanTaseTulos::kirjoitaRaportti,
- * laatijantasetulos.cpp:209-381), single column. Comparative/budget columns are deferred. No sign
- * flip — `haeSaldot` already returns income +, expenses −.
- *
- * With `erittelyt`, every row whose formula carries `*` is followed by one row per account in its
- * range (laatijantasetulos.cpp:334-378): "numero nimi", indent +1, the account's own saldo, same
- * `+`/`-` filter; accounts missing from the chart are skipped. Penni addition: zero-saldo accounts
- * are omitted (a period's netted-out account would otherwise list as 0,00).
- */
 export function tulkitseRaportti(
   maaritys: RaporttiMaaritys,
   saldot: ReadonlyMap<number, Cents>,
@@ -76,102 +59,79 @@ export function tulkitseRaportti(
   kieli = 'fi',
   valinnat: TulkintaValinnat = {},
 ): RaporttiRivi[] {
-  const tilit = [...saldot.keys()].map(String).sort();
-  const luonteet = new Map<number, number>(chart.map((t) => [t.numero, t.luonne]));
-  // Lehtitilit numerolla — otsikko voi jakaa numeron tilin kanssa (ks. tili.ts).
-  const lehtitilit = new Map<number, Tili>(
-    chart.filter((t) => t.otsikkotaso === 0).map((t) => [t.numero, t]),
-  );
-  const kaikki = valinnat.kaikkiRivit === true;
-  const out: RaporttiRivi[] = [];
-  let kokosumma: Cents = Euro.fromCents(0);
+  const tilinumerot = Array.from(saldot.keys(), String).sort();
+  const lehtitilit = new Map<number, Tili>();
+  for (const tili of chart) {
+    if (tili.otsikkotaso === 0) lehtitilit.set(tili.numero, tili);
+  }
+
+  const rivit: RaporttiRivi[] = [];
+  const nolla = Euro.fromCents(0);
+  let kertynyt = nolla;
   let edellinenValisumma = false;
 
-  const lisaaTyhja = (): void => {
-    if (out.length > 0 && out[out.length - 1]?.tyhja) return; // no two consecutive blanks
-    out.push({ teksti: '', sisennys: 0, lihava: false, arvo: null, tyhja: true });
-  };
-
-  for (const [kaavarivi, map] of maaritys.rivit.entries()) {
-    const kaava = tekstiArvo(map.L);
-    const sisennys = lukuArvo(map.S);
-    const teksti = tekstiArvo(map[kieli]);
-    const lihava = tekstiArvo(map.M).includes('bold');
-    for (let i = 0; i < lukuArvo(map.V); i++) lisaaTyhja();
-
-    if (kaava === '') {
-      // pure title row
-      out.push({
-        teksti,
-        sisennys,
-        lihava,
-        arvo: null,
-        kaavarivi,
-        ...(kaikki ? { kaavaLaji: 'otsikko' as const } : {}),
-      });
-      continue;
+  maaritys.rivit.forEach((maaritysrivi, kaavarivi) => {
+    if (typeof maaritysrivi.V === 'number' && maaritysrivi.V > 0 && !rivit.at(-1)?.tyhja) {
+      rivit.push({ teksti: '', sisennys: 0, lihava: false, arvo: null, tyhja: true });
     }
 
-    const f = jasennaKaava(kaava);
-    if (!kaikki && f.lisaaValisumma && edellinenValisumma) continue; // no two subtotals in a row
-
-    const rivinTilit = tilitAlueille(f.alueet, tilit);
-    let summa: Cents = Euro.fromCents(0);
-    for (const tili of rivinTilit) {
-      if (f.vainMenot || f.vainTulot) {
-        const l = luonteet.get(tili) ?? 0;
-        if ((f.vainMenot && !onko(l, Luonne.MENO)) || (f.vainTulot && !onko(l, Luonne.TULO)))
-          continue;
-      }
-      summa = Euro.add(summa, saldot.get(tili) ?? Euro.fromCents(0));
-    }
-
-    if (f.laskeSummaan && !f.otsikko) kokosumma = Euro.add(kokosumma, summa);
-
-    let kaavaLaji: RaporttiRivi['kaavaLaji'];
-    if (f.lisaaValisumma) {
-      summa = Euro.add(summa, kokosumma);
-      kaavaLaji = 'valisumma';
-    } else if (!f.naytaTyhja && rivinTilit.length === 0) {
-      if (!kaikki) continue;
-      kaavaLaji = 'ohitettava';
-    }
-    edellinenValisumma = f.lisaaValisumma;
-
-    out.push({
-      teksti,
-      sisennys,
-      lihava,
-      arvo: f.otsikko ? null : summa,
+    const kaavateksti = typeof maaritysrivi.L === 'string' ? maaritysrivi.L : '';
+    const selite = maaritysrivi[kieli];
+    const rivi: RaporttiRivi = {
+      teksti: typeof selite === 'string' ? selite : '',
+      sisennys: typeof maaritysrivi.S === 'number' ? maaritysrivi.S : 0,
+      lihava: typeof maaritysrivi.M === 'string' && maaritysrivi.M.includes('bold'),
+      arvo: null,
       kaavarivi,
-      ...(kaikki && kaavaLaji ? { kaavaLaji } : {}),
-    });
+    };
+    if (kaavateksti === '') {
+      if (valinnat.kaikkiRivit) rivi.kaavaLaji = 'otsikko';
+      rivit.push(rivi);
+      return;
+    }
 
-    if (f.naytaErittelyt && valinnat.erittelyt) {
-      for (const numero of rivinTilit) {
-        const tili = lehtitilit.get(numero);
-        if (
-          !tili ||
-          (f.vainMenot && !onko(tili.luonne, Luonne.MENO)) ||
-          (f.vainTulot && !onko(tili.luonne, Luonne.TULO))
-        )
-          continue;
-        const arvo = saldot.get(numero) ?? Euro.fromCents(0);
-        if (arvo === 0) continue;
-        const nimi = tili.nimi[kieli] ?? tili.nimi.fi ?? '';
-        out.push({
-          teksti: `${numero} ${nimi}`,
-          sisennys: sisennys + 1,
+    const kaava = jasennaKaava(kaavateksti);
+    if (!valinnat.kaikkiRivit && edellinenValisumma && kaava.lisaaValisumma) return;
+
+    const numerot = tilitAlueille(kaava.alueet, tilinumerot);
+    const ohitettava = !kaava.lisaaValisumma && numerot.length === 0 && !kaava.naytaTyhja;
+    if (ohitettava && !valinnat.kaikkiRivit) return;
+
+    if (valinnat.kaikkiRivit) {
+      if (kaava.lisaaValisumma) rivi.kaavaLaji = 'valisumma';
+      else if (ohitettava) rivi.kaavaLaji = 'ohitettava';
+    }
+    rivit.push(rivi);
+    edellinenValisumma = kaava.lisaaValisumma;
+
+    let summa = nolla;
+    const naytaErittelyt = valinnat.erittelyt && kaava.naytaErittelyt;
+    for (const numero of numerot) {
+      const tili = lehtitilit.get(numero);
+      const luonne = tili?.luonne ?? Luonne.TUNTEMATON;
+      if (kaava.vainTulot && !onko(luonne, Luonne.TULO)) continue;
+      if (kaava.vainMenot && !onko(luonne, Luonne.MENO)) continue;
+
+      const saldo = saldot.get(numero) ?? nolla;
+      summa = Euro.add(summa, saldo);
+      if (naytaErittelyt && tili && saldo !== 0) {
+        rivit.push({
+          teksti: `${numero} ${tili.nimi[kieli] ?? tili.nimi.fi ?? ''}`,
+          sisennys: rivi.sisennys + 1,
           lihava: false,
-          arvo,
+          arvo: saldo,
           tili: numero,
           kaavarivi,
         });
       }
     }
-  }
+    if (!kaava.otsikko) {
+      if (kaava.laskeSummaan) kertynyt = Euro.add(kertynyt, summa);
+      rivi.arvo = kaava.lisaaValisumma ? Euro.add(summa, kertynyt) : summa;
+    }
+  });
 
-  return out;
+  return rivit;
 }
 
 export interface RaporttiParams {
