@@ -18,8 +18,6 @@ Penni is a **modified, derivative work** based in part on
 
 What was taken from Kitsas:
 
-- The chart of accounts data in [`charts/yritys/`](charts/yritys/) is copied from Kitsas
-  (`kitsas/tilikartat/yritys/`).
 - Parts of the engine and its tests are translated from the Kitsas C++ sources. The source files
   concerned are cited in comments in the form `file.cpp:line` (relative to `kitsas/` in the
   Kitsas repository).
@@ -32,11 +30,13 @@ What was taken from Kitsas:
 
 The parts taken from Kitsas are **not** relicensed. They remain under the
 **GNU General Public License, version 3 or later** (`GPL-3.0-or-later`) together with the
-additional terms of Kitsas' `LICENSE`:
+additional terms of Kitsas' `LICENSE`: code and tests translated from the Kitsas C++ sources
+(cited in comments as `file.cpp:line`). Penni is replacing these parts with its own work.
 
-- the chart-of-accounts data in [`charts/yritys/`](charts/yritys/) (package `@penni/charts`,
-  which is therefore declared `GPL-3.0-or-later`), and
-- code and tests translated from the Kitsas C++ sources (cited in comments as `file.cpp:line`).
+Penni's chart of accounts ([`charts/penni/`](charts/penni/), package `@penni/charts`) is Penni's own
+work under `AGPL-3.0-or-later`, written from the statutory schemes of the Finnish accounting
+decree (see [`charts/penni/LAHTEET.md`](charts/penni/LAHTEET.md)). Earlier versions of Penni shipped
+Kitsas' chart in `charts/yritys/`; books created with it keep their own copy of that chart.
 
 Penni's own code is `AGPL-3.0-or-later`. Section 13 of GPLv3 and section 13 of AGPLv3 allow
 GPL-licensed and AGPL-licensed works to be combined into one work. The combined work, Penni as a

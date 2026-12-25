@@ -10,7 +10,7 @@
       "kitsas-source",
       "docs/mockups",
       "docs/brand",
-      "charts",
+      "./charts",
       "apps/web/src/routeTree.gen.ts",
       "apps/desktop/out",
       "apps/desktop/resources",

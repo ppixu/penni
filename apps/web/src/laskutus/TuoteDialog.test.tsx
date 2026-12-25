@@ -32,7 +32,7 @@ describe('TuoteDialog', () => {
   it('tarjoaa laskurivien myyntikoodit ja tulotilit', async () => {
     const { dialogi } = await avaaUusi({ AlvVelvollinen: 'true', OletusMyyntitili: '3000' });
     const alv = within(dialogi).getByLabelText('Alv');
-    expect(within(alv).getByRole('option', { name: 'Veroton' })).toBeInTheDocument();
+    expect(within(alv).getByRole('option', { name: 'Ei arvonlisäveroa' })).toBeInTheDocument();
     // Prosentin edessä on sitova välilyönti.
     expect(
       within(alv).getByRole('option', { name: /Verollinen myynti 13,5\s%/ }),

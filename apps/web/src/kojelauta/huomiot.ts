@@ -48,9 +48,9 @@ export function kojelaudanHuomiot(s: HuomioSyote): Huomio[] {
     tulos.push({
       avain: 'tase',
       taso: 'virhe',
-      otsikko: 'Tase ei täsmää',
+      otsikko: 'Tase ei ole tasapainossa',
       teksti:
-        'Kirjanpidon debet- ja kredit-kirjaukset eivät täsmää. Tämä tarkoittaa aina, ettei kirjanpito ole kunnossa.',
+        'Vastaavaa ja vastattavaa eivät ole yhtä suuret, joten kirjauksissa on virhe. Tarkista tase raporteista.',
       linkki: { to: '/raportit', label: 'Avaa raportit' },
     });
   }
@@ -65,16 +65,16 @@ export function kojelaudanHuomiot(s: HuomioSyote): Huomio[] {
       tulos.push({
         avain: 'alv',
         taso: 'varoitus',
-        otsikko: 'Arvonlisäveroilmoitus myöhässä',
-        teksti: `Ilmoitus kaudelta ${kausi} olisi pitänyt antaa ${muotoilePvm(erapvm)} mennessä.`,
+        otsikko: 'Alv-ilmoitus on myöhässä',
+        teksti: `Kauden ${kausi} ilmoituksen eräpäivä oli ${muotoilePvm(erapvm)}.`,
         linkki: { to: '/alv', label: 'Tee alv-tilitys' },
       });
     } else if (jaljella < 12) {
       tulos.push({
         avain: 'alv',
         taso: 'vinkki',
-        otsikko: 'Tee arvonlisäverotilitys',
-        teksti: `Ilmoitus kaudelta ${kausi} on annettava ${muotoilePvm(erapvm)} mennessä.`,
+        otsikko: 'Alv-ilmoitus erääntyy pian',
+        teksti: `Kauden ${kausi} ilmoituksen eräpäivä on ${muotoilePvm(erapvm)}.`,
         linkki: { to: '/alv', label: 'Tee alv-tilitys' },
       });
     }
@@ -87,9 +87,9 @@ export function kojelaudanHuomiot(s: HuomioSyote): Huomio[] {
       taso: 'vinkki',
       otsikko:
         s.luonnoksia === 1
-          ? 'Yksi tosite on luonnoksena'
-          : `${s.luonnoksia} tositetta on luonnoksena`,
-      teksti: 'Luonnokset eivät vielä näy kirjanpidossa eivätkä raporteissa.',
+          ? 'Yksi luonnos odottaa kirjausta'
+          : `${s.luonnoksia} luonnosta odottaa kirjausta`,
+      teksti: 'Luonnos tulee kirjanpitoon ja raportteihin vasta, kun se kirjataan.',
       linkki: { to: '/tositteet', label: 'Näytä luonnokset' },
     });
   }
@@ -100,8 +100,8 @@ export function kojelaudanHuomiot(s: HuomioSyote): Huomio[] {
     tulos.push({
       avain: 'uusikausi',
       taso: 'vinkki',
-      otsikko: 'Aloita uusi tilikausi',
-      teksti: `Tilikausi päättyy ${muotoilePvm(viimeinen.loppuu)}. Sen jälkeiselle ajalle ei voi kirjata ennen kuin uusi tilikausi on aloitettu.`,
+      otsikko: 'Tilikausi päättyy pian',
+      teksti: `Viimeinen tilikausi päättyy ${muotoilePvm(viimeinen.loppuu)}. Lisää seuraava tilikausi, jotta voit kirjata sen jälkeisiä tapahtumia.`,
       linkki: { to: '/asetukset', label: 'Avaa asetukset' },
     });
   }
@@ -114,9 +114,8 @@ export function kojelaudanHuomiot(s: HuomioSyote): Huomio[] {
       tulos.push({
         avain: `tilinpaatos-${k.alkaa}`,
         taso: 'vinkki',
-        otsikko: `Aika laatia tilinpäätös tilikaudelle ${kausivali(k)}`,
-        teksti:
-          'Tee loppuun kaikki tilikaudelle kuuluvat kirjaukset ja laadi sen jälkeen tilinpäätös.',
+        otsikko: `Tilikauden ${kausivali(k)} tilinpäätös odottaa`,
+        teksti: 'Kun kauden kaikki kirjaukset on tehty, laadi tilinpäätös ja lukitse kausi.',
         linkki: { to: '/tilinpaatos', label: 'Avaa tilinpäätös' },
       });
     }

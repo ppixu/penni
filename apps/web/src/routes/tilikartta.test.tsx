@@ -44,8 +44,8 @@ describe('Tilikartta-näkymä', () => {
     expect(pankki).not.toBeNull();
     expect(pankki).toHaveTextContent('1900');
     expect(pankki).toHaveTextContent('Pankki');
-    // ARP's type label ("Pankkitili") is the human kuvaus shown in the type column.
-    expect(pankki).toHaveTextContent('Pankkitili');
+    // ARP's type label is the human kuvaus shown in the type column.
+    expect(pankki).toHaveTextContent('Pankki- tai maksutili');
   });
 
   it('ryhmän otsikko taittaa ryhmän; Avaa kaikki ja Sulje kaikki koskevat kaikkia', async () => {
@@ -290,8 +290,7 @@ describe('Tilikartta-näkymä', () => {
   it('estää poiston varotyypiltä', async () => {
     const { user } = await renderRoute('/tilikartta', { seed: SEED });
     await screen.findByLabelText('tilikartta');
-    // "Tilikauden tulos" is also the human label of type T, so the name appears twice on the row;
-    // open the leaf via its unique number cell instead.
+    // Open the leaf via its unique number cell rather than by name.
     const rivi = screen.getByText('2371').closest('tr');
     expect(rivi).not.toBeNull();
     await user.dblClick(rivi as HTMLTableRowElement); // tyyppi T = varo-type

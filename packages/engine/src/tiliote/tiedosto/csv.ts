@@ -66,43 +66,35 @@ function erotinMaarat(rivi: string): Record<Erotin, number> {
   return maarat;
 }
 
+/** Erottimet etusijajärjestyksessä tasatilanteessa. */
+const EROTTIMET: readonly Erotin[] = [';', '\t', ','];
+
 /**
- * Erottimen haistelu. Kitsas (`CsvTuonti::haistaErotin`, csvtuonti.cpp:418-448) laskee
- * erottimet ensimmäiseltä riviltä, mutta johdantorivin pilkku ('Tili FI.., Testi Oy') johtaisi
- * harhaan. Siksi katsotaan enintään 20 ensimmäistä ei-tyhjää riviä: kullekin erottimelle sen
- * tavallisin nollasta poikkeava määrä rivillä ja montako riviä siihen osuu. Eniten rivejä
- * yhtenäisesti jakava erotin voittaa; tasapelissä ratkaisee Kitsaksen sääntö noilla määrillä
- * (puolipiste voittaa tasatilanteen).
+ * Tiedoston kenttäerotin. Katsotaan 20 ensimmäistä ei-tyhjää riviä: kullekin erottimelle
+ * etsitään yleisin nollaa suurempi määrä rivillä ja montako riviä sen jakaa. Voittaa erotin,
+ * joka jakaa eniten rivejä samaan sarakemäärään, joten johdannon yksittäinen pilkku ei ratkaise.
+ * Tasatilanteessa suurempi määrä rivillä, sitten järjestys `;`, sarkain, `,`. Ilman erottimia `,`.
  */
 function haistaErotin(rivit: readonly string[]): Erotin {
-  const otos = rivit
-    .filter((r) => r.trim() !== '')
-    .slice(0, 20)
-    .map(erotinMaarat);
-  const tulos = ([';', ',', '\t'] as const).map((erotin) => {
-    const kerrat = new Map<number, number>();
-    for (const m of otos)
-      if (m[erotin] > 0) kerrat.set(m[erotin], (kerrat.get(m[erotin]) ?? 0) + 1);
-    let maara = 0;
+  const otos = rivit.filter((r) => r.trim() !== '').slice(0, 20);
+  const maarat = otos.map(erotinMaarat);
+  let paras: { erotin: Erotin; riveja: number; maara: number } | undefined;
+  for (const erotin of EROTTIMET) {
+    const jakaumat = new Map<number, number>();
+    for (const m of maarat)
+      if (m[erotin] > 0) jakaumat.set(m[erotin], (jakaumat.get(m[erotin]) ?? 0) + 1);
     let riveja = 0;
-    for (const [n, k] of kerrat)
-      if (k > riveja || (k === riveja && n > maara)) {
+    let maara = 0;
+    for (const [n, kerrat] of jakaumat)
+      if (kerrat > riveja || (kerrat === riveja && n > maara)) {
+        riveja = kerrat;
         maara = n;
-        riveja = k;
       }
-    return { erotin, maara, riveja };
-  });
-  const paras = Math.max(...tulos.map((t) => t.riveja));
-  const maara = (e: Erotin): number => {
-    const t = tulos.find((x) => x.erotin === e);
-    return t && t.riveja === paras ? t.maara : 0;
-  };
-  const puolipisteet = maara(';');
-  const pilkut = maara(',');
-  const sarkaimet = maara('\t');
-  if (puolipisteet >= pilkut && puolipisteet > sarkaimet) return ';';
-  if (sarkaimet > pilkut && sarkaimet > puolipisteet) return '\t';
-  return ',';
+    if (riveja === 0) continue;
+    if (!paras || riveja > paras.riveja || (riveja === paras.riveja && maara > paras.maara))
+      paras = { erotin, riveja, maara };
+  }
+  return paras?.erotin ?? ',';
 }
 
 /**
@@ -179,38 +171,38 @@ function jaa(teksti: string): Jaettu {
   return { otsikot, otsikkorivi: otsikko.rivi, rivit: rivit.slice(indeksi + 1) };
 }
 
+/** Mahtuvatko peräkkäiset rivit samaan sarakemäärään (perässä yksi tyhjä solu sallitaan, OP). */
+function samatSarakkeet(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length === b.length) return true;
+  const pidempi = a.length > b.length ? a : b;
+  return Math.abs(a.length - b.length) === 1 && pidempi[pidempi.length - 1] === '';
+}
+
 /**
- * Onko teksti uskottava CSV (Kitsas `CsvTuonti::onkoCsv`, csvtuonti.cpp:577-608): ei paljon
- * ohjausmerkkejä, otsikon jälkeen vähintään yksi rivi, ja rivien sarakemäärät yhtenevät —
- * OP:n otsikon perässä oleva erotin sallitaan, samoin poikkeava viimeinen rivi (Kitsas ei
- * tarkista sitä, koska 4096 merkin ikkuna voi katkaista sen). Erona Kitsasiin otsikkoa
- * edeltävä johdanto sallitaan, ja ohjausmerkeiksi ei lasketa sarkainta eikä rivinvaihtoa
- * (teksti on jo dekoodattu, joten Kitsasin tavuvertailu ei sellaisenaan päde).
+ * Onko purettu teksti uskottava erotinmuotoinen tiliote. Binäärisisältö (alun 1024 merkistä yli
+ * kolmannes ohjausmerkkejä < 10, sarkainta lukuun ottamatta) hylätään. Alun 4096 merkistä
+ * johdanto ohitetaan; otsikosta alkaen rivejä on oltava vähintään kaksi, otsikossa vähintään
+ * kaksi solua, ja rivien sarakemäärän on pysyttävä samana (ikkunan viimeinen, mahdollisesti
+ * katkennut rivi ei ratkaise).
  */
 export function onkoCsv(teksti: string): boolean {
   const alku = teksti.slice(0, 1024);
-  let ohjaus = 0;
+  let ohjausmerkit = 0;
   for (const m of alku) {
     const koodi = m.charCodeAt(0);
-    if (koodi < 10 && m !== '\t') ohjaus++;
+    if (koodi < 10 && koodi !== 9) ohjausmerkit++;
   }
-  if (ohjaus > alku.length / 3) return false;
+  if (ohjausmerkit > alku.length / 3) return false;
 
-  const rivit = jaaRivit(teksti.slice(0, 4096));
-  const indeksi = otsikonIndeksi(rivit);
-  const lista = rivit.slice(Math.max(indeksi, 0)).map((r) => r.solut);
-  const [otsikko] = lista;
-  if (lista.length < 2 || !otsikko || otsikko.length < 2) return false;
-  for (let i = 1; i < lista.length - 1; i++) {
-    const edellinen = lista[i - 1] ?? [];
-    const tama = lista[i] ?? [];
-    const seuraava = lista[i + 1] ?? [];
-    if (tama.length < 2 || tama.length !== edellinen.length)
-      if (
-        !(edellinen[edellinen.length - 1] === '' && edellinen.length === tama.length + 1) &&
-        !(tama[tama.length - 1] === '' && tama.length === seuraava.length)
-      )
-        return false;
+  const kaikki = jaaRivit(teksti.slice(0, 4096));
+  const indeksi = otsikonIndeksi(kaikki);
+  if (indeksi < 0) return false;
+  const rivit = kaikki.slice(indeksi).map((r) => r.solut);
+  const otsikko = rivit[0];
+  if (!otsikko || rivit.length < 2 || otsikko.length < 2) return false;
+  for (let i = 1; i < rivit.length - 1; i++) {
+    const rivi = rivit[i] ?? [];
+    if (rivi.length < 2 || !samatSarakkeet(rivit[i - 1] ?? [], rivi)) return false;
   }
   return true;
 }

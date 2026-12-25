@@ -179,7 +179,7 @@ describe('Uusi tosite — alv-koodit', () => {
     await user.click(debet1);
     await user.type(debet1, '1282,31');
     await user.click(await screen.findByRole('button', { name: /ALV, rivi 1/i }));
-    await user.click(await screen.findByRole('option', { name: /Tavaroiden yhteisöhankinnat/i }));
+    await user.click(await screen.findByRole('option', { name: /Yhteisöhankinta \(tavarat/i }));
     await user.keyboard('{Enter}'); // tasaava kredit-rivi 2 = 1 282,31
     await valitseTili(user, 2, '2361');
     expect(await screen.findByText(/Täsmää/)).toBeInTheDocument();

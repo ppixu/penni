@@ -53,7 +53,7 @@ const ERITTELY: AlvErittely = {
       tositeNumero: '',
       tositePvm: '2026-03-31',
       kumppani: '',
-      selite: 'Bruttomyyntien oikaisu',
+      selite: 'Alv erotettu bruttomyynneistä',
       summa: c(2400),
     },
   ],
@@ -102,9 +102,7 @@ describe('AlvLaskelmaDokumentti', () => {
     await renderoi();
     const taulu = await screen.findByLabelText('alv-laskelma');
     expect(within(taulu).getByText('Arvonlisäveroilmoituksen tiedot')).toBeInTheDocument();
-    const r301 = within(taulu)
-      .getByText('Suoritettava 24% / 25,5%:n vero kotimaan myynnistä')
-      .closest('tr');
+    const r301 = within(taulu).getByText('25,5 %:n vero kotimaan myynnistä').closest('tr');
     expect(r301).toHaveTextContent('301');
     expect(r301).toHaveTextContent('75,00');
     expect(r301).not.toHaveTextContent('€');
@@ -123,21 +121,21 @@ describe('AlvLaskelmaDokumentti', () => {
     ).toEqual([
       'PvmTositeAsiakas/ToimittajaSelite%€',
       'Erittely',
-      'Verollinen myynti (netto)25,50150,00',
+      'Verollinen myynti, alv erikseen25,50150,00',
       '3000 Myynti',
       '10.03.20261Asiakas Oy25,50200,00',
       '12.03.20262Asiakas OyHyvitys25,50−50,00',
       '25,50150,00',
-      'VERON MÄÄRÄ Verollinen myynti (netto)25,5051,00',
+      'Suoritettava vero: Verollinen myynti, alv erikseen25,5051,00',
       '2939 Alv-velka',
       '10.03.20261Asiakas Oy25,5051,00',
       '25,5051,00',
-      'VERON MÄÄRÄ Verollinen myynti (brutto)24,0024,00',
+      'Suoritettava vero: Verollinen myynti, bruttokirjaus24,0024,00',
       '2939 Alv-velka',
-      '31.03.2026Bruttomyyntien oikaisu24,0024,00',
+      '31.03.2026Alv erotettu bruttomyynneistä24,0024,00',
       '24,0024,00',
     ]);
-    expect(within(taulu).getByText('Verollinen myynti (netto)').closest('tr')).toHaveClass(
+    expect(within(taulu).getByText('Verollinen myynti, alv erikseen').closest('tr')).toHaveClass(
       'font-semibold',
     );
     const hyvitys = within(taulu).getByText('Hyvitys').closest('tr') as HTMLElement;
@@ -146,12 +144,14 @@ describe('AlvLaskelmaDokumentti', () => {
       '/tositteet/8',
     );
     // Oikaisurivillä ei ole tositetta eikä linkkiä.
-    const oikaisu = within(taulu).getByText('Bruttomyyntien oikaisu').closest('tr') as HTMLElement;
+    const oikaisu = within(taulu)
+      .getByText('Alv erotettu bruttomyynneistä')
+      .closest('tr') as HTMLElement;
     expect(within(oikaisu).queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('pitkä selite ja kumppani rivittyvät kokonaisina eikä typisty', async () => {
-    const selite = 'Bruttomyyntien oikaisu 3000 Myynti BRUTTO 124,00 €, NETTO 100,00 €';
+    const selite = 'Alv erotettu bruttomyynneistä (3000 Myynti): brutto 124,00 €, netto 100,00 €';
     const kumppani = 'Erittäin Pitkä Asiakasyhtiö Osakeyhtiö Suomen Haaraliike';
     await renderoi({
       ...ERITTELY,
@@ -170,7 +170,7 @@ describe('AlvLaskelmaDokumentti', () => {
     const taulu = await screen.findByLabelText('alv-erittely');
     const rivi = (teksti: string) =>
       within(taulu).getAllByText(teksti)[0]?.closest('tr') as HTMLElement;
-    expect(rivi('Verollinen myynti (netto)')).toHaveClass('print:break-after-avoid');
+    expect(rivi('Verollinen myynti, alv erikseen')).toHaveClass('print:break-after-avoid');
     expect(rivi('3000 Myynti')).toHaveClass('print:break-after-avoid');
     // Vientirivi ei ole otsikko.
     expect(rivi('Hyvitys')).not.toHaveClass('print:break-after-avoid');

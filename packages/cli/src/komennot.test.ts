@@ -19,7 +19,7 @@ describe('komennot', () => {
     );
     expect(koodi).toBe(0);
     const tulos = JSON.parse(out.join(''));
-    const pankki = tulos.saldot.find((s: { tili: number }) => s.tili === 1910);
+    const pankki = tulos.saldot.find((s: { tili: number }) => s.tili === 1930);
     expect(pankki.sentit).toBe(10000); // finalized sale only — the draft must not affect balances
   });
 
@@ -70,9 +70,9 @@ describe('komennot', () => {
     expect(tulos.liitteet).toEqual([]);
   });
 
-  it('viennit --tili 1910 lists entries', async () => {
+  it('viennit --tili 1930 lists entries', async () => {
     const { out, io: streams } = io();
-    const koodi = await suorita(['--kirja', polku, 'viennit', '--tili', '1910', '--json'], streams);
+    const koodi = await suorita(['--kirja', polku, 'viennit', '--tili', '1930', '--json'], streams);
     expect(koodi).toBe(0);
     expect(JSON.parse(out.join('')).viennit.length).toBeGreaterThan(0);
   });
@@ -117,8 +117,8 @@ describe('komennot', () => {
     tyyppi: 100,
     otsikko: 'CLI-luonnos',
     viennit: [
-      { tili: 4000, debet: 990, kredit: 0 },
-      { tili: 1910, debet: 0, kredit: 990 },
+      { tili: 4010, debet: 990, kredit: 0 },
+      { tili: 1930, debet: 0, kredit: 990 },
     ],
   });
 
@@ -166,8 +166,8 @@ describe('komennot', () => {
       tyyppi: 100,
       otsikko: 'Epätasainen',
       viennit: [
-        { tili: 4000, debet: 1000, kredit: 0 },
-        { tili: 1910, debet: 0, kredit: 900 },
+        { tili: 4010, debet: 1000, kredit: 0 },
+        { tili: 1930, debet: 0, kredit: 900 },
       ],
     });
     const json = io();
@@ -199,7 +199,7 @@ describe('komennot', () => {
         tyyppi: 100,
         viennit: [
           { tili: 4999, debet: 1000, kredit: 0 },
-          { tili: 1910, debet: 0, kredit: 1000 },
+          { tili: 1930, debet: 0, kredit: 1000 },
         ],
       }),
     });

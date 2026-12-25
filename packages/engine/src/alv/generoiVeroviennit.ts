@@ -6,7 +6,7 @@ import { normalisoiMerkkaukset } from '../kohdennukset/kohdennus.js';
 import { ResourceError } from '../resources/storage.js';
 import { VientiTyyppi } from '../vouchers/enums.js';
 import type { IsoDate, TositeVienti } from '../vouchers/types.js';
-import { bruttoNetosta, nettoBrutosta, veroBrutosta } from './kannat.js';
+import { bruttoNetosta, nettoBrutosta } from './kannat.js';
 import { AlvKoodi, alvKoodilla, veroTyyppi } from './koodit.js';
 
 /** One taxable base line to expand into base + VAT leg(s). */
@@ -28,181 +28,92 @@ export interface VerollinenRivi {
   selite?: string;
 }
 
-const ZERO: Cents = Euro.fromCents(0);
-
-/** Build a posting on the given side, other side zero. */
-function vienti(
-  tili: number,
-  puoli: 'debet' | 'kredit',
-  summa: Cents,
-  pvm: IsoDate,
-  alvKoodi: number,
-  alvProsentti: number,
-  tyyppi: number,
-  rivi: VerollinenRivi,
-): TositeVienti {
-  const v: TositeVienti = {
-    tili,
-    debet: puoli === 'debet' ? summa : ZERO,
-    kredit: puoli === 'kredit' ? summa : ZERO,
-    pvm,
-    alvKoodi,
-    alvProsentti,
-    tyyppi,
-  };
-  if (rivi.kohdennus !== undefined) v.kohdennus = rivi.kohdennus;
-  const merkkaukset = normalisoiMerkkaukset(rivi.merkkaukset);
-  if (merkkaukset) v.merkkaukset = merkkaukset;
-  if (rivi.selite) v.selite = rivi.selite;
-  return v;
+function vahennystili(chart: readonly Tili[], maksuperusteinen: boolean): number {
+  const tili = tiliTyypilla(
+    chart,
+    maksuperusteinen ? Luonne.KOHDENTAMATONALVSAATAVA : Luonne.ALVSAATAVA,
+  );
+  if (tili) return tili.numero;
+  if (maksuperusteinen) {
+    throw new ResourceError(
+      'EIKOHDENTAMATONTILIA',
+      'Maksuperusteisen alv:n kohdentamaton saatavatili puuttuu tilikartasta',
+    );
+  }
+  throw new ResourceError('EIALVTILIA', 'ALV-tiliä (saatava) ei löydy tilikartasta');
 }
 
-/**
- * Expand taxable base lines into base + VAT legs. Verbatim port of
- * ApuriRivi::viennit (apuririvi.cpp:187-380). Pure; integer cents.
- * BRUTTO codes record gross with NO leg; nollalaji codes get no leg;
- * reverse-charge codes get output + (deductible | non-deductible) legs.
- */
 export function generoiVeroviennit(
   rivit: readonly VerollinenRivi[],
   chart: readonly Tili[],
   maksuperusteinen = false,
 ): TositeVienti[] {
-  const out: TositeVienti[] = [];
-  for (const r of rivit) {
-    const t = veroTyyppi(r.alvKoodi);
-    const kaanteinen = t?.kaanteinen ?? false;
-    const nollalaji = t?.nollalaji ?? r.alvKoodi === AlvKoodi.EIALV;
-    const prosentti = nollalaji ? 0 : r.alvProsentti;
-    const plusOnKredit = r.puoli === 'kredit';
-    const alvVahennys = r.alvVahennys ?? true;
-    const kanta = r.puoli === 'debet' ? VientiTyyppi.OSTO : VientiTyyppi.MYYNTI;
+  const viennit: TositeVienti[] = [];
+  for (const rivi of rivit) {
+    const { alvKoodi, puoli, maara } = rivi;
+    const laji = veroTyyppi(alvKoodi);
+    const nollalaji = laji?.nollalaji ?? alvKoodi === AlvKoodi.EIALV;
+    const alvProsentti = nollalaji ? 0 : rivi.alvProsentti;
+    const suunta = puoli === 'debet' ? VientiTyyppi.OSTO : VientiTyyppi.MYYNTI;
+    const merkkaukset = normalisoiMerkkaukset(rivi.merkkaukset);
 
-    // Marginaalivero: kirjataan koko summa ilman veroeriä; vero lasketaan kaudelta (kirjaaMarginaalivero).
-    if (t?.marginaali) {
-      out.push(
-        vienti(
-          r.tili,
-          r.puoli,
-          r.maara,
-          r.pvm,
-          r.alvKoodi,
-          r.alvProsentti,
-          kanta + VientiTyyppi.KIRJAUS,
-          r,
-        ),
-      );
+    function kirjaa(tili: number, koodi: number, tyyppi: number, summa: Cents, sivu = puoli) {
+      viennit.push({
+        tili,
+        debet: sivu === 'debet' ? summa : Euro.fromCents(0),
+        kredit: sivu === 'kredit' ? summa : Euro.fromCents(0),
+        alvKoodi: koodi,
+        alvProsentti,
+        tyyppi: suunta + tyyppi,
+        pvm: rivi.pvm,
+        ...(rivi.kohdennus !== undefined && { kohdennus: rivi.kohdennus }),
+        ...(merkkaukset && { merkkaukset: [...merkkaukset] }),
+        ...(rivi.selite && { selite: rivi.selite }),
+      });
+    }
+
+    if (laji?.marginaali) {
+      kirjaa(rivi.tili, alvKoodi, VientiTyyppi.KIRJAUS, maara);
       continue;
     }
 
-    // Maksuperusteisuus koskee vain kotimaan tavallista ostoa — ei käänteistä (M10).
-    const rMaksuperusteinen = maksuperusteinen && r.alvKoodi === AlvKoodi.OSTOT_NETTO;
-    const perusKoodi = rMaksuperusteinen ? AlvKoodi.MAKSUPERUSTEINEN_OSTO : r.alvKoodi;
+    const nettoOsto = alvKoodi === AlvKoodi.OSTOT_NETTO;
+    const nettoMyynti = alvKoodi === AlvKoodi.MYYNNIT_NETTO;
+    const kaanteinen = laji?.kaanteinen;
+    const netto = rivi.bruttoSyotto ? nettoBrutosta(maara, alvProsentti) : maara;
+    const brutto = rivi.bruttoSyotto ? maara : bruttoNetosta(maara, alvProsentti);
+    const vero = Euro.sub(brutto, netto);
+    const kohdentamaton = maksuperusteinen && nettoOsto;
+    const perusKoodi = kohdentamaton ? AlvKoodi.MAKSUPERUSTEINEN_OSTO : alvKoodi;
+    const perusMaara = nettoOsto || nettoMyynti || kaanteinen ? netto : brutto;
+    kirjaa(rivi.tili, perusKoodi, VientiTyyppi.KIRJAUS, perusMaara);
 
-    // Derive netto / brutto / vero from the entered amount (single rounding boundary).
-    const brutto: Cents = r.bruttoSyotto ? r.maara : bruttoNetosta(r.maara, prosentti);
-    const netto: Cents = r.bruttoSyotto ? nettoBrutosta(r.maara, prosentti) : r.maara;
-    const vero: Cents = r.bruttoSyotto
-      ? veroBrutosta(r.maara, prosentti)
-      : ((brutto - netto) as Cents);
-
-    // Base amount: net only for the netto & reverse-charge codes; else gross (brutto codes/EIALV/nollalaji).
-    const nettoKirjaus =
-      r.alvKoodi === AlvKoodi.MYYNNIT_NETTO || r.alvKoodi === AlvKoodi.OSTOT_NETTO || kaanteinen;
-    const kirjattava: Cents = nettoKirjaus ? netto : brutto;
-
-    out.push(
-      vienti(
-        r.tili,
-        r.puoli,
-        kirjattava,
-        r.pvm,
-        perusKoodi,
-        prosentti,
-        kanta + VientiTyyppi.KIRJAUS,
-        r,
-      ),
-    );
-
-    if (nollalaji) continue; // ALV0 / EIALV / EU-myynti / rakennus-myynti: no leg
-    if (r.alvKoodi === AlvKoodi.MYYNNIT_BRUTTO || r.alvKoodi === AlvKoodi.OSTOT_BRUTTO) continue; // gross recording
-
-    const alvVelka = tiliTyypilla(chart, Luonne.ALVVELKA);
-    const alvSaatava = tiliTyypilla(chart, Luonne.ALVSAATAVA);
-
-    // Deductible leg -> ALVSAATAVA (same side as base); maksuperusteisena kohdentamattomalle tilille.
-    if ((r.alvKoodi === AlvKoodi.OSTOT_NETTO || kaanteinen) && alvVahennys) {
-      if (rMaksuperusteinen) {
-        const kohdentamaton = tiliTyypilla(chart, Luonne.KOHDENTAMATONALVSAATAVA);
-        if (!kohdentamaton)
-          throw new ResourceError(
-            'EIKOHDENTAMATONTILIA',
-            'Maksuperusteisen alv:n kohdentamaton saatavatili puuttuu tilikartasta',
-          );
-        out.push(
-          vienti(
-            kohdentamaton.numero,
-            r.puoli,
-            vero,
-            r.pvm,
-            alvKoodilla(AlvKoodi.MAKSUPERUSTEINEN_OSTO, AlvKoodi.MAKSUPERUSTEINEN_KOHDENTAMATON),
-            prosentti,
-            kanta + VientiTyyppi.ALVKIRJAUS,
-            r,
-          ),
-        );
-      } else {
-        if (!alvSaatava)
-          throw new ResourceError('EIALVTILIA', 'ALV-tiliä (saatava) ei löydy tilikartasta');
-        out.push(
-          vienti(
-            alvSaatava.numero,
-            r.puoli,
-            vero,
-            r.pvm,
-            alvKoodilla(r.alvKoodi, AlvKoodi.ALVVAHENNYS),
-            prosentti,
-            kanta + VientiTyyppi.ALVKIRJAUS,
-            r,
-          ),
-        );
-      }
+    const vahennys = rivi.alvVahennys ?? true;
+    if ((nettoOsto || kaanteinen) && vahennys) {
+      const lisa = kohdentamaton ? AlvKoodi.MAKSUPERUSTEINEN_KOHDENTAMATON : AlvKoodi.ALVVAHENNYS;
+      kirjaa(
+        vahennystili(chart, kohdentamaton),
+        alvKoodilla(perusKoodi, lisa),
+        VientiTyyppi.ALVKIRJAUS,
+        vero,
+      );
     }
-
-    // Output leg -> ALVVELKA. Direction: (kaanteinen === plusOnKredit) ? debet : kredit.
-    if (r.alvKoodi === AlvKoodi.MYYNNIT_NETTO || kaanteinen) {
-      if (!alvVelka)
+    if (nettoMyynti || kaanteinen) {
+      const velkatili = tiliTyypilla(chart, Luonne.ALVVELKA);
+      if (!velkatili)
         throw new ResourceError('EIALVTILIA', 'ALV-tiliä (velka) ei löydy tilikartasta');
-      const puoli = kaanteinen === plusOnKredit ? 'debet' : 'kredit';
-      out.push(
-        vienti(
-          alvVelka.numero,
-          puoli,
-          vero,
-          r.pvm,
-          alvKoodilla(r.alvKoodi, AlvKoodi.ALVKIRJAUS),
-          prosentti,
-          kanta + VientiTyyppi.ALVKIRJAUS,
-          r,
-        ),
+      const vastapuoli = puoli === 'debet' ? 'kredit' : 'debet';
+      kirjaa(
+        velkatili.numero,
+        alvKoodilla(alvKoodi, AlvKoodi.ALVKIRJAUS),
+        VientiTyyppi.ALVKIRJAUS,
+        vero,
+        kaanteinen ? vastapuoli : puoli,
       );
     }
-
-    // Reverse-charge without deduction right: capitalise VAT into the base account (same side as base).
-    if (kaanteinen && !alvVahennys) {
-      out.push(
-        vienti(
-          r.tili,
-          r.puoli,
-          vero,
-          r.pvm,
-          AlvKoodi.VAHENNYSKELVOTON,
-          prosentti,
-          kanta + VientiTyyppi.VAHENNYSKELVOTON,
-          r,
-        ),
-      );
+    if (kaanteinen && !vahennys) {
+      kirjaa(rivi.tili, AlvKoodi.VAHENNYSKELVOTON, VientiTyyppi.VAHENNYSKELVOTON, vero);
     }
   }
-  return out;
+  return viennit;
 }

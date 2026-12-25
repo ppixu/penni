@@ -297,3 +297,128 @@ describe('generoiLaskunViennit: merkkaukset', () => {
     expect(v.filter((x) => x.tili === 3000)).toHaveLength(1);
   });
 });
+
+describe('generoiLaskunViennit: ennakot', () => {
+  it('käyttää ennakkotilejä myös maksuperusteisella ennakkolaskulla', () => {
+    const pvm = '2026-06-01';
+    const v = generoiLaskunViennit({
+      rivit: [
+        { ...netto(100), tili: 3001, ennakkoTosite: 42, kohdennus: 4, merkkaukset: [7] },
+        { ...netto(50, 25.5, AlvKoodi.MYYNNIT_BRUTTO), kohdennus: 4, merkkaukset: [7] },
+      ],
+      maksutapa: Maksutapa.ENNAKKOLASKU,
+      pvm,
+      otsikko: 'Ennakkolasku',
+      tilit: TILIT,
+      maksuperusteinen: true,
+      jakso: { alkaa: pvm, loppuu: '2026-06-30' },
+    });
+    expect(v.map((x) => [x.tili, x.debet, x.kredit, x.alvKoodi])).toEqual([
+      [1715, 17550, 0, 0],
+      [2861, 0, 10000, 51],
+      [2861, 0, 5000, 12],
+      [29392, 0, 2550, 451],
+    ]);
+    expect(v[1]).toMatchObject({ kohdennus: 4, merkkaukset: [7] });
+    for (const x of v) {
+      expect(x).toMatchObject({ pvm, selite: 'Ennakkolasku' });
+      expect(x).not.toHaveProperty('era');
+      expect(x).not.toHaveProperty('jaksoalkaa');
+      expect(x).not.toHaveProperty('jaksoloppuu');
+    }
+  });
+
+  it('kirjaa vähennykset tulovientien jälkeen ja pyöristää yhteisen ALV:n kerran', () => {
+    const v = generoiLaskunViennit({
+      rivit: [
+        { ...netto(-0.03, 25), tili: 2862, ennakkoTosite: 0 },
+        { ...netto(10.02, 25), tili: 2861 },
+        { ...netto(-0.01, 25), ennakkoTosite: 41, kohdennus: 4, merkkaukset: [7] },
+        { ...netto(-0.01, 25), ennakkoTosite: 42 },
+      ],
+      maksutapa: Maksutapa.LASKU,
+      pvm: '2026-06-01',
+      tilit: TILIT,
+      maksuperusteinen: true,
+      jakso: { alkaa: '2026-06-01', loppuu: '2026-06-30' },
+    });
+    expect(v.map((x) => [x.tili, x.debet, x.kredit, x.alvKoodi])).toEqual([
+      [1701, 1246, 0, 0],
+      [2861, 0, 1002, 18],
+      [2862, 3, 0, 11],
+      [2861, 2, 0, 11],
+      [2949, 0, 249, 418],
+    ]);
+    expect(v[1]).toMatchObject({ jaksoalkaa: '2026-06-01', jaksoloppuu: '2026-06-30' });
+    for (const x of v.slice(2, 4)) {
+      expect(x).toMatchObject({
+        alvProsentti: 25,
+        tyyppi: VientiTyyppi.MYYNTI + VientiTyyppi.KIRJAUS,
+      });
+      expect(x).not.toHaveProperty('kohdennus');
+      expect(x).not.toHaveProperty('merkkaukset');
+      expect(x).not.toHaveProperty('jaksoalkaa');
+      expect(x).not.toHaveProperty('jaksoloppuu');
+    }
+    expect(summa(v, 'debet')).toBe(summa(v, 'kredit'));
+  });
+});
+
+describe('generoiLaskunViennit: ryhmittely ja pyöristys', () => {
+  it('säilyttää tuloryhmän, jonka rivit kumoavat toisensa', () => {
+    const v = generoiLaskunViennit({
+      rivit: [netto(1), netto(-1)],
+      maksutapa: Maksutapa.LASKU,
+      pvm: '2026-06-01',
+      tilit: TILIT,
+    });
+    expect(v.map((x) => [x.tili, x.debet, x.kredit])).toEqual([
+      [1701, 0, 0],
+      [3000, 0, 0],
+    ]);
+  });
+
+  it('erottaa kohdennukset ja säilyttää tulo- ja ALV-ryhmien järjestyksen', () => {
+    const merkkaukset = [7, 3, 7, -1];
+    const v = generoiLaskunViennit({
+      rivit: [
+        { ...netto(1, 14), kohdennus: 4, merkkaukset },
+        netto(2),
+        { ...netto(4, 14), kohdennus: 0, merkkaukset: [3, 7] },
+        { ...netto(8, 14), merkkaukset: [3, 7] },
+      ],
+      maksutapa: Maksutapa.LASKU,
+      pvm: '2026-06-01',
+      tilit: TILIT,
+    });
+    expect(v.map((x) => [x.tili, x.kredit, x.alvProsentti])).toEqual([
+      [1701, 0, 0],
+      [3000, 100, 14],
+      [3000, 200, 25.5],
+      [3000, 1200, 14],
+      [2939, 182, 14],
+      [2939, 51, 25.5],
+    ]);
+    expect(v[1]).toMatchObject({ kohdennus: 4, merkkaukset: [3, 7] });
+    expect(v[3]).not.toHaveProperty('kohdennus');
+    expect(v[3]?.merkkaukset).toEqual([3, 7]);
+    expect(merkkaukset).toEqual([7, 3, 7, -1]);
+  });
+
+  it('säilyttää hyvityksen etumerkit ja ohittaa nollarivit sekä nollaan pyöristyvän ALV:n', () => {
+    const v = generoiLaskunViennit({
+      rivit: [netto(-0.02, 25), netto(-0.03, 14), { ...netto(100), myyntiKpl: 0, tili: 3001 }],
+      maksutapa: Maksutapa.LASKU,
+      pvm: '2026-06-01',
+      otsikko: '',
+      tilit: TILIT,
+    });
+    expect(v.map((x) => [x.tili, x.debet, x.kredit, x.alvProsentti])).toEqual([
+      [1701, -6, 0, 0],
+      [3000, 0, -2, 25],
+      [3000, 0, -3, 14],
+      [2939, 0, -1, 25],
+    ]);
+    for (const x of v) expect(x).not.toHaveProperty('selite');
+  });
+});

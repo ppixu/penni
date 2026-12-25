@@ -153,7 +153,7 @@ function lueT11(rivi: string, nro: number, l: Luonnos): void {
     l.nahtyVapaaViesti = true;
   } else if (tyyppi === '01') {
     const kpl = Number.parseInt(kentta(rivi, 9, 16), 10);
-    if (!Number.isNaN(kpl)) l.viestiosat.push(`VIITEMAKSUJA ${kpl} kpl`);
+    if (!Number.isNaN(kpl)) l.viestiosat.push(`Viitemaksuerä (${kpl} kpl)`);
   } else if (tyyppi === '05') {
     // Tyhjä summa tai valuuttakoodi: tietue ohitetaan (ei kaadeta koko tiedostoa).
     const koodi = kentta(rivi, 29, 31).trim().toUpperCase();

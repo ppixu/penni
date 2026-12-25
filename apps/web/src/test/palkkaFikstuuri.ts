@@ -79,22 +79,22 @@ const tili = (numero: number, tyyppi: string, nimi: string) => ({
   nimi: { fi: nimi },
 });
 
-/** Yritystilikartan palkkatilit (PALKKATILIT_OLETUS) + pankkitili nettopalkoille. */
+/** Pennin tilikartan palkkatilit (PALKKATILIT_OLETUS) + pankkitili nettopalkoille. */
 export const PALKKATILIT_KARTTA = [
   tili(1910, 'ARP', 'Pankkitili'),
-  tili(2920, 'BV', 'Verovelka (oma-aloitteiset verot)'),
-  tili(2931, 'BS', 'TyEL-velka'),
-  tili(2965, 'B', 'Työttömyysvakuutusmaksuvelka'),
+  tili(2920, 'BV', 'Oma-aloitteiset verot'),
+  tili(2930, 'BS', 'TyEL-maksuvelka'),
+  tili(2935, 'BS', 'Työttömyysvakuutusmaksuvelka'),
   tili(5000, 'D', 'Palkat'),
-  tili(5110, 'D', 'Lisät'),
-  tili(5440, 'D', 'Luontoisedut'),
-  tili(5990, 'D', 'Luontoisetujen vastatili'),
-  tili(6130, 'D', 'TyEL-maksut'),
-  tili(6300, 'D', 'Sairausvakuutusmaksut'),
-  tili(6410, 'D', 'Työttömyysvakuutusmaksut'),
-  tili(7870, 'D', 'Kilometrikorvaukset'),
-  tili(7880, 'D', 'Päivärahat'),
-  tili(7910, 'D', 'Ateriakorvaukset'),
+  tili(5020, 'D', 'Palkanlisät'),
+  tili(5050, 'D', 'Luontoisedut'),
+  tili(5055, 'D', 'Luontoisetujen vastatili'),
+  tili(5500, 'D', 'TyEL-maksut'),
+  tili(5700, 'D', 'Työnantajan sairausvakuutusmaksu'),
+  tili(5710, 'D', 'Työttömyysvakuutusmaksut'),
+  tili(7210, 'D', 'Kilometrikorvaukset'),
+  tili(7220, 'D', 'Päivärahat'),
+  tili(7230, 'D', 'Muut matkakorvaukset'),
   tili(8380, 'D', 'Muut kulut'),
 ];
 

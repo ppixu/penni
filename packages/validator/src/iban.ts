@@ -4,26 +4,24 @@ function normalisoi(iban: string): string {
 }
 
 /**
- * IBAN mod-97 (verbatim port of Iban::ibanModulo, iban.cpp:143-184). Rearrange first 4 chars to
- * the end; letters A..Z -> (code-55) as 2 zero-padded digits; piecewise mod-97 (first 9 digits,
- * then repeatedly zeroPad2(remainder)+next7). Valid IBAN iff result === 1. Returns -1 on bad char.
+ * ISO 7064 MOD 97-10 remainder (IBAN, ISO 13616; RF reference, ISO 11649): the first four
+ * characters move to the end, letters become 10..35, and the decimal number is reduced mod 97
+ * one digit at a time, so arbitrarily long inputs stay exact. Empty input -> 0; an unmappable
+ * character -> -1 (unreachable after normalisation, kept for the contract).
  */
 export function ibanModulo(iban: string): number {
-  const puhdas = normalisoi(iban);
-  const siirto = puhdas.slice(4) + puhdas.slice(0, 4);
-  let apu = '';
-  for (const merkki of siirto) {
-    if (merkki >= '0' && merkki <= '9') apu += merkki;
-    else if (merkki >= 'A' && merkki <= 'Z')
-      apu += String(merkki.charCodeAt(0) - 55).padStart(2, '0');
-    else return -1;
-  }
-  let jaannos = Number(apu.slice(0, 9)) % 97;
-  if (apu.length < 10) return jaannos;
-  let loput = apu.slice(9);
-  while (loput.length > 0) {
-    jaannos = Number(String(jaannos).padStart(2, '0') + loput.slice(0, 7)) % 97;
-    loput = loput.length > 6 ? loput.slice(7) : '';
+  const s = normalisoi(iban);
+  const jarjestetty = s.slice(4) + s.slice(0, 4);
+  let jaannos = 0;
+  for (const merkki of jarjestetty) {
+    const koodi = merkki.charCodeAt(0);
+    if (koodi >= 48 && koodi <= 57) {
+      jaannos = (jaannos * 10 + (koodi - 48)) % 97;
+    } else if (koodi >= 65 && koodi <= 90) {
+      jaannos = (jaannos * 100 + (koodi - 55)) % 97;
+    } else {
+      return -1;
+    }
   }
   return jaannos;
 }
@@ -48,51 +46,119 @@ export function muotoileIban(iban: string): string {
   return out.trimEnd();
 }
 
-/** Finnish bank BIC from the account-part prefix (iban.cpp:31-80). FIRST MATCH WINS — order matters. */
-export function bic(iban: string): string {
-  const s = normalisoi(iban);
-  if (!s.startsWith('FI')) return '';
-  const t = s.slice(4); // account part, after FI + 2 check digits
-  if (t.startsWith('405') || t.startsWith('497')) return 'HELSFIHH';
-  if (t.startsWith('714')) return 'EVSEFIHH';
-  if (t.startsWith('8')) return 'DABAFIHH';
-  if (t.startsWith('34')) return 'DABAFIHX';
-  if (t.startsWith('31')) return 'HANDFIHH';
-  if (t.startsWith('1') || t.startsWith('2')) return 'NDEAFIHH';
-  if (t.startsWith('5')) return 'OKOYFIHH';
-  if (t.startsWith('39') || t.startsWith('36')) return 'SBANFIHH';
-  if (t.startsWith('6')) return 'AABAFI22';
-  if (t.startsWith('47')) return 'POPFFI22';
-  if (t.startsWith('715') || t.startsWith('4')) return 'ITELFIHH';
-  if (t.startsWith('717')) return 'BIGKFIH1';
-  if (t.startsWith('713')) return 'CITIFIHX';
-  if (t.startsWith('37')) return 'DNBAFIHX';
-  if (t.startsWith('799')) return 'HOLVFIHH';
-  if (t.startsWith('33')) return 'ESSEFIHX';
-  if (t.startsWith('38')) return 'SWEDFIHH';
-  if (t.startsWith('798')) return 'VPAYFIH2';
-  return '';
+/**
+ * Finnish financial institution identifiers (rahalaitostunnus) and their BICs.
+ * Source: Finanssiala, "Suomalaiset rahalaitostunnukset ja BIC-koodit", 16.3.2026,
+ * https://www.finanssiala.fi/aiheet/suomalaiset-rahalaitostunnukset-ja-bic-koodit/
+ * Each row lists single identifiers or inclusive [from, to] ranges.
+ */
+const TUNNUKSET: ReadonlyArray<
+  readonly [string, ReadonlyArray<string | readonly [string, string]>]
+> = [
+  ['HELSFIHH', ['405', '497']],
+  ['EVSEFIHH', ['714']],
+  ['BIGKFIH1', ['717']],
+  ['CITIFIHX', ['713']],
+  ['DABAFIHH', ['8', '34']],
+  ['DNBAFIHX', ['37']],
+  ['HOLVFIHH', ['799']],
+  ['IVPYFIH2', ['792']],
+  ['NARYFIH2', ['796']],
+  ['NDEAFIHH', ['1', '2']],
+  ['OKOYFIHH', ['5']],
+  ['PASXFIH2', ['794']],
+  ['POPFFI22', [['470', '479']]],
+  ['UASNFIH2', ['718']],
+  ['NOLFFIH2', ['719']],
+  ['ESSEFIHX', ['33']],
+  ['SBANFIHH', ['36', '39']],
+  [
+    'ITELFIHH',
+    [
+      '715',
+      '400',
+      '402',
+      '403',
+      ['406', '408'],
+      ['410', '412'],
+      ['414', '421'],
+      ['423', '432'],
+      ['435', '452'],
+      ['454', '464'],
+      ['483', '493'],
+      ['495', '496'],
+    ],
+  ],
+  ['TRYEFIH3', ['793']],
+  ['TRYEFIH2', ['797']],
+  ['WAMOFIH2', ['795']],
+  ['AABAFI22', ['6']],
+];
+
+/** rahalaitostunnus -> BIC, expanded from TUNNUKSET. */
+const BIC_TUNNUKSESTA: ReadonlyMap<string, string> = (() => {
+  const kartta = new Map<string, string>();
+  for (const [koodi, tunnukset] of TUNNUKSET) {
+    for (const t of tunnukset) {
+      if (typeof t === 'string') {
+        kartta.set(t, koodi);
+      } else {
+        const [alku, loppu] = t;
+        for (let n = Number(alku); n <= Number(loppu); n++) kartta.set(String(n), koodi);
+      }
+    }
+  }
+  return kartta;
+})();
+
+/**
+ * Identifier length from its leading digits (same source): 3-prefixed -> 2 digits; 4-, 71- and
+ * 79-prefixed -> 3; 72..78 -> 4; everything else -> 1.
+ */
+function tunnuksenPituus(tilinosa: string): number {
+  const eka = tilinosa[0];
+  if (eka === '3') return 2;
+  if (eka === '4') return 3;
+  if (eka === '7') {
+    const toka = tilinosa[1];
+    if (toka === '1' || toka === '9') return 3;
+    if (toka !== undefined && toka >= '2' && toka <= '8') return 4;
+  }
+  return 1;
 }
 
+/** BIC of a Finnish IBAN from its rahalaitostunnus; '' for non-FI or an unlisted identifier. */
+export function bic(iban: string): string {
+  const s = normalisoi(iban);
+  if (!/^FI\d{16}$/.test(s)) return '';
+  const tilinosa = s.slice(4);
+  return BIC_TUNNUKSESTA.get(tilinosa.slice(0, tunnuksenPituus(tilinosa))) ?? '';
+}
+
+/** Short display name per BIC, as a user sees it on a bank statement. */
 const PANKIT: Record<string, string> = {
   HELSFIHH: 'Aktia',
-  BIGKFIH1: 'Bigbank',
   EVSEFIHH: 'Alisa Pankki',
+  BIGKFIH1: 'Bigbank',
   CITIFIHX: 'Citibank',
   DABAFIHH: 'Danske Bank',
-  DABAFIHX: 'Danske Bank',
-  DNBAFIHX: 'DnB NOR Bank',
-  HANDFIHH: 'Handelsbanken',
+  DNBAFIHX: 'DNB',
   HOLVFIHH: 'Holvi',
+  IVPYFIH2: 'Ivy Pay',
+  NARYFIH2: 'Narvi Payments',
   NDEAFIHH: 'Nordea',
-  ITELFIHH: 'Säästöpankki',
-  OKOYFIHH: 'Osuuspankki',
+  OKOYFIHH: 'OP',
+  PASXFIH2: 'PaySaxas Oy',
   POPFFI22: 'POP Pankki',
-  SBANFIHH: 'S-Pankki',
+  UASNFIH2: 'Saldo Bank UAB Suomen sivuliike',
+  NOLFFIH2: 'Northmill Bank AB',
   ESSEFIHX: 'SEB',
+  SBANFIHH: 'S-Pankki',
+  ITELFIHH: 'Säästöpankki',
+  TRYEFIH3: 'TrueLayer (Ireland) Ltd, Suomen sivuliike',
+  TRYEFIH2: 'TrueLayer (Ireland) Ltd, Suomen sivuliike',
+  WAMOFIH2: 'Wamo Solutions Oy',
   AABAFI22: 'Ålandsbanken',
-  SWEDFIHH: 'Swedbank',
-  VPAYFIH2: 'Viva Payment',
 };
 
 /** Finnish bank name for an IBAN (via bic). '' if unknown/non-FI. */

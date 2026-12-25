@@ -57,7 +57,7 @@ describe('AlvValitsin', () => {
     const user = userEvent.setup();
     const { onValitse } = renderoi();
     await user.click(screen.getByRole('button', { name: 'ALV, rivi 1' }));
-    await user.click(screen.getByRole('option', { name: /Tavaroiden yhteisömyynti/i }));
+    await user.click(screen.getByRole('option', { name: /Yhteisömyynti \(tavarat/i }));
     expect(onValitse).toHaveBeenCalledWith(14, 0); // YHTEISOMYYNTI_TAVARAT, nollalaji
   });
 

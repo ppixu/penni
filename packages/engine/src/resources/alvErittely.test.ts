@@ -249,7 +249,7 @@ describe('haeAlvErittely', () => {
       pvm: '2026-06-30',
       tositePvm: '2026-06-30',
       kumppani: '',
-      selite: 'Bruttomyyntien oikaisu 3000 Myynti BRUTTO 124,00 €, NETTO 100,00 €',
+      selite: 'Alv erotettu bruttomyynneistä (3000 Myynti): brutto 124,00 €, netto 100,00 €',
     });
     expect(e.rivit[2]?.selite).toBe(oikaisu?.selite);
   });
@@ -264,7 +264,7 @@ describe('haeAlvErittely', () => {
       [222, 1763, 2400],
     ]);
     expect(e.rivit[1]?.selite).toBe(
-      'Brutto-ostojen oikaisu 4000 Ostot BRUTTO 124,00 €, NETTO 100,00 €',
+      'Alv erotettu brutto-ostoista (4000 Ostot): brutto 124,00 €, netto 100,00 €',
     );
   });
 
@@ -344,14 +344,14 @@ describe('ryhmitteleAlvErittely', () => {
       [111, 2550, 2550],
     ]);
     const g = ryhmat[1];
-    expect(g?.nimi).toBe('Verollinen myynti (netto)');
+    expect(g?.nimi).toBe('Verollinen myynti, alv erikseen');
     expect(g?.tilit.map((t) => [t.tili, t.summa])).toEqual([
       [3000, 8000],
       [3010, 500],
     ]);
     // Tilin sisällä syötteen järjestys säilyy.
     expect(g?.tilit[0]?.rivit.map((r) => r.tositeNumero)).toEqual(['1', '2']);
-    expect(ryhmat[2]?.nimi).toBe('VERON MÄÄRÄ Verollinen myynti (netto)');
+    expect(ryhmat[2]?.nimi).toBe('Suoritettava vero: Verollinen myynti, alv erikseen');
   });
 
   it('tyhjä syöte -> tyhjä lista', () => {
@@ -361,18 +361,18 @@ describe('ryhmitteleAlvErittely', () => {
 
 describe('erittelyRyhmanNimi', () => {
   it.each([
-    [11, 'Verollinen myynti (netto)'],
-    [12, 'Verollinen myynti (brutto)'],
-    [21, 'Verollinen osto (netto)'],
-    [111, 'VERON MÄÄRÄ Verollinen myynti (netto)'],
-    [112, 'VERON MÄÄRÄ Verollinen myynti (brutto)'],
-    [125, 'VERON MÄÄRÄ Palveluiden yhteisöhankinnat'],
-    [221, 'VÄHENNYKSEN MÄÄRÄ Verollinen osto (netto)'],
-    [18, 'Verollinen myynti (maksuperusteinen alv)'],
-    [418, 'KOHDENTAMATON MAKSUPERUSTEINEN Verollinen myynti (maksuperusteinen alv)'],
-    [428, 'KOHDENTAMATON MAKSUPERUSTEINEN Verollinen osto (maksuperusteinen alv)'],
-    [932, 'Vähennyskelvottoman oston veron osuus'],
-    [914, 'ALV-koodi 914'],
+    [11, 'Verollinen myynti, alv erikseen'],
+    [12, 'Verollinen myynti, bruttokirjaus'],
+    [21, 'Verollinen osto, alv erikseen'],
+    [111, 'Suoritettava vero: Verollinen myynti, alv erikseen'],
+    [112, 'Suoritettava vero: Verollinen myynti, bruttokirjaus'],
+    [125, 'Suoritettava vero: Palveluhankinta muista EU-maista'],
+    [221, 'Vähennettävä vero: Verollinen osto, alv erikseen'],
+    [18, 'Maksuperusteinen myynti'],
+    [418, 'Odottaa maksua: Maksuperusteinen myynti'],
+    [428, 'Odottaa maksua: Maksuperusteinen osto'],
+    [932, 'Ostojen vähennyskelvoton vero'],
+    [914, 'Tuntematon alv-koodi 914'],
   ])('%i -> %s', (koodi, nimi) => {
     expect(erittelyRyhmanNimi(koodi)).toBe(nimi);
   });

@@ -5,10 +5,10 @@ import { Luonne } from './luonne.js';
 import { type TiliData, lataaKartta } from './tili.js';
 
 // charts/ is at the repo root: packages/engine/src/accounts -> ../../../../charts
-const chartUrl = new URL('../../../../charts/yritys/tilit.json', import.meta.url);
+const chartUrl = new URL('../../../../charts/penni/tilit.json', import.meta.url);
 const raw = JSON.parse(readFileSync(fileURLToPath(chartUrl), 'utf8')) as TiliData[];
 
-describe('real yritys chart loads cleanly', () => {
+describe('Penni chart loads cleanly', () => {
   const chart = lataaKartta(raw);
 
   it('has many accounts', () => {

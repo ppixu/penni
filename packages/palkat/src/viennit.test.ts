@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { PalkkaHenkilo } from '@penni/engine';
 import type { Cents } from '@penni/euro';
 import { describe, expect, it } from 'vitest';
@@ -105,15 +106,15 @@ describe('palkkaViennit', () => {
     const [d, k] = tasapaino(v);
     expect(d).toBe(k);
     expect(summaa(v, 5000, 'debet')).toBe(300_000); // PA
-    expect(summaa(v, 5440, 'debet')).toBe(2000); // LU
-    expect(summaa(v, 5990, 'kredit')).toBe(2000); // LV
-    expect(summaa(v, 7870, 'debet')).toBe(5500); // KM
-    expect(summaa(v, 6300, 'debet')).toBe(5768); // SV
+    expect(summaa(v, 5050, 'debet')).toBe(2000); // LU
+    expect(summaa(v, 5055, 'kredit')).toBe(2000); // LV
+    expect(summaa(v, 7210, 'debet')).toBe(5500); // KM
+    expect(summaa(v, 5700, 'debet')).toBe(5768); // SV
     expect(summaa(v, 2920, 'kredit')).toBe(5768 + 60_400); // SB + EP
-    expect(summaa(v, 6130, 'debet')).toBe(53_001); // EL
-    expect(summaa(v, 2931, 'kredit')).toBe(53_001 + 22_046); // TL
-    expect(summaa(v, 6410, 'debet')).toBe(936); // TV
-    expect(summaa(v, 2965, 'kredit')).toBe(936 + 2688); // TT
+    expect(summaa(v, 5500, 'debet')).toBe(53_001); // EL
+    expect(summaa(v, 2930, 'kredit')).toBe(53_001 + 22_046); // TL
+    expect(summaa(v, 5710, 'debet')).toBe(936); // TV
+    expect(summaa(v, 2935, 'kredit')).toBe(936 + 2688); // TT
     expect(summaa(v, 1920, 'kredit')).toBe(220_366); // MP
     // Jokaisella rivillä vain toinen puoli, päivä ja alv-tiedot kunnossa.
     for (const r of v) {
@@ -129,18 +130,18 @@ describe('palkkaViennit', () => {
     const v = palkkaViennit([tapausA()], TILIT, MAKSUPAIVA);
     expect(v.map((r) => [r.tili, r.debet ? 'D' : 'K', r.debet || r.kredit])).toEqual([
       [5000, 'D', 300_000],
-      [5440, 'D', 2000],
-      [5990, 'K', 2000],
-      [7870, 'D', 5500],
-      [6300, 'D', 5768],
+      [5050, 'D', 2000],
+      [5055, 'K', 2000],
+      [7210, 'D', 5500],
+      [5700, 'D', 5768],
       [2920, 'K', 5768],
-      [6130, 'D', 53_001],
-      [2931, 'K', 53_001],
-      [6410, 'D', 936],
-      [2965, 'K', 936],
+      [5500, 'D', 53_001],
+      [2930, 'K', 53_001],
+      [5710, 'D', 936],
+      [2935, 'K', 936],
       [2920, 'K', 60_400],
-      [2931, 'K', 22_046],
-      [2965, 'K', 2688],
+      [2930, 'K', 22_046],
+      [2935, 'K', 2688],
       [1920, 'K', 220_366],
     ]);
     expect(v[0]?.selite).toBe('Palkat / Testi Työntekijä');
@@ -176,11 +177,11 @@ describe('palkkaViennit', () => {
   it('nollarivit puuttuvat', () => {
     const v = palkkaViennit([tapausC()], TILIT, MAKSUPAIVA); // YEL: ei TyEL- eikä TVR-maksuja
     const tilit = v.map((r) => r.tili);
-    for (const tili of [6130, 2931, 6410, 2965, 5440, 5990, 7870]) {
+    for (const tili of [5500, 2930, 5710, 2935, 5050, 5055, 7210]) {
       expect(tilit).not.toContain(tili);
     }
     expect(v.every((r) => r.debet + r.kredit > 0)).toBe(true);
-    expect(tilit).toEqual([5000, 6300, 2920, 2920, 1920]);
+    expect(tilit).toEqual([5000, 5700, 2920, 2920, 1920]);
   });
 
   it('lisät, päivärahat, ateriakorvaus ja kulukorvaus omille tileilleen', () => {
@@ -195,9 +196,9 @@ describe('palkkaViennit', () => {
     const [d, k] = tasapaino(v);
     expect(d).toBe(k);
     expect(summaa(v, 5000, 'debet')).toBe(300_000);
-    expect(summaa(v, 5110, 'debet')).toBe(10_000); // LK
-    expect(summaa(v, 7880, 'debet')).toBeGreaterThan(0); // PR
-    expect(summaa(v, 7910, 'debet')).toBeGreaterThan(0); // AT
+    expect(summaa(v, 5020, 'debet')).toBe(10_000); // LK
+    expect(summaa(v, 7220, 'debet')).toBeGreaterThan(0); // PR
+    expect(summaa(v, 7230, 'debet')).toBeGreaterThan(0); // AT
     expect(summaa(v, 7000, 'debet')).toBe(2500); // kulukorvaus riviin valitulle tilille
     expect(v.find((r) => r.tili === 7000)?.selite).toBe('Taksi / Testi Työntekijä');
   });
@@ -229,12 +230,19 @@ describe('palkkaViennit', () => {
 });
 
 describe('luePalkkatilit', () => {
-  it('puuttuva asetus: yritysoletukset ja MP pankkitilistä', () => {
-    const t = luePalkkatilit({}, 1920);
-    expect(t).toEqual({ ...PALKKATILIT_OLETUS, MP: 1920 });
-    expect(t.TL).toBe(2931);
-    expect(t.TT).toBe(2965);
-    expect(t.EL).toBe(6130);
+  it('puuttuva asetus: Pennin kartan oletukset ja MP pankkitilistä', () => {
+    const t = luePalkkatilit({}, 1930);
+    expect(t).toEqual({ ...PALKKATILIT_OLETUS, MP: 1930 });
+    expect(t.TL).toBe(2930);
+    expect(t.TT).toBe(2935);
+    expect(t.EL).toBe(5500);
+  });
+
+  it('oletukset ovat Pennin tilikarttapohjan palkkatilit', () => {
+    const pohja = JSON.parse(
+      readFileSync(new URL('../../../charts/penni/asetukset.json', import.meta.url), 'utf8'),
+    ) as { palkkatilit: Record<string, number> };
+    expect(pohja.palkkatilit).toEqual(PALKKATILIT_OLETUS);
   });
 
   it('Kitsas-tuotu kartta säilyy ja TL, TT täydentyvät', () => {

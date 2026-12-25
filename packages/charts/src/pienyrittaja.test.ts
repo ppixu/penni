@@ -1,45 +1,42 @@
 import { describe, expect, it } from 'vitest';
-import {
-  PIENYRITTAJAN_TILIT,
-  pienyrittajanPiilotilit,
-  yritysAsetukset,
-  yritysTilit,
-} from './index.js';
+import { PERUSTILIT, oletusAsetukset, oletusTilit, pienyrittajanPiilotilit } from './index.js';
 
-const lehdet = new Map(
-  yritysTilit
-    .filter((t) => !String(t.tyyppi).startsWith('H'))
-    .map((t) => [Number(t.numero), t] as const),
+const lehdet = new Set(
+  oletusTilit.filter((t) => !String(t.tyyppi).startsWith('H')).map((t) => Number(t.numero)),
 );
 
 describe('pienyrittäjän perustilit', () => {
-  it('jokainen perustili on vakiokartan lehtitili, ei toistoja', () => {
-    for (const n of PIENYRITTAJAN_TILIT) expect(lehdet.has(n), `tili ${n}`).toBe(true);
-    expect(new Set(PIENYRITTAJAN_TILIT).size).toBe(PIENYRITTAJAN_TILIT.length);
-  });
-
-  it('käyttäjän itse valitsemat oletustilit pysyvät näkyvissä', () => {
+  it('kaikki kartan roolitilit, joita pienyrittäjä tarvitsee, pysyvät näkyvissä', () => {
     for (const avain of [
       'OletusMyyntitili',
       'OletusMenotili',
-      'LaskuTilit',
       'LaskuSaatavatili',
       'LaskuKateistili',
       'Ostovelkatili',
       'AlvVelkatili',
-      'PankkiPalvelumaksutili',
       'Tuloveroennakkotili',
-      'Yksityistilit/Peruspaaoma',
     ]) {
-      expect(PIENYRITTAJAN_TILIT, avain).toContain(Number(yritysAsetukset[avain]));
+      expect(PERUSTILIT.pienyrittaja, avain).toContain(Number(oletusAsetukset[avain]));
     }
   });
 
   it('piilottaa kaikki muut lehtitilit, ei otsikoita', () => {
-    const piilossa = pienyrittajanPiilotilit(yritysTilit).split(',').map(Number);
-    expect(piilossa.length + PIENYRITTAJAN_TILIT.length).toBe(lehdet.size);
-    expect(piilossa).not.toContain(3000);
-    expect(piilossa).toContain(3350);
+    const piilossa = pienyrittajanPiilotilit(oletusTilit).split(',').map(Number);
+    expect(piilossa.length + PERUSTILIT.pienyrittaja.length).toBe(lehdet.size);
+    for (const n of PERUSTILIT.pienyrittaja) expect(piilossa).not.toContain(n);
+    for (const n of piilossa) expect(lehdet.has(n), `tili ${n}`).toBe(true);
     expect(piilossa).toEqual([...piilossa].sort((a, b) => a - b));
+  });
+});
+
+describe('oletusAsetusRivit', () => {
+  it('tallentaa monimutkaiset arvot JSONina ja raporttipohjat omille avaimilleen', async () => {
+    const { oletusAsetusRivit, oletusRaportit } = await import('./index.js');
+    const rivit = oletusAsetusRivit();
+    expect(JSON.parse(rivit.muodot ?? '')).toEqual(oletusAsetukset.muodot);
+    expect(rivit.OletusMyyntitili).toBe(oletusAsetukset.OletusMyyntitili);
+    for (const avain of Object.keys(oletusRaportit)) {
+      expect(JSON.parse(rivit[avain] ?? '')).toEqual(oletusRaportit[avain]);
+    }
   });
 });

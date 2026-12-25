@@ -32,8 +32,33 @@ export type PalkkaKoodi =
 
 export type Palkkatilit = Record<PalkkaKoodi, number>;
 
-/** Yritystilikartan oletukset (`charts/yritys/asetukset.json`). MP on kirjan pankkitili. */
+/**
+ * Pennin tilikartan oletukset (`charts/penni/asetukset.json` → `palkkatilit`). Uusi kirja saa koko
+ * kartan asetuksena; nämä täydentävät vain puuttuvat koodit. MP on kirjan pankkitili.
+ */
 export const PALKKATILIT_OLETUS: Omit<Palkkatilit, 'MP'> = {
+  PA: 5000,
+  LK: 5020,
+  LU: 5050,
+  LV: 5055,
+  KM: 7210,
+  PR: 7220,
+  AT: 7230,
+  EP: 2920,
+  SB: 2920,
+  SV: 5700,
+  EL: 5500,
+  TV: 5710,
+  TL: 2930,
+  TT: 2935,
+};
+
+/**
+ * Täydennys tallennetulle, vajaalle kartalle. Vajaa `palkkatilit` tulee Kitsaksesta (sen kartassa
+ * ei ole TL- eikä TT-koodia), joten puuttuvat koodit täytetään Kitsaksen yritystilikartan
+ * tilinumeroilla (yhteentoimivuus: tuodussa kirjassa ovat nämä tilit, ei Pennin kartan tilejä).
+ */
+const KITSAS_KARTAN_PALKKATILIT: Omit<Palkkatilit, 'MP'> = {
   PA: 5000,
   LK: 5110,
   LU: 5440,
@@ -59,14 +84,16 @@ const onTilinumero = (n: unknown): n is number =>
   typeof n === 'number' && Number.isSafeInteger(n) && n > 0;
 
 /**
- * Lukee `palkkatilit`-asetuksen (JSON) oletusten päälle. Kitsas-tuotu kartta säilyy; puuttuvat
- * koodit (TL, TT, MP) täydennetään. Tilinumero voi olla luku tai numeromerkkijono. Muut koodit
- * (esim. Kitsaan AY, UO) ohitetaan. Jos MP puuttuu, sitä käytetään `oletusPankkitili`.
+ * Lukee `palkkatilit`-asetuksen (JSON). Ilman asetusta käytetään Pennin kartan oletuksia. Tallennettu
+ * kartta säilyy; sen puuttuvat koodit (Kitsas-tuonnissa TL, TT) täydennetään Kitsaksen kartan
+ * numeroilla. Tilinumero voi olla luku tai numeromerkkijono. Muut koodit (esim. Kitsaan AY, UO)
+ * ohitetaan. Jos MP puuttuu, sitä käytetään `oletusPankkitili`.
  */
 export function luePalkkatilit(asetukset: Asetukset, oletusPankkitili: number): Palkkatilit {
   const omat: Partial<Record<PalkkaKoodi, number>> = {};
   const raaka = asetukset[ASETUS.palkkatilit];
-  if (raaka !== undefined && raaka.trim() !== '') {
+  const tallennettu = raaka !== undefined && raaka.trim() !== '';
+  if (tallennettu) {
     let json: unknown;
     try {
       json = JSON.parse(raaka);
@@ -100,7 +127,11 @@ export function luePalkkatilit(asetukset: Asetukset, oletusPankkitili: number): 
       'Palkan vastatili (MP) puuttuu: valitse nettopalkan maksutili palkka-asetuksista.',
     );
   }
-  return { ...PALKKATILIT_OLETUS, ...omat, MP: mp };
+  return {
+    ...(tallennettu ? KITSAS_KARTAN_PALKKATILIT : PALKKATILIT_OLETUS),
+    ...omat,
+    MP: mp,
+  };
 }
 
 const RAHAPALKKA: ReadonlySet<PalkkaLaji> = new Set(['kuukausipalkka', 'tuntipalkka']);

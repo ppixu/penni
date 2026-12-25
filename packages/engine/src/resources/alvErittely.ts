@@ -163,35 +163,34 @@ export async function haeAlvErittely(
   };
 }
 
-/** Kitsasin nimet tyypeille, joita Penni ei tarjoa valittaviksi (verotyyppimodel.cpp:35-37, :54). */
+/** Nimet koodeille, joita ei valita listasta vaan jotka syntyvät kirjauksista. */
 const LISANIMET: ReadonlyMap<number, string> = new Map([
-  [AlvKoodi.MAKSUPERUSTEINEN_MYYNTI, 'Verollinen myynti (maksuperusteinen alv)'],
-  [AlvKoodi.MAKSUPERUSTEINEN_OSTO, 'Verollinen osto (maksuperusteinen alv)'],
-  [AlvKoodi.ENNAKKOLASKU_MYYNTI, 'Ennakkolasku (myynti)'],
-  [AlvKoodi.VAHENNYSKELVOTON, 'Vähennyskelvottoman oston veron osuus'],
+  [AlvKoodi.MAKSUPERUSTEINEN_MYYNTI, 'Maksuperusteinen myynti'],
+  [AlvKoodi.MAKSUPERUSTEINEN_OSTO, 'Maksuperusteinen osto'],
+  [AlvKoodi.ENNAKKOLASKU_MYYNTI, 'Ennakkolaskutettu myynti'],
+  [AlvKoodi.VAHENNYSKELVOTON, 'Ostojen vähennyskelvoton vero'],
 ]);
 
 function perusnimi(koodi: number): string | undefined {
   return veroTyyppi(koodi)?.selite ?? LISANIMET.get(koodi);
 }
 
+/** Veroviennin ryhmän etuliite koodin sataluvun mukaan; perusnimi tulee koodista % 100. */
+const ETULIITTEET: ReadonlyMap<number, string> = new Map([
+  [1, 'Suoritettava vero: '],
+  [2, 'Vähennettävä vero: '],
+  [4, 'Odottaa maksua: '],
+]);
+
 /**
- * Erittelyn ryhmäotsikko, VerotyyppiModel::yhdistelmaSeliteKoodilla (verotyyppimodel.cpp:95-105):
- * 1xx "VERON MÄÄRÄ ", 2xx "VÄHENNYKSEN MÄÄRÄ ", 4xx "KOHDENTAMATON MAKSUPERUSTEINEN " +
- * koodin % 100 nimi, muuten koodin oma nimi. Tuntematon nimi -> "ALV-koodi <n>".
+ * Erittelyn ryhmäotsikko. Veroviennin koodeille (1xx suoritettava, 2xx vähennettävä,
+ * 4xx maksuperusteinen vielä maksamaton) etuliite + perustyypin nimi, muille koodin oma
+ * nimi. Tuntematon koodi -> "Tuntematon alv-koodi <n>".
  */
 export function erittelyRyhmanNimi(alvKoodi: number): string {
-  const sadat = Math.floor(alvKoodi / 100);
-  const etuliite =
-    sadat === 1
-      ? 'VERON MÄÄRÄ '
-      : sadat === 2
-        ? 'VÄHENNYKSEN MÄÄRÄ '
-        : sadat === 4
-          ? 'KOHDENTAMATON MAKSUPERUSTEINEN '
-          : '';
+  const etuliite = ETULIITTEET.get(Math.floor(alvKoodi / 100)) ?? '';
   const perus = etuliite ? perusnimi(alvKoodi % 100) : perusnimi(alvKoodi);
-  return perus === undefined ? `ALV-koodi ${alvKoodi}` : `${etuliite}${perus}`;
+  return perus === undefined ? `Tuntematon alv-koodi ${alvKoodi}` : `${etuliite}${perus}`;
 }
 
 /**

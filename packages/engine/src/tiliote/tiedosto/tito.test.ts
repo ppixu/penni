@@ -100,7 +100,7 @@ describe('poimiTito', () => {
       ['ERA KAKSI', 12000],
       ['ERA KOLME', 8000],
     ]);
-    expect(tiliote.tapahtumat.some((t) => t.viesti?.includes('VIITEMAKSUJA'))).toBe(false);
+    expect(tiliote.tapahtumat.some((t) => t.viesti?.includes('Viitemaksuerä'))).toBe(false);
   });
 
   it('pitää kokoomarivin, kun erittelyrivien summa ei täsmää siihen', () => {
@@ -119,7 +119,7 @@ describe('poimiTito', () => {
     expect(tiliote.tapahtumat[0]).toMatchObject({
       nimi: 'VIITEMAKSUT',
       maara: 30000,
-      viesti: 'VIITEMAKSUJA 3 kpl',
+      viesti: 'Viitemaksuerä (3 kpl)',
     });
   });
 

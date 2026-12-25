@@ -40,7 +40,7 @@ describe('kojelaudanHuomiot', () => {
     );
     expect(h.find((x) => x.avain === 'alv')).toMatchObject({
       taso: 'varoitus',
-      otsikko: 'Arvonlisäveroilmoitus myöhässä',
+      otsikko: 'Alv-ilmoitus on myöhässä',
     });
   });
 
@@ -53,7 +53,7 @@ describe('kojelaudanHuomiot', () => {
 
   it('luonnokset näkyvät määränä', () => {
     expect(kojelaudanHuomiot(syote({ luonnoksia: 3 }))[0]?.otsikko).toBe(
-      '3 tositetta on luonnoksena',
+      '3 luonnosta odottaa kirjausta',
     );
   });
 

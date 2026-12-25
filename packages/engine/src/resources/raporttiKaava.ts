@@ -8,28 +8,23 @@ export interface KaavaTiedot {
   naytaTyhja: boolean; // 'S' or 'H' — render even when empty
   laskeSummaan: boolean; // NOT '==' — add this row's sum to the running total
   lisaaValisumma: boolean; // '=' (and not '==') — emit the running subtotal
-  naytaErittelyt: boolean; // '*' — per-account detail (deferred; parsed for completeness)
+  naytaErittelyt: boolean; // '*' — per-account detail
   vainTulot: boolean; // '+' — income accounts only
   vainMenot: boolean; // '-' — expense accounts only
   alueet: Alue[];
 }
 
-const ALUE_RE = /(\d{1,8})(\.\.)?(\d{0,8})/g;
-
-/** Parse a report-row L formula into flags + account ranges (mirrors laatijantasetulos.cpp:243-277). */
 export function jasennaKaava(kaava: string): KaavaTiedot {
-  const laskeSummaan = !kaava.includes('==');
   const alueet: Alue[] = [];
-  for (const m of kaava.matchAll(ALUE_RE)) {
-    const alku = m[1] ?? '';
-    const loppu = m[3] ? m[3] : alku;
-    alueet.push({ alku, loppu });
+  for (const [, alku = '', loppu] of kaava.matchAll(/(\d{1,8})(?:\.\.(\d{0,8}))?/g)) {
+    alueet.push({ alku, loppu: loppu || alku });
   }
+  const laskeSummaan = !kaava.includes('==');
   return {
-    otsikko: kaava.includes('h') || kaava.includes('H'),
-    naytaTyhja: kaava.includes('S') || kaava.includes('H'),
+    otsikko: /[hH]/.test(kaava),
+    naytaTyhja: /[SH]/.test(kaava),
     laskeSummaan,
-    lisaaValisumma: kaava.includes('=') && laskeSummaan,
+    lisaaValisumma: laskeSummaan && kaava.includes('='),
     naytaErittelyt: kaava.includes('*'),
     vainTulot: kaava.includes('+'),
     vainMenot: kaava.includes('-'),
@@ -37,24 +32,17 @@ export function jasennaKaava(kaava: string): KaavaTiedot {
   };
 }
 
-/**
- * Account numbers (from `tilit`, account-number strings) matching any range, by lexicographic
- * prefix (account.slice(0, len(bound)) compared to the bound). Mirrors laatijantasetulos.cpp:273.
- * Returns numbers, de-duplicated, in the input order of `tilit` (which the caller sorts as strings).
- */
 export function tilitAlueille(alueet: readonly Alue[], tilit: readonly string[]): number[] {
-  const out: number[] = [];
-  const seen = new Set<string>();
-  for (const t of tilit) {
-    for (const a of alueet) {
-      if (t.slice(0, a.alku.length) >= a.alku && t.slice(0, a.loppu.length) <= a.loppu) {
-        if (!seen.has(t)) {
-          seen.add(t);
-          out.push(Number(t));
-        }
-        break;
-      }
+  const osumat = new Set<number>();
+  for (const tili of tilit) {
+    if (
+      alueet.some(
+        ({ alku, loppu }) =>
+          tili.slice(0, alku.length) >= alku && tili.slice(0, loppu.length) <= loppu,
+      )
+    ) {
+      osumat.add(Number(tili));
     }
   }
-  return out;
+  return [...osumat];
 }

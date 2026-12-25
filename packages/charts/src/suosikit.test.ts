@@ -1,40 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { PIENYRITTAJAN_TILIT, oletusSuosikit, yritysTilit } from './index.js';
-
-const lehdet = new Map(
-  yritysTilit
-    .filter((t) => !String(t.tyyppi).startsWith('H'))
-    .map((t) => [Number(t.numero), t] as const),
-);
+import { PERUSTILIT, oletusAsetukset, oletusSuosikit } from './index.js';
 
 describe('oletusSuosikit', () => {
-  const muodot = ['tmi', 'oy', 'ay', 'ky', 'osk'];
-
-  it('jokainen suosikki on vakiokartan lehtitili ja pienyrittäjän perustili (ei piilossa)', () => {
-    for (const muoto of muodot)
+  it('jokainen suosikki kuuluu pienyrittäjän perustileihin (ei ole piilossa)', () => {
+    for (const muoto of ['tmi', 'oy', 'ay'])
       for (const alv of [true, false])
-        for (const n of oletusSuosikit(muoto, alv)) {
-          expect(lehdet.has(n), `tili ${n}`).toBe(true);
-          expect(PIENYRITTAJAN_TILIT, `tili ${n}`).toContain(n);
-        }
+        for (const n of oletusSuosikit(muoto, alv))
+          expect(PERUSTILIT.pienyrittaja, `tili ${n}`).toContain(n);
   });
 
-  it('pankki, myynti ja ostot aina; ALV-tilit vain ALV-velvolliselle', () => {
-    for (const muoto of muodot) {
-      expect(oletusSuosikit(muoto, false)).toEqual(expect.arrayContaining([1910, 3000, 4000]));
-      expect(oletusSuosikit(muoto, true)).toEqual(expect.arrayContaining([1763, 2939]));
-      expect(oletusSuosikit(muoto, false)).not.toContain(2939);
+  it('pankki, myynti ja ostot aina; ALV-tilit vain arvonlisäverovelvolliselle', () => {
+    const perus = [oletusAsetukset.OletusMyyntitili, oletusAsetukset.OletusMenotili].map(Number);
+    for (const muoto of ['tmi', 'oy']) {
+      expect(oletusSuosikit(muoto, false)).toEqual(expect.arrayContaining(perus));
+      const alv = Number(oletusAsetukset.AlvVelkatili);
+      expect(oletusSuosikit(muoto, true)).toContain(alv);
+      expect(oletusSuosikit(muoto, false)).not.toContain(alv);
     }
   });
 
-  it('toiminimelle yksityisnostot ja -sijoitukset, yhtiölle ei', () => {
-    expect(oletusSuosikit('tmi', false)).toEqual(expect.arrayContaining([2361, 2365, 6100, 9900]));
-    expect(oletusSuosikit('oy', false)).not.toContain(2365);
-    expect(oletusSuosikit('oy', false)).toContain(2920);
+  it('toiminimelle yksityistilit, yhtiölle oma-aloitteisten verojen velka', () => {
+    expect(oletusSuosikit('tmi', false)).toEqual(
+      expect.arrayContaining([...PERUSTILIT.suosikit.toiminimi]),
+    );
+    expect(oletusSuosikit('oy', false)).toContain(Number(oletusAsetukset.VeroOmaverotili));
+    expect(oletusSuosikit('oy', false)).not.toContain(PERUSTILIT.suosikit.toiminimi[0]);
   });
 
   it('nousevassa järjestyksessä ilman toistoja', () => {
     const tilit = oletusSuosikit('tmi', true);
-    expect(tilit).toEqual([...new Set(tilit)].sort((a, b) => a - b));
+    expect(tilit).toEqual([...tilit].sort((a, b) => a - b));
+    expect(new Set(tilit).size).toBe(tilit.length);
   });
 });

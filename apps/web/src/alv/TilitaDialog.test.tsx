@@ -251,9 +251,7 @@ describe('TilitaDialog', () => {
     expect(
       await within(dialogi).findByText(/Valmistelu kirjasi tositteet: Marginaalivero/),
     ).toBeInTheDocument();
-    const r301 = within(dialogi)
-      .getByText('Suoritettava 24% / 25,5%:n vero kotimaan myynnistä')
-      .closest('tr');
+    const r301 = within(dialogi).getByText('25,5 %:n vero kotimaan myynnistä').closest('tr');
     expect(r301).toHaveTextContent('81,27 €');
     expect(within(dialogi).getByRole('button', { name: 'Tilitä' })).toBeEnabled();
 

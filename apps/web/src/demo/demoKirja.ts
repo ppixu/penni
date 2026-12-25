@@ -36,9 +36,9 @@ export const DEMO_SYOTE: KirjanpitoSyote = {
   kausiLoppuu: '2026-12-31',
 };
 
-const PANKKI = 1910;
+const PANKKI = 1930;
 const VEROVELKA = 2920;
-const PALVELUMAKSU = 8560;
+const PALVELUMAKSU = 8030;
 const KORTTI = '**** 4417';
 
 /** Täsmäytysdemon aineisto: tapahtumaluettelo ja "kuittikansio", jota kirjassa ei vielä ole. */
@@ -202,18 +202,18 @@ type ToimittajaAvain = keyof typeof TOIMITTAJAT;
 
 /** Myyjäkohtaiset menotilisäännöt: kuitinluku ja täsmäytys ehdottavat näitä tilejä. */
 const MENOTILIT: Partial<Record<ToimittajaAvain, number>> = {
-  pilvikone: 7660,
-  linkki: 8500,
-  datakauppa: 7680,
-  junat: 7800,
-  taksi: 7800,
-  ravintola: 7830,
-  paperi: 8620,
-  oppi: 8340,
-  musta: 8050,
-  sivu: 8450,
-  lumo: 8050,
-  pysakointi: 8680,
+  pilvikone: 7300,
+  linkki: 7320,
+  datakauppa: 7330,
+  junat: 7200,
+  taksi: 7200,
+  ravintola: 7290,
+  paperi: 8060,
+  oppi: 7710,
+  musta: 7500,
+  sivu: 8070,
+  lumo: 7500,
+  pysakointi: 7150,
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -250,27 +250,27 @@ const MYYNTILASKUT: [IsoDate, keyof typeof ASIAKKAAT, [string, number, number][]
 /** Satunnaiset kortti-/tilisiirtokulut kuitteineen: [pvm, klo, toimittaja, tili, alv %, otsikko, tuotteet]. */
 // biome-ignore format: taulukko luetaan riveittäin
 const KULUT: [IsoDate, string, ToimittajaAvain, number, number, string, [string, string][]][] = [
-  ['2026-01-20', '14:12', 'datakauppa', 7680, 25.5, 'Näytönohjain ja telakka', [['Telakka USB-C', '149,00'], ['HDMI-kaapeli 2 m', '19,90']]],
-  ['2026-02-11', '07:41', 'junat', 7800, 13.5, 'Junaliput Tampere, asiakastapaaminen', [['Helsinki-Tampere-Helsinki', '68,40']]],
-  ['2026-02-11', '12:41', 'ravintola', 7830, 13.5, 'Lounas asiakkaan kanssa', [['Lounas', '12,45'], ['Lounas', '12,45']]],
-  ['2026-03-18', '10:05', 'paperi', 8620, 25.5, 'Toimistotarvikkeet', [['Muistikirjat 5 kpl', '34,50'], ['Tussit', '18,90'], ['Tulostinpaperi', '33,00']]],
-  ['2026-04-07', '09:00', 'oppi', 8340, 25.5, 'Saavutettavuuskoulutus', [['Kurssi: WCAG 2.2 käytännössä', '450,00']]],
-  ['2026-05-14', '15:30', 'musta', 8050, 25.5, 'Käyntikortit ja esitteet', [['Käyntikortit 500 kpl', '89,00'], ['Esite A5 250 kpl', '231,00']]],
-  ['2026-06-02', '23:14', 'taksi', 7800, 13.5, 'Taksi asiakastilaisuudesta', [['Taksimatka', '36,80']]],
-  ['2026-06-18', '11:20', 'paperi', 8620, 25.5, 'Toimistotarvikkeet', [['Tulostinmuste', '64,90'], ['Kirjekuoret', '21,50']]],
-  ['2026-08-21', '16:48', 'datakauppa', 7680, 25.5, 'Näyttö', [['Näyttö 27" 4K', '349,00']]],
-  ['2026-09-09', '06:55', 'junat', 7800, 13.5, 'Junaliput Turku, asiakastapaaminen', [['Helsinki-Turku-Helsinki', '52,20']]],
-  ['2026-09-09', '12:15', 'ravintola', 7830, 13.5, 'Lounas asiakkaan kanssa', [['Päivän lounas', '15,75'], ['Päivän lounas', '15,75']]],
-  ['2026-09-24', '17:02', 'sivu', 8450, 13.5, 'Alan kirjallisuus', [['Muotoilun käsikirja', '45,90']]],
-  ['2026-10-08', '13:37', 'datakauppa', 7680, 25.5, 'Verkkokamera ja mikrofoni', [['Verkkokamera 4K', '179,00'], ['Mikrofoni', '100,00']]],
+  ['2026-01-20', '14:12', 'datakauppa', 7330, 25.5, 'Näytönohjain ja telakka', [['Telakka USB-C', '149,00'], ['HDMI-kaapeli 2 m', '19,90']]],
+  ['2026-02-11', '07:41', 'junat', 7200, 13.5, 'Junaliput Tampere, asiakastapaaminen', [['Helsinki-Tampere-Helsinki', '68,40']]],
+  ['2026-02-11', '12:41', 'ravintola', 7290, 13.5, 'Lounas asiakkaan kanssa', [['Lounas', '12,45'], ['Lounas', '12,45']]],
+  ['2026-03-18', '10:05', 'paperi', 8060, 25.5, 'Toimistotarvikkeet', [['Muistikirjat 5 kpl', '34,50'], ['Tussit', '18,90'], ['Tulostinpaperi', '33,00']]],
+  ['2026-04-07', '09:00', 'oppi', 7710, 25.5, 'Saavutettavuuskoulutus', [['Kurssi: WCAG 2.2 käytännössä', '450,00']]],
+  ['2026-05-14', '15:30', 'musta', 7500, 25.5, 'Käyntikortit ja esitteet', [['Käyntikortit 500 kpl', '89,00'], ['Esite A5 250 kpl', '231,00']]],
+  ['2026-06-02', '23:14', 'taksi', 7200, 13.5, 'Taksi asiakastilaisuudesta', [['Taksimatka', '36,80']]],
+  ['2026-06-18', '11:20', 'paperi', 8060, 25.5, 'Toimistotarvikkeet', [['Tulostinmuste', '64,90'], ['Kirjekuoret', '21,50']]],
+  ['2026-08-21', '16:48', 'datakauppa', 7330, 25.5, 'Näyttö', [['Näyttö 27" 4K', '349,00']]],
+  ['2026-09-09', '06:55', 'junat', 7200, 13.5, 'Junaliput Turku, asiakastapaaminen', [['Helsinki-Turku-Helsinki', '52,20']]],
+  ['2026-09-09', '12:15', 'ravintola', 7290, 13.5, 'Lounas asiakkaan kanssa', [['Päivän lounas', '15,75'], ['Päivän lounas', '15,75']]],
+  ['2026-09-24', '17:02', 'sivu', 8070, 13.5, 'Alan kirjallisuus', [['Muotoilun käsikirja', '45,90']]],
+  ['2026-10-08', '13:37', 'datakauppa', 7330, 25.5, 'Verkkokamera ja mikrofoni', [['Verkkokamera 4K', '179,00'], ['Mikrofoni', '100,00']]],
 ];
 
 /** Kuittilaatikon luonnokset (luettu valmiiksi, odottavat kirjausta). */
 // biome-ignore format: taulukko luetaan riveittäin
 const LUONNOKSET: [IsoDate, string, ToimittajaAvain, number, number, string, [string, string][]][] = [
-  ['2026-10-28', '12:41', 'ravintola', 7830, 13.5, 'Lounas, Ravintola Pieni Penni', [['Lounas', '12,45'], ['Lounas', '12,45']]],
-  ['2026-10-29', '10:12', 'datakauppa', 7680, 25.5, 'Näppäimistö ja kaapeli, Datakauppa', [['Näppäimistö', '129,00'], ['USB-C-kaapeli', '19,90'], ['Toimitus', '40,10']]],
-  ['2026-10-30', '18:22', 'taksi', 7800, 13.5, 'Taksi, Taksi Sininen', [['Taksimatka', '28,60']]],
+  ['2026-10-28', '12:41', 'ravintola', 7290, 13.5, 'Lounas, Ravintola Pieni Penni', [['Lounas', '12,45'], ['Lounas', '12,45']]],
+  ['2026-10-29', '10:12', 'datakauppa', 7330, 25.5, 'Näppäimistö ja kaapeli, Datakauppa', [['Näppäimistö', '129,00'], ['USB-C-kaapeli', '19,90'], ['Toimitus', '40,10']]],
+  ['2026-10-30', '18:22', 'taksi', 7200, 13.5, 'Taksi, Taksi Sininen', [['Taksimatka', '28,60']]],
 ];
 
 /** Tapahtumaluettelon rivit, joita kirjassa ei vielä ole (täsmäytettäviksi). */
@@ -317,10 +317,10 @@ export async function rakennaDemokirja(client: KpClient): Promise<DemoAineisto> 
     Kotisivu: 'demokirjat.example',
     LaskuIban: 'FI6015723500087654',
     AlvKausi: '3',
-    LaskuSaatavaTili: '1701',
+    LaskuSaatavaTili: '1600',
     LaskuMaksutili: String(PANKKI),
-    AlvVelkaTili: '2939',
-    OstoVelkaTili: '2871',
+    AlvVelkaTili: '2900',
+    OstoVelkaTili: '2850',
     TasmaysMenotiliSaannot: JSON.stringify(
       Object.entries(MENOTILIT).map(([avain, tili]) => ({
         hae: normalisoiNimi(TOIMITTAJAT[avain as ToimittajaAvain].nimi),
@@ -413,9 +413,9 @@ export async function rakennaDemokirja(client: KpClient): Promise<DemoAineisto> 
       pvm: '2026-01-01',
       saldot: [
         { tili: PANKKI, saldo: avausSaldo },
-        { tili: 2001, saldo: snt('2 500,00') },
+        { tili: 2000, saldo: snt('2 500,00') },
         { tili: VEROVELKA, saldo: snt('3 855,60') }, // joulukuun palkkaverot + Q4/2025 alv
-        { tili: 2251, saldo: snt('18 244,40') },
+        { tili: 2200, saldo: snt('18 244,40') },
       ],
     });
   });
@@ -442,7 +442,7 @@ export async function rakennaDemokirja(client: KpClient): Promise<DemoAineisto> 
         })),
       });
       laskuId = lasku.id;
-      summa = lasku.viennit.find((v) => v.tili === 1701)?.debet ?? (0 as Cents);
+      summa = lasku.viennit.find((v) => v.tili === 1600)?.debet ?? (0 as Cents);
     });
     if (maksettu) {
       ajoita(maksettu, async () => {
@@ -488,13 +488,13 @@ export async function rakennaDemokirja(client: KpClient): Promise<DemoAineisto> 
             aNetto: 480,
             alvKoodi: AlvKoodi.OSTOT_NETTO,
             alvProsentti: 25.5,
-            tili: 7230,
+            tili: 7000,
             selite: `Työpistevuokra, ${kuu}`,
           },
         ],
       });
       vuokraId = lasku.id;
-      vuokraSumma = lasku.viennit.find((v) => v.tili === 2871)?.kredit ?? (0 as Cents);
+      vuokraSumma = lasku.viennit.find((v) => v.tili === 2850)?.kredit ?? (0 as Cents);
       await liita(
         lasku.id,
         `tyotila-kallio-lasku-${kk(m)}-2026.pdf`,
@@ -524,8 +524,8 @@ export async function rakennaDemokirja(client: KpClient): Promise<DemoAineisto> 
     // Kuukausitilaukset kortilla, kuitti liitteenä.
     // biome-ignore format: taulukko luetaan riveittäin
     const tilaukset: [number, string, ToimittajaAvain, number, string, [string, string][]][] = [
-      [3, '06:02', 'pilvikone', 7660, `Ohjelmistotilaukset, ${kuu}`, [['Suunnittelutyökalu 2 lisenssiä', '48,00'], ['Pilvitallennus 2 Tt', '15,20']]],
-      [5, '04:10', 'linkki', 8500, `Puhelinliittymä, ${kuu}`, [['Mobiililiittymä 5G', '39,90']]],
+      [3, '06:02', 'pilvikone', 7300, `Ohjelmistotilaukset, ${kuu}`, [['Suunnittelutyökalu 2 lisenssiä', '48,00'], ['Pilvitallennus 2 Tt', '15,20']]],
+      [5, '04:10', 'linkki', 7320, `Puhelinliittymä, ${kuu}`, [['Mobiililiittymä 5G', '39,90']]],
     ];
     for (const [paiva, klo, toimittaja, tili, otsikko, tuotteet] of tilaukset) {
       kortti([`2026-${kk(m)}-${kk(paiva)}`, klo, toimittaja, tili, 25.5, otsikko, tuotteet]);
@@ -556,9 +556,9 @@ export async function rakennaDemokirja(client: KpClient): Promise<DemoAineisto> 
         sarja: '',
         otsikko: selite,
         viennit: [
-          v(5600, brutto, 0),
-          v(6130, tyel, 0),
-          v(6300, sava, 0),
+          v(5000, brutto, 0),
+          v(5500, tyel, 0),
+          v(5700, sava, 0),
           v(PANKKI, 0, netto + tyel),
           v(VEROVELKA, 0, ennakonpidatys + sava),
         ],

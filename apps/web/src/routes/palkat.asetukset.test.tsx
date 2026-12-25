@@ -51,7 +51,7 @@ describe('/palkat/asetukset — palkkatilit', () => {
     await user.click(within(osio).getByRole('button', { name: 'Tallenna palkkatilit' }));
     await waitFor(async () => expect((await client.haeAsetukset()).palkkatilit).toBeDefined());
     const tallennettu = JSON.parse((await client.haeAsetukset()).palkkatilit ?? '{}');
-    expect(tallennettu).toMatchObject({ MP: 1900, TL: 2931 });
+    expect(tallennettu).toMatchObject({ MP: 1900, TL: 2930 });
   });
 });
 

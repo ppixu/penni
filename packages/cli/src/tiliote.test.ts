@@ -45,7 +45,7 @@ describe('tiliote', () => {
     const koodi = await suorita(['--kirja', kirja, 'tiliote', pdf, '--json'], streams);
     expect(koodi).toBe(0);
     const tulos = JSON.parse(out.join(''));
-    expect(tulos.pankkitili).toEqual({ numero: 1910, nimi: 'Pankkitili 1' });
+    expect(tulos.pankkitili).toEqual({ numero: 1930, nimi: 'Pankkitili' });
     expect(tulos.muoto).toBe('kuukausitiliote');
     expect(tulos.kausi).toEqual({ alkaa: '2026-02-01', loppuu: '2026-02-28' });
     expect(tulos.saldot).toMatchObject({
@@ -88,7 +88,7 @@ describe('tiliote', () => {
     const luonnos = JSON.parse(tosite.out.join(''));
     expect(luonnos).toMatchObject({ tila: 50, tunniste: 0, pvm: '2026-02-16' });
     expect(luonnos.viennit).toContainEqual(
-      expect.objectContaining({ tili: 1910, kredit: expect.objectContaining({ sentit: 2000 }) }),
+      expect.objectContaining({ tili: 1930, kredit: expect.objectContaining({ sentit: 2000 }) }),
     );
     const storage = createSqliteStorage({}, { tiedosto: kirja });
     try {
@@ -136,12 +136,12 @@ describe('tiliote', () => {
 
   it('--tili overrides the bank account; text mode prints the rows as a table', async () => {
     const { out, io: streams } = io();
-    const koodi = await suorita(['--kirja', kirja, 'tiliote', pdf, '--tili', '1920'], streams);
+    const koodi = await suorita(['--kirja', kirja, 'tiliote', pdf, '--tili', '1935'], streams);
     expect(koodi).toBe(0);
     const teksti = out.join('');
     expect(teksti).toMatch(/^nro\s+pvm\s+nimi/m);
     expect(teksti).toContain('PILVIPALVELU');
-    expect(teksti).toContain('pankkitili: numero=1920, nimi=Pankkitili 2');
+    expect(teksti).toContain('pankkitili: numero=1935, nimi=Toinen pankkitili');
     expect(teksti).toContain('tasmaa=true');
     expect(teksti).not.toContain('{"');
   });

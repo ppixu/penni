@@ -86,7 +86,9 @@ describe('Uusi ostolasku -lomake', () => {
 
     // Vaihda rivin alv-koodi EU-tavaraostoksi (käännetty verovelvollisuus).
     await user.click(screen.getByRole('button', { name: 'ALV, rivi 1' }));
-    await user.click(screen.getByRole('option', { name: 'Tavaroiden yhteisöhankinnat' }));
+    await user.click(
+      screen.getByRole('option', { name: 'Yhteisöhankinta (tavarat muista EU-maista)' }),
+    );
 
     const summat = screen.getByLabelText('summat');
     expect(summat).toHaveTextContent('Veroton');

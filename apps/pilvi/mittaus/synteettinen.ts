@@ -54,7 +54,7 @@ function paiva(rnd: () => number, kausi: { alkaa: string; loppuu: string }): str
     .slice(0, 10);
 }
 
-/** Tilinumerot yritys-tilikartasta: pankki 1910, myynti 3000, ostot 4000, alv-velka 2939, alv-saatava 1763. */
+/** Tilinumerot Pennin tilikartasta: pankki 1930, myynti 3010, ostot 4010, alv-velka 2900, alv-saatava 1710, vakuutukset 8040 (veroton kulu). */
 export function syntVoucher(rnd: () => number, pvm: string, kumppani?: number): TositeSyote {
   const netto = Math.round((500 + rnd() * 200_000) / 10) * 10; // 5–2005 €, senttejä
   const laji = rnd();
@@ -68,9 +68,9 @@ export function syntVoucher(rnd: () => number, pvm: string, kumppani?: number): 
       ...kuuluu,
       otsikko: 'Synteettinen myynti',
       viennit: [
-        { tili: 1910, debet: c(netto + vero), kredit: c(0), pvm, alvKoodi: 0, alvProsentti: 0 },
-        { tili: 3000, debet: c(0), kredit: c(netto), pvm, alvKoodi: 11, alvProsentti: 25.5 },
-        { tili: 2939, debet: c(0), kredit: c(vero), pvm, alvKoodi: 111, alvProsentti: 25.5 },
+        { tili: 1930, debet: c(netto + vero), kredit: c(0), pvm, alvKoodi: 0, alvProsentti: 0 },
+        { tili: 3010, debet: c(0), kredit: c(netto), pvm, alvKoodi: 11, alvProsentti: 25.5 },
+        { tili: 2900, debet: c(0), kredit: c(vero), pvm, alvKoodi: 111, alvProsentti: 25.5 },
       ],
     };
   }
@@ -82,9 +82,9 @@ export function syntVoucher(rnd: () => number, pvm: string, kumppani?: number): 
       ...kuuluu,
       otsikko: 'Synteettinen osto',
       viennit: [
-        { tili: 4000, debet: c(netto), kredit: c(0), pvm, alvKoodi: 21, alvProsentti: 25.5 },
-        { tili: 1763, debet: c(vero), kredit: c(0), pvm, alvKoodi: 221, alvProsentti: 25.5 },
-        { tili: 1910, debet: c(0), kredit: c(netto + vero), pvm, alvKoodi: 0, alvProsentti: 0 },
+        { tili: 4010, debet: c(netto), kredit: c(0), pvm, alvKoodi: 21, alvProsentti: 25.5 },
+        { tili: 1710, debet: c(vero), kredit: c(0), pvm, alvKoodi: 221, alvProsentti: 25.5 },
+        { tili: 1930, debet: c(0), kredit: c(netto + vero), pvm, alvKoodi: 0, alvProsentti: 0 },
       ],
     };
   }
@@ -95,8 +95,8 @@ export function syntVoucher(rnd: () => number, pvm: string, kumppani?: number): 
     ...kuuluu,
     otsikko: 'Synteettinen kulu ilman alv:tä',
     viennit: [
-      { tili: 4010, debet: c(netto), kredit: c(0), pvm, alvKoodi: 0, alvProsentti: 0 },
-      { tili: 1910, debet: c(0), kredit: c(netto), pvm, alvKoodi: 0, alvProsentti: 0 },
+      { tili: 8040, debet: c(netto), kredit: c(0), pvm, alvKoodi: 0, alvProsentti: 0 },
+      { tili: 1930, debet: c(0), kredit: c(netto), pvm, alvKoodi: 0, alvProsentti: 0 },
     ],
   };
 }

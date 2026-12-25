@@ -1,10 +1,11 @@
+import { PERUSTILIT, oletusAsetukset, oletusTilit } from '@penni/charts';
 import { describe, expect, it } from 'vitest';
 import { OLETUS_SYOTE, luoKirjanpidonSiemen } from './luoSiemen.js';
 
 describe('luoKirjanpidonSiemen', () => {
-  it('lataa koko yritys-tilikartan (1079 tiliä)', () => {
+  it('lataa koko Pennin tilikartan', () => {
     const siemen = luoKirjanpidonSiemen(OLETUS_SYOTE);
-    expect(siemen.tilit).toHaveLength(1079);
+    expect(siemen.tilit).toHaveLength(oletusTilit.length);
   });
 
   it('taittaa raporttilayoutit asetuksiin JSON-merkkijonoina', () => {
@@ -18,7 +19,7 @@ describe('luoKirjanpidonSiemen', () => {
     const { asetukset } = luoKirjanpidonSiemen(OLETUS_SYOTE);
     expect(typeof asetukset?.muodot).toBe('string');
     expect(JSON.parse(asetukset?.muodot ?? '').oy).toBeDefined();
-    expect(asetukset?.OletusMyyntitili).toBe('3000'); // plain strings pass through
+    expect(asetukset?.OletusMyyntitili).toBe(oletusAsetukset.OletusMyyntitili); // plain strings pass through
   });
 
   it('soveltaa käyttäjän syötteet asetusten päälle', () => {
@@ -42,11 +43,12 @@ describe('luoKirjanpidonSiemen', () => {
       alvVelvollinen: true,
     });
     const suosikit = (asetukset?.suosikkitilit ?? '').split(',').map(Number);
-    expect(suosikit).toEqual(expect.arrayContaining([1910, 3000, 4000, 1763, 2939, 2365, 2361]));
+    const { yhteiset, alv, toiminimi } = PERUSTILIT.suosikit;
+    expect(suosikit).toEqual(expect.arrayContaining([...yhteiset, ...alv, ...toiminimi]));
     const piilossa = new Set((asetukset?.piilotilit ?? '').split(',').map(Number));
     expect(suosikit.filter((n) => piilossa.has(n))).toEqual([]);
     const oy = luoKirjanpidonSiemen(OLETUS_SYOTE).asetukset?.suosikkitilit ?? '';
-    expect(oy.split(',').map(Number)).not.toContain(2365);
+    expect(oy.split(',').map(Number)).not.toContain(toiminimi[0]);
   });
 
   it('koodaa alvVelvollinen=false merkkijonoksi "false"', () => {
@@ -57,9 +59,9 @@ describe('luoKirjanpidonSiemen', () => {
   it('toiminimelle piilottaa muut kuin pienyrittäjän perustilit', () => {
     const siemen = luoKirjanpidonSiemen({ ...OLETUS_SYOTE, muoto: 'tmi' });
     const piilossa = (siemen.asetukset?.piilotilit ?? '').split(',').map(Number);
-    expect(piilossa.length).toBeGreaterThan(700);
-    expect(piilossa).not.toContain(3000);
-    expect(piilossa).not.toContain(1910);
+    expect(piilossa.length).toBeGreaterThan(150);
+    expect(piilossa).not.toContain(Number(oletusAsetukset.OletusMyyntitili));
+    expect(piilossa).not.toContain(Number(oletusAsetukset.LaskuTilit));
   });
 
   it('osakeyhtiölle ei piiloteta tilejä', () => {

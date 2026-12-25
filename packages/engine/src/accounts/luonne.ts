@@ -67,60 +67,61 @@ export interface TiliTyyppi {
   otsikkotaso: number;
 }
 
-// Verbatim from TilityyppiModel constructor, tilityyppimodel.cpp:45-79.
+// Type codes and luonne values follow the Kitsas-compatible chart format (data-format facts);
+// the descriptions are Penni's own, kept short enough for the chart editor's type picker.
 const TYYPIT: Record<string, { kuvaus: string; luonne: LuonneArvo; uniikki: boolean }> = {
-  A: { kuvaus: 'Vastaavaa', luonne: Luonne.VASTAAVAA, uniikki: false },
+  A: { kuvaus: 'Muu omaisuus', luonne: Luonne.VASTAAVAA, uniikki: false },
   APM: {
-    kuvaus: 'Poistokelpoinen omaisuus menojäännöspoisto',
+    kuvaus: 'Käyttöomaisuus, menojäännöspoisto',
     luonne: Luonne.MENOJAANNOSPOISTO,
     uniikki: false,
   },
   APT: {
-    kuvaus: 'Poistokelpoinen omaisuus tasapoistolla',
+    kuvaus: 'Käyttöomaisuus, tasapoisto',
     luonne: Luonne.TASAERAPOISTO,
     uniikki: false,
   },
-  AS: { kuvaus: 'Saatavaa', luonne: Luonne.SAATAVA, uniikki: false },
-  AO: { kuvaus: 'Myyntisaatavat', luonne: Luonne.MYYNTISAATAVA, uniikki: false },
+  AS: { kuvaus: 'Muu saaminen', luonne: Luonne.SAATAVA, uniikki: false },
+  AO: { kuvaus: 'Myyntisaamiset', luonne: Luonne.MYYNTISAATAVA, uniikki: false },
   AJ: { kuvaus: 'Siirtosaamiset', luonne: Luonne.SIIRTOSAATAVA, uniikki: false },
-  AL: { kuvaus: 'Arvonlisäverosaatava', luonne: Luonne.ALVSAATAVA, uniikki: true },
+  AL: { kuvaus: 'Ostojen alv', luonne: Luonne.ALVSAATAVA, uniikki: true },
   ALM: {
-    kuvaus: 'Maksuperusteisen alv:n kohdentamaton saatava',
+    kuvaus: 'Ostojen alv, maksuperusteinen',
     luonne: Luonne.KOHDENTAMATONALVSAATAVA,
     uniikki: true,
   },
-  AV: { kuvaus: 'Verosaatava', luonne: Luonne.VEROSAATAVA, uniikki: true },
-  ARK: { kuvaus: 'Käteisvarat', luonne: Luonne.KATEINEN, uniikki: false },
-  ARP: { kuvaus: 'Pankkitili', luonne: Luonne.PANKKITILI, uniikki: false },
-  B: { kuvaus: 'Vastattavaa', luonne: Luonne.VASTATTAVAA, uniikki: false },
+  AV: { kuvaus: 'Saaminen verottajalta', luonne: Luonne.VEROSAATAVA, uniikki: true },
+  ARK: { kuvaus: 'Käteinen', luonne: Luonne.KATEINEN, uniikki: false },
+  ARP: { kuvaus: 'Pankki- tai maksutili', luonne: Luonne.PANKKITILI, uniikki: false },
+  B: { kuvaus: 'Muu pääoma tai velka', luonne: Luonne.VASTATTAVAA, uniikki: false },
   BE: {
-    kuvaus: 'Edellisten tilikausien voitto/tappio',
+    kuvaus: 'Aiempien tilikausien tulos',
     luonne: Luonne.EDELLISTENTULOS,
     uniikki: true,
   },
-  T: { kuvaus: 'Tilikauden tulos', luonne: Luonne.KAUDENTULOS, uniikki: true },
-  BS: { kuvaus: 'Velat', luonne: Luonne.VELKA, uniikki: false },
-  BSP: { kuvaus: 'Luottotili', luonne: Luonne.VELKATILI, uniikki: false },
+  T: { kuvaus: 'Kuluvan tilikauden tulos', luonne: Luonne.KAUDENTULOS, uniikki: true },
+  BS: { kuvaus: 'Muu velka', luonne: Luonne.VELKA, uniikki: false },
+  BSP: { kuvaus: 'Luottokortti tai tililuotto', luonne: Luonne.VELKATILI, uniikki: false },
   BO: { kuvaus: 'Ostovelat', luonne: Luonne.OSTOVELKA, uniikki: false },
   BJ: { kuvaus: 'Siirtovelat', luonne: Luonne.SIIRTOVELKA, uniikki: false },
-  BL: { kuvaus: 'Arvonlisäverovelka', luonne: Luonne.ALVVELKA, uniikki: true },
+  BL: { kuvaus: 'Myynnin alv', luonne: Luonne.ALVVELKA, uniikki: true },
   BLM: {
-    kuvaus: 'Maksuperusteisen alv:n kohdentamaton velka',
+    kuvaus: 'Myynnin alv, maksuperusteinen',
     luonne: Luonne.KOHDENTAMATONALVVELKA,
     uniikki: true,
   },
-  BV: { kuvaus: 'Verovelka', luonne: Luonne.VEROVELKA, uniikki: true },
-  BY: { kuvaus: 'Yksityistilit', luonne: Luonne.VASTATTAVAA, uniikki: false },
-  C: { kuvaus: 'Tulot', luonne: Luonne.TULO, uniikki: false },
-  CL: { kuvaus: 'Liikevaihtotulo (myynti)', luonne: Luonne.LVTULO, uniikki: false },
-  CZ: { kuvaus: 'Verottomat tulot', luonne: Luonne.TULO, uniikki: false },
-  CLZ: { kuvaus: 'Veroton myynti', luonne: Luonne.LVTULO, uniikki: false },
-  D: { kuvaus: 'Menot', luonne: Luonne.MENO, uniikki: false },
-  DP: { kuvaus: 'Poistot', luonne: Luonne.POISTO, uniikki: false },
-  DZ: { kuvaus: 'Vähennyskelvottomat menot', luonne: Luonne.MENO, uniikki: false },
-  DH: { kuvaus: 'Puoliksi vähennyskelpoiset menot', luonne: Luonne.MENO, uniikki: false },
-  DPZ: { kuvaus: 'Vähennyskelvottomat poistot', luonne: Luonne.POISTO, uniikki: false },
-  DVE: { kuvaus: 'Ennakkoverot', luonne: Luonne.MENO, uniikki: false },
+  BV: { kuvaus: 'Velka verottajalle', luonne: Luonne.VEROVELKA, uniikki: true },
+  BY: { kuvaus: 'Yksityisotot ja -sijoitukset', luonne: Luonne.VASTATTAVAA, uniikki: false },
+  C: { kuvaus: 'Muu tulo', luonne: Luonne.TULO, uniikki: false },
+  CL: { kuvaus: 'Liikevaihto', luonne: Luonne.LVTULO, uniikki: false },
+  CZ: { kuvaus: 'Muu tulo, tuloverosta vapaa', luonne: Luonne.TULO, uniikki: false },
+  CLZ: { kuvaus: 'Liikevaihto, tuloverosta vapaa', luonne: Luonne.LVTULO, uniikki: false },
+  D: { kuvaus: 'Kulu', luonne: Luonne.MENO, uniikki: false },
+  DP: { kuvaus: 'Poisto', luonne: Luonne.POISTO, uniikki: false },
+  DZ: { kuvaus: 'Kulu, ei vähennyskelpoinen', luonne: Luonne.MENO, uniikki: false },
+  DH: { kuvaus: 'Kulu, puoliksi vähennyskelpoinen', luonne: Luonne.MENO, uniikki: false },
+  DPZ: { kuvaus: 'Poisto, ei vähennyskelpoinen', luonne: Luonne.POISTO, uniikki: false },
+  DVE: { kuvaus: 'Tuloveron ennakot', luonne: Luonne.MENO, uniikki: false },
 };
 
 /**
@@ -150,7 +151,7 @@ export function tyyppiKoodilla(koodi: string): TiliTyyppi {
 
 /**
  * Enumerate the selectable leaf-account type catalogue (for a chart-editor type picker).
- * Returns one TiliTyyppi per entry in the verbatim TYYPIT table; synthetic heading
+ * Returns one TiliTyyppi per entry in the TYYPIT table; synthetic heading
  * types ('H<n>') are not part of the catalogue and are excluded. otsikkotaso is 0
  * (every catalogue entry is a leaf account type). Order follows the TYYPIT declaration.
  */

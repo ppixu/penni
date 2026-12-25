@@ -28,17 +28,7 @@ function seuraavaPaiva(iso: IsoDate): IsoDate {
     .slice(0, 10) as IsoDate;
 }
 
-/**
- * Jaksotuksen päiväsuhteutus (tilikaudetroute.cpp:444-466). Palauttaa etumerkillisen
- * senttimäärän, joka kuuluu päättyvälle kaudelle: Branch A (vienti kirjattu kauden
- * päättymisen JÄLKEEN) palauttaa positiivisen ennen-osuuden; Branch B (kirjattu
- * kauden aikana) palauttaa negatiivisen jälkeen-osuuden (siirretään pois kaudelta).
- * Yksi pyöristysraja (roundHalfAway = qRound64), kuten alv-kanta. Kerromme ennen
- * jakoa ((euro*osuus)/päivät) toisin kuin legacy, joka kertoo valmiiksi lasketulla
- * suhdeluvulla (euro*(osuus/päivät)); tulos on matemaattisesti tarkempi ja voi tasan
- * puolen sentin tilanteissa poiketa legacystä enintään sentin. Tosite pysyy silti
- * tasan (vasta- ja päävienti peilaavat saman luvun).
- */
+/** Jaksotuksesta päättyvän kauden tilinpäätöksessä siirrettävä etumerkillinen määrä (ks. spesifikaatio). */
 export function laskeJaksotus(
   kausiLoppuu: IsoDate,
   vientiPvm: IsoDate,
@@ -46,17 +36,28 @@ export function laskeJaksotus(
   jaksoloppuu: IsoDate | undefined,
   euroSnt: number,
 ): Cents {
-  const ennen = paivia(jaksoalkaa, kausiLoppuu) + 1;
-  const jalkeen = jaksoloppuu ? paivia(kausiLoppuu, jaksoloppuu) : 0;
+  const loppu = jaksoloppuu ?? jaksoalkaa; // ilman loppupäivää jakso on yksi päivä
+  const kokonaanJalkeen = jaksoalkaa > kausiLoppuu;
+  const paattyyKaudella = loppu <= kausiLoppuu;
+  const snt = (n: number): Cents => (n || 0) as Cents; // ei −0:aa
+
+  /** Määrän osuus jakson päivistä (päät mukaan); kerrotaan ennen jakoa -> yksi pyöristys. */
+  const osuus = (puoli: 'ennen' | 'jalkeen'): number => {
+    const ennen = paivia(jaksoalkaa, kausiLoppuu) + 1;
+    const jalkeen = paivia(kausiLoppuu, loppu);
+    return roundHalfAway((euroSnt * (puoli === 'ennen' ? ennen : jalkeen)) / (ennen + jalkeen));
+  };
+
   if (vientiPvm > kausiLoppuu) {
-    if (jaksoalkaa > kausiLoppuu) return 0 as Cents;
-    if (!jaksoloppuu || jaksoloppuu <= kausiLoppuu) return euroSnt as Cents;
-    return roundHalfAway((euroSnt * ennen) / (ennen + jalkeen)) as Cents;
+    // Kirjattu kauden jälkeen: päättyvälle kaudelle kuuluva osa siirretään sille (+).
+    if (kokonaanJalkeen) return snt(0);
+    if (paattyyKaudella) return snt(euroSnt);
+    return snt(osuus('ennen'));
   }
-  if (jaksoloppuu && jaksoloppuu <= kausiLoppuu) return 0 as Cents;
-  if (!jaksoloppuu && jaksoalkaa <= kausiLoppuu) return 0 as Cents;
-  if (!jaksoloppuu || jaksoalkaa > kausiLoppuu) return -euroSnt as Cents;
-  return -roundHalfAway((euroSnt * jalkeen) / (ennen + jalkeen)) as Cents;
+  // Kirjattu kaudella: seuraavalle kaudelle kuuluva osa siirretään pois (−).
+  if (paattyyKaudella) return snt(0);
+  if (kokonaanJalkeen) return snt(-euroSnt);
+  return snt(-osuus('jalkeen'));
 }
 
 export interface JaksotuksetParams {

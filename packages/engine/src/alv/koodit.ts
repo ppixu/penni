@@ -29,18 +29,28 @@ export function alvKoodilla(kanta: number, offset: number): number {
   return kanta + offset;
 }
 
+/** Kymmenluku parillinen (0–9, 20–29, 40–49, …): ostot ja veroton kirjautuvat debetiin. */
+function kymmenluvustaDebet(perus: number): boolean {
+  return Math.floor(perus / 10) % 2 === 0;
+}
+
 /**
- * Whether a code's period sum is taken from the DEBIT side.
- * Verbatim port of AlvLaskelma::debetistaKoodilla (alvlaskelma.cpp:1106-1109);
- * C++ integer division -> Math.floor (codes are non-negative).
+ * Luetaanko alv-koodin kauden summa debet-puolelta (true) vai kredit-puolelta (false).
+ * - perus 0–99: kymmenluvun mukaan (ostot ja veroton debet, myynnit kredit);
+ * - 400–499 (maksuperusteinen, kohdentamaton): sama sääntö perusosalle (koodi − 400);
+ * - 200–299 (vähennettävä vero) ja 932 (vähennyskelvoton vero): aina debet;
+ * - kaikki muut (mm. 100–199 suoritettava vero): kredit.
  */
 export function debetistaKoodilla(koodi: number): boolean {
-  const sadat = Math.floor(koodi / 100);
-  return (
-    ((sadat === 0 || sadat === 4) && Math.floor((koodi % 20) / 10) === 0) ||
-    sadat === 2 ||
-    koodi === AlvKoodi.VAHENNYSKELVOTON
-  );
+  if (koodi === AlvKoodi.VAHENNYSKELVOTON) return true;
+  if (koodi >= 0 && koodi < 100) return kymmenluvustaDebet(koodi);
+  const kohdentamaton = AlvKoodi.MAKSUPERUSTEINEN_KOHDENTAMATON;
+  if (koodi >= kohdentamaton && koodi < kohdentamaton + 100) {
+    return kymmenluvustaDebet(koodi - kohdentamaton);
+  }
+  const vahennys = AlvKoodi.ALVVAHENNYS;
+  if (koodi >= vahennys && koodi < vahennys + 100) return true;
+  return false;
 }
 
 export interface VeroTyyppi {
@@ -55,40 +65,46 @@ export interface VeroTyyppi {
   marginaali?: boolean;
 }
 
-/** In-scope selectable VAT types (verbatim selite from verotyyppimodel.cpp:32-51). */
+/** Valittavat verolajit. `selite` on käyttäjälle näkyvä nimi (Pennin oma sanamuoto). */
 export const VEROTYYPIT: readonly VeroTyyppi[] = [
-  { koodi: AlvKoodi.EIALV, selite: 'Veroton', puoli: 'myynti', kaanteinen: false, nollalaji: true },
+  {
+    koodi: AlvKoodi.EIALV,
+    selite: 'Ei arvonlisäveroa',
+    puoli: 'myynti',
+    kaanteinen: false,
+    nollalaji: true,
+  },
   {
     koodi: AlvKoodi.MYYNNIT_NETTO,
-    selite: 'Verollinen myynti (netto)',
+    selite: 'Verollinen myynti, alv erikseen',
     puoli: 'myynti',
     kaanteinen: false,
     nollalaji: false,
   },
   {
     koodi: AlvKoodi.MYYNNIT_BRUTTO,
-    selite: 'Verollinen myynti (brutto)',
+    selite: 'Verollinen myynti, bruttokirjaus',
     puoli: 'myynti',
     kaanteinen: false,
     nollalaji: false,
   },
   {
     koodi: AlvKoodi.OSTOT_NETTO,
-    selite: 'Verollinen osto (netto)',
+    selite: 'Verollinen osto, alv erikseen',
     puoli: 'osto',
     kaanteinen: false,
     nollalaji: false,
   },
   {
     koodi: AlvKoodi.OSTOT_BRUTTO,
-    selite: 'Verollinen osto (brutto)',
+    selite: 'Verollinen osto, bruttokirjaus',
     puoli: 'osto',
     kaanteinen: false,
     nollalaji: false,
   },
   {
     koodi: AlvKoodi.MYYNNIT_MARGINAALI,
-    selite: 'Marginaaliverollinen myynti',
+    selite: 'Marginaalimyynti (voittomarginaalijärjestelmä)',
     puoli: 'myynti',
     kaanteinen: false,
     nollalaji: false,
@@ -96,7 +112,7 @@ export const VEROTYYPIT: readonly VeroTyyppi[] = [
   },
   {
     koodi: AlvKoodi.OSTOT_MARGINAALI,
-    selite: 'Marginaaliverollinen osto',
+    selite: 'Marginaaliosto (voittomarginaalijärjestelmä)',
     puoli: 'osto',
     kaanteinen: false,
     nollalaji: false,
@@ -104,56 +120,56 @@ export const VEROTYYPIT: readonly VeroTyyppi[] = [
   },
   {
     koodi: AlvKoodi.ALV0,
-    selite: 'Nollaverokannan alainen myynti',
+    selite: 'Vienti ja muu 0 %:n myynti',
     puoli: 'myynti',
     kaanteinen: false,
     nollalaji: true,
   },
   {
     koodi: AlvKoodi.YHTEISOMYYNTI_TAVARAT,
-    selite: 'Tavaroiden yhteisömyynti',
+    selite: 'Yhteisömyynti (tavarat muihin EU-maihin)',
     puoli: 'myynti',
     kaanteinen: false,
     nollalaji: true,
   },
   {
     koodi: AlvKoodi.YHTEISOMYYNTI_PALVELUT,
-    selite: 'Palveluiden yhteisömyynti',
+    selite: 'Palvelumyynti muihin EU-maihin',
     puoli: 'myynti',
     kaanteinen: false,
     nollalaji: true,
   },
   {
     koodi: AlvKoodi.RAKENNUSPALVELU_MYYNTI,
-    selite: 'Rakennuspalveluiden myynti',
+    selite: 'Rakentamispalvelumyynti (käännetty verovelvollisuus)',
     puoli: 'myynti',
     kaanteinen: false,
     nollalaji: true,
   },
   {
     koodi: AlvKoodi.YHTEISOHANKINNAT_TAVARAT,
-    selite: 'Tavaroiden yhteisöhankinnat',
+    selite: 'Yhteisöhankinta (tavarat muista EU-maista)',
     puoli: 'osto',
     kaanteinen: true,
     nollalaji: false,
   },
   {
     koodi: AlvKoodi.YHTEISOHANKINNAT_PALVELUT,
-    selite: 'Palveluiden yhteisöhankinnat',
+    selite: 'Palveluhankinta muista EU-maista',
     puoli: 'osto',
     kaanteinen: true,
     nollalaji: false,
   },
   {
     koodi: AlvKoodi.RAKENNUSPALVELU_OSTO,
-    selite: 'Rakennuspalveluiden osto',
+    selite: 'Rakentamispalveluosto (käännetty verovelvollisuus)',
     puoli: 'osto',
     kaanteinen: true,
     nollalaji: false,
   },
   {
     koodi: AlvKoodi.MAAHANTUONTI_PALVELUT,
-    selite: 'Palveluostot EU:n ulkopuolelta',
+    selite: 'Palvelutuonti EU:n ulkopuolelta',
     puoli: 'osto',
     kaanteinen: true,
     nollalaji: false,

@@ -8,25 +8,25 @@ export const KOODIJARJESTYS: readonly number[] = [
   301, 302, 303, 305, 306, 318, 307, 308, 309, 311, 312, 313, 314, 319, 320,
 ];
 
-/** Legacy-nimet (alvlaskelma.cpp:148-198, "Alv-uudistuksen 1.9.2024 mukainen"). 301 on
- *  omistajan Kitsas-kuvakaappauksen muoto "24% / 25,5%" (lähdekoodissa :150 pelkkä "25,5").
- *  Huom. 302:n sekamuotoiset desimaalierottimet ovat legacyssä kirjaimellisesti näin. */
+/** Rivien nimet OmaVeron arvonlisäveroilmoituksen kenttien nimin (Vero.fi, lomake 2026;
+ *  vrt. OMAVERO_LOMAKE moottorissa). 301–303 yhdistävät ryhmän "Vero kotimaan myynnistä
+ *  verokannoittain" ja kentän nimen nykyisillä kannoilla 25,5 / 13,5 / 10 %. */
 export const KOODINIMET: ReadonlyMap<number, string> = new Map([
-  [301, 'Suoritettava 24% / 25,5%:n vero kotimaan myynnistä'],
-  [302, 'Suoritettava 13,5 / 14.0%:n vero kotimaan myynnistä'],
-  [303, 'Suoritettava 10%:n vero kotimaan myynnistä'],
+  [301, '25,5 %:n vero kotimaan myynnistä'],
+  [302, '13,5 %:n vero kotimaan myynnistä'],
+  [303, '10 %:n vero kotimaan myynnistä'],
   [305, 'Vero tavaraostoista muista EU-maista'],
   [306, 'Vero palveluostoista muista EU-maista'],
-  [318, 'Vero rakentamispalveluiden ja metalliromun ostoista'],
+  [318, 'Vero rakentamispalvelun ja metalliromun ostoista'],
   [307, 'Verokauden vähennettävä vero'],
   [308, 'Maksettava vero / Palautukseen oikeuttava vero'],
   [309, '0-verokannan alainen liikevaihto'],
   [311, 'Tavaroiden myynnit muihin EU-maihin'],
-  [312, 'Palveluiden myynnit muihin EU-maihin'],
+  [312, 'Palvelujen myynnit muihin EU-maihin'],
   [313, 'Tavaraostot muista EU-maista'],
   [314, 'Palveluostot muista EU-maista'],
-  [319, 'Rakentamispalveluiden ja metalliromun myynnit'],
-  [320, 'Rakentamispalveluiden ja metalliromun ostot'],
+  [319, 'Rakentamispalvelun ja metalliromun myynnit'],
+  [320, 'Rakentamispalvelun ja metalliromun ostot'],
 ]);
 
 export interface AlvKoodiRivi {
