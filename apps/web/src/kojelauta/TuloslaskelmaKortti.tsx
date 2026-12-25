@@ -122,17 +122,20 @@ export function TuloslaskelmaKortti({
             ))}
           </ol>
           <Vihje vihje={vihje} />
-          <table className="sr-only">
-            <caption>Tilikauden tuloksen kertymä kuukauden lopussa</caption>
-            <tbody>
-              {jakso.map((k, i) => (
-                <tr key={k.loppuu}>
-                  <th scope="row">{kuukaudenNimi(k.loppuu)}</th>
-                  <td>{muotoileEuro(kertyma[i] ?? (0 as Cents))}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          {/* Piilotus kääreessä: taulukko ei kutistu sr-only-leveyteen, vaan venyttäisi sivua. */}
+          <div className="sr-only">
+            <table>
+              <caption>Tilikauden tuloksen kertymä kuukauden lopussa</caption>
+              <tbody>
+                {jakso.map((k, i) => (
+                  <tr key={k.loppuu}>
+                    <th scope="row">{kuukaudenNimi(k.loppuu)}</th>
+                    <td>{muotoileEuro(kertyma[i] ?? (0 as Cents))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
     </section>
@@ -143,7 +146,7 @@ function Luku({ otsikko, arvo }: { otsikko: string; arvo: Cents | undefined }) {
   return (
     <div className="min-w-0">
       <div className="mb-1 text-[12.5px] text-[var(--text-muted)]">{otsikko}</div>
-      <div className="truncate text-[24px] font-[650] tabular-nums tracking-[-0.5px] text-[var(--text)]">
+      <div className="truncate text-[24px] puhelin:text-[19px] font-[650] tabular-nums tracking-[-0.5px] text-[var(--text)]">
         {arvo === undefined ? '…' : muotoileEuro(arvo)}
       </div>
     </div>

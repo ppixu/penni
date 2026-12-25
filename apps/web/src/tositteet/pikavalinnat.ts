@@ -1,5 +1,7 @@
-import { kausiKkPaivalle, verokausiHistoria } from '@/alv/alvKaudet';
+import { alvKausiPaivalle, kausiKkPaivalle, verokausiHistoria } from '@/alv/alvKaudet';
 import { type Asetukset, type IsoDate, type Tilikausi, onkoAlvVelvollinen } from '@penni/engine';
+
+export { paikallinenTanaan } from '@/lib/tanaan';
 
 /** Suljettu päiväväli tositehaun rajaukseen; tyhjä merkkijono = ei rajausta. */
 export interface Paivavali {
@@ -58,12 +60,6 @@ export const KUUKAUSIVALINNAT: readonly { tunnus: Kuukausi; label: string }[] = 
 
 /** Selaus avautuu tähän: koko valittu tilikausi. */
 export const OLETUSVALINTA: PikavalinnanTunnus = 'tilikausi';
-
-/** Tämä päivä paikallisena ISO-päivänä (pikavalinnat seuraavat käyttäjän kalenteria, ei UTC:tä). */
-export function paikallinenTanaan(): string {
-  const nyt = new Date();
-  return `${nyt.getFullYear()}-${String(nyt.getMonth() + 1).padStart(2, '0')}-${String(nyt.getDate()).padStart(2, '0')}`;
-}
 
 function puraIso(iso: string): { v: number; k: number } {
   return { v: Number(iso.slice(0, 4)), k: Number(iso.slice(5, 7)) };
@@ -218,6 +214,39 @@ function tyonAlainen<T extends Neljannes | Kuukausi>(
   if (seuraava.slice(0, 4) !== kalenterin.alkupvm.slice(0, 4)) return varalla;
   const tunnus = tunnusPaivasta(seuraava);
   return laskePikavalinnanVali(tunnus, kausi, tanaan) === null ? varalla : tunnus;
+}
+
+/**
+ * Ilmoitusraja työn alla olevan napin valintaan, tai `undefined` = käytetään kalenterin yksikköä.
+ * Raja pätee vain, kun ensimmäinen ilmoittamaton verokausi on jo päättynyt: kesken olevaa tai
+ * tulevaa kautta (esim. vuosi-ilmoittajan alkuvuosi) ei voi vielä ilmoittaa. Kirja, joka ei ole
+ * alv-velvollinen rajan jälkeen, ei odota ilmoitusta lainkaan, vaikka vanha raja olisi tallessa.
+ */
+export function tyonAlaisenRaja(
+  asetukset: Asetukset,
+  ilmoitettuAsti: IsoDate | undefined,
+  tanaan: string,
+): IsoDate | undefined {
+  if (ilmoitettuAsti === undefined) return undefined;
+  const seuraava = seuraavaPaiva(ilmoitettuAsti);
+  if (!onkoAlvVelvollinen(asetukset, seuraava)) return undefined;
+  const verokausi = alvKausiPaivalle(seuraava, verokausiHistoria(asetukset));
+  return verokausi.loppupvm < tanaan ? ilmoitettuAsti : undefined;
+}
+
+/**
+ * Miksi nappi on merkitty: sen väli sisältää tämän päivän ('tama'), tai se on jo päättynyt ja
+ * sen alv on ilmoittamatta. Päättynyttä neljännestä ei saa kutsua tämänhetkiseksi.
+ */
+export function merkinnanSyy(
+  tunnus: Neljannes | Kuukausi,
+  kausi: Tilikausi | undefined,
+  tanaan: string,
+): 'tama' | 'ilmoittamatta' {
+  const vali = laskePikavalinnanVali(tunnus, kausi, tanaan);
+  return vali !== null && vali.alkupvm <= tanaan && tanaan <= vali.loppupvm
+    ? 'tama'
+    : 'ilmoittamatta';
 }
 
 /**

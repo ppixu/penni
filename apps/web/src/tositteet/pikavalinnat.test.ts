@@ -7,9 +7,11 @@ import {
   kuukausittainenAlv,
   laskePikavalinnanVali,
   leikkaa,
+  merkinnanSyy,
   nykyisenTilikaudenIndeksi,
   tyonAlainenKuukausi,
   tyonAlainenNeljannes,
+  tyonAlaisenRaja,
 } from './pikavalinnat.js';
 
 /** Kalenterivuosikaudet — tavallisin tapaus. */
@@ -252,6 +254,46 @@ describe('tyonAlainenKuukausi', () => {
   it('aiemman kauden ilmoittamaton joulukuu on työn alla vuodenvaihteen yli', () => {
     expect(tyonAlainenKuukausi(K25, '2026-01-08', '2025-11-30')).toBe('m12');
     expect(tyonAlainenKuukausi(K25, '2026-03-08', '2025-12-31')).toBeNull();
+  });
+});
+
+describe('tyonAlaisenRaja', () => {
+  const NELJANNES = { AlvVelvollinen: 'true', AlvKausi: '3' };
+  const KUUKAUSI = { AlvVelvollinen: 'true', AlvKausi: '1' };
+  const VUOSI = { AlvVelvollinen: 'true', AlvKausi: '12' };
+
+  it('raja pätee, kun ilmoittamaton verokausi on jo päättynyt', () => {
+    expect(tyonAlaisenRaja(NELJANNES, '2026-06-30', '2026-10-26')).toBe('2026-06-30');
+    expect(tyonAlaisenRaja(KUUKAUSI, '2026-08-31', '2026-10-01')).toBe('2026-08-31');
+  });
+
+  it('kesken oleva tai tuleva verokausi ei odota ilmoitusta: käytetään kalenteria', () => {
+    expect(tyonAlaisenRaja(NELJANNES, '2026-06-30', '2026-09-30')).toBeUndefined();
+    // Q3 ilmoitettu jo sen viimeisenä päivänä: Q4 ei ole vielä alkanut.
+    expect(tyonAlaisenRaja(NELJANNES, '2026-09-30', '2026-09-30')).toBeUndefined();
+    // Vuosi-ilmoittajan Q1 ei ole ilmoittamatta ennen kuin vuosi on päättynyt.
+    expect(tyonAlaisenRaja(VUOSI, '2025-12-31', '2026-10-26')).toBeUndefined();
+    expect(tyonAlaisenRaja(VUOSI, '2025-12-31', '2027-01-15')).toBe('2025-12-31');
+  });
+
+  it('ilman alv-velvollisuutta vanha ilmoitusraja ohitetaan', () => {
+    expect(
+      tyonAlaisenRaja({ AlvVelvollinen: 'false', AlvKausi: '3' }, '2026-06-30', '2026-10-26'),
+    ).toBeUndefined();
+    expect(
+      tyonAlaisenRaja({ ...NELJANNES, AlvLoppuu: '2026-06-30' }, '2026-06-30', '2026-10-26'),
+    ).toBeUndefined();
+    expect(tyonAlaisenRaja(NELJANNES, undefined, '2026-10-26')).toBeUndefined();
+  });
+});
+
+describe('merkinnanSyy', () => {
+  it('on "tama", kun väli sisältää tämän päivän, muuten "ilmoittamatta"', () => {
+    expect(merkinnanSyy('q3', K26, '2026-09-30')).toBe('tama');
+    expect(merkinnanSyy('q3', K26, '2026-10-01')).toBe('ilmoittamatta');
+    expect(merkinnanSyy('m09', K26, '2026-09-01')).toBe('tama');
+    expect(merkinnanSyy('m09', K26, '2026-10-26')).toBe('ilmoittamatta');
+    expect(merkinnanSyy('q4', K26, '2027-01-15')).toBe('ilmoittamatta');
   });
 });
 

@@ -7,6 +7,7 @@ import { Link, useRouterState } from '@tanstack/react-router';
 import {
   BookCheck,
   FilePlus2,
+  FileSpreadsheet,
   FileText,
   Landmark,
   LayoutDashboard,
@@ -15,26 +16,59 @@ import {
   Settings,
   SquarePlus,
   Table2,
+  UserRound,
   Users,
+  X,
 } from 'lucide-react';
-import type { ComponentType } from 'react';
+import type { ComponentType, RefObject } from 'react';
 import { KirjanVaihto } from './KirjanVaihto.js';
 import { NavigointiNapit } from './NavigointiNapit.js';
 import { TilikausiValitsin } from './TilikausiValitsin.js';
+
+/** Osoite, josta kohdan aktiivisuus päätellään: polku ja tositelistan laji-hakuparametri. */
+interface Osoite {
+  polku: string;
+  laji: unknown;
+}
 
 interface NavKohta {
   to: string;
   label: string;
   icon: ComponentType<{ className?: string }>;
-  /** Alipolku, jolla kohta ei ole aktiivinen (sillä on oma kohtansa). */
-  paitsi?: string;
+  /** Osoitteet, joissa kohta ei ole aktiivinen, vaikka polku täsmää (niillä on oma kohtansa). */
+  paitsi?: (o: Osoite) => boolean;
+  /** Osoitteet, joissa kohta on aktiivinen, vaikka polku on toinen. */
+  myos?: (o: Osoite) => boolean;
 }
+
+const alla = (polku: string, juuret: readonly string[]) =>
+  juuret.some((j) => polku === j || polku.startsWith(`${j}/`));
+
+const LASKUPOLUT = ['/myyntilaskut', '/ostolaskut', '/toistot', '/tuotteet', '/vakioviitteet'];
+
+/** Laskusivut; laskulista on tositelistan Tulot/Menot-rajaus, johon /myyntilaskut ohjaa. */
+const onLaskuissa = ({ polku, laji }: Osoite) =>
+  alla(polku, LASKUPOLUT) ||
+  (alla(polku, ['/tositteet']) && (laji === 'tulot' || laji === 'menot'));
 
 const NAV_ALKU: NavKohta[] = [
   { to: '/', label: 'Kojelauta', icon: LayoutDashboard },
   { to: '/tositteet/uusi', label: 'Uusi tosite', icon: SquarePlus },
-  { to: '/tositteet', label: 'Tositteet', icon: Receipt, paitsi: '/tositteet/uusi' },
+  {
+    to: '/tositteet',
+    label: 'Tositteet',
+    icon: Receipt,
+    paitsi: (o) => alla(o.polku, ['/tositteet/uusi']) || onLaskuissa(o),
+  },
+  { to: '/myyntilaskut', label: 'Laskut', icon: FileSpreadsheet, myos: onLaskuissa },
 ];
+
+const PALKAT: NavKohta = {
+  to: '/palkat/uusi',
+  label: 'Palkat',
+  icon: UserRound,
+  myos: ({ polku }) => alla(polku, ['/palkat']),
+};
 
 const NAV_LOPPU: NavKohta[] = [
   { to: '/kumppanit', label: 'Kumppanit', icon: Users },
@@ -59,33 +93,44 @@ function Erotin() {
   return <hr className="mx-[5px] my-[5px] border-0 border-t border-[var(--border)]" />;
 }
 
-function NavLinkki({ to, label, icon: Icon, paitsi }: NavKohta) {
+const AKTIIVINEN = cn(
+  'bg-[var(--surface)] text-[var(--text)] font-semibold',
+  'shadow-[0_0_0_1px_var(--border)]',
+);
+
+function NavLinkki({
+  kohta: { to, label, icon: Icon, paitsi, myos },
+  onSiirry,
+}: {
+  kohta: NavKohta;
+  onSiirry: () => void;
+}) {
   const polku = useRouterState({ select: (s) => s.location.pathname });
-  const poissa = paitsi !== undefined && polku.startsWith(paitsi);
+  const laji = useRouterState({ select: (s) => (s.location.search as { laji?: unknown }).laji });
+  const poissa = paitsi?.({ polku, laji }) ?? false;
+  const mukana = myos?.({ polku, laji }) ?? false;
   return (
     <Link
       // Routes other than '/' arrive in later sub-tiers; `to` is a plain string here so the
       // typed router does not reject not-yet-generated paths. Visual/active behavior is exact.
       to={to}
-      className="flex items-center gap-[9px] rounded-[8px] px-[10px] py-[7px] text-[12.5px] text-[var(--text-muted)] hover:bg-[var(--track)]"
-      activeProps={
-        poissa
-          ? {}
-          : {
-              className: cn(
-                'bg-[var(--surface)] text-[var(--text)] font-semibold',
-                'shadow-[0_0_0_1px_var(--border)]',
-              ),
-            }
-      }
-      activeOptions={{ exact: to === '/' }}
+      onClick={onSiirry}
+      className={cn(
+        'flex items-center gap-[9px] rounded-[8px] px-[10px] py-[7px] text-[12.5px] text-[var(--text-muted)] hover:bg-[var(--track)]',
+        'puhelin:py-[9px] puhelin:text-[14px]',
+        mukana && AKTIIVINEN,
+      )}
+      {...(mukana ? { 'aria-current': 'page' as const } : {})}
+      activeProps={{ className: AKTIIVINEN }}
+      // exact vertaa myös hakuparametrit: poissuljettu alipolku tai laji ei täsmää.
+      activeOptions={{ exact: to === '/' || poissa }}
     >
       {({ isActive }) => (
         <>
           <Icon
             className={cn(
               'h-4 w-4',
-              isActive && !poissa ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]',
+              isActive || mukana ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]',
             )}
           />
           {label}
@@ -95,17 +140,39 @@ function NavLinkki({ to, label, icon: Icon, paitsi }: NavKohta) {
   );
 }
 
-export function Sidebar({ kirjanpito }: { kirjanpito: string }) {
+export function Sidebar({
+  kirjanpito,
+  palkat,
+  auki,
+  onSulje,
+  sulkunappi,
+}: {
+  kirjanpito: string;
+  /** Palkanmaksu on käytössä: näytetään Palkat-kohta. */
+  palkat: boolean;
+  /** Puhelimen levyisellä näytöllä: palkki on avattu sisällön päälle. */
+  auki: boolean;
+  onSulje: () => void;
+  sulkunappi: RefObject<HTMLButtonElement | null>;
+}) {
   const kayttaja = useKayttaja();
   // Täsmäytys lukee tiedostoja levyltä työpöytäsillan kautta — piilossa pelkässä selaimessa
   // (sama ehto kuin itse näkymän suojauksessa, ks. tasmays/silta.ts).
   const nav: NavKohta[] = [
     ...NAV_ALKU,
+    ...(palkat ? [PALKAT] : []),
     ...(onkoTasmaysSilta() ? [{ to: '/tasmays', label: 'Tuo tiliote', icon: Landmark }] : []),
     ...NAV_LOPPU,
   ];
   return (
-    <nav className="print:hidden flex w-[158px] shrink-0 flex-col gap-[3px] border-r border-[var(--border)] bg-[var(--bg-subtle)] px-[11px] py-4">
+    <nav
+      id="paavalikko"
+      className={cn(
+        'print:hidden flex w-[158px] shrink-0 flex-col gap-[3px] border-r border-[var(--border)] bg-[var(--bg-subtle)] px-[11px] py-4',
+        'puhelin:fixed puhelin:inset-y-0 puhelin:left-0 puhelin:z-40 puhelin:w-[280px] puhelin:overflow-y-auto puhelin:shadow-[var(--shadow-pop)]',
+        !auki && 'puhelin:hidden',
+      )}
+    >
       <div className="mx-[5px] mb-4 mt-[2px] flex items-center gap-[10px] text-[16px] font-bold tracking-[-0.3px]">
         <span className="relative h-8 w-8 shrink-0 overflow-hidden rounded-[7px]">
           {/* Rasteri eikä penni-icon.svg: SVG:n pinotut ekstruusiokerrokset sahaavat reunoja
@@ -119,21 +186,30 @@ export function Sidebar({ kirjanpito }: { kirjanpito: string }) {
         </span>
         Penni
         {DEMO && <DemoTunnus />}
+        <button
+          ref={sulkunappi}
+          type="button"
+          aria-label="Sulje valikko"
+          onClick={onSulje}
+          className="ml-auto hidden h-9 w-9 items-center justify-center rounded-[8px] text-[var(--text-muted)] hover:bg-[var(--track)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] puhelin:flex"
+        >
+          <X className="h-5 w-5" aria-hidden />
+        </button>
       </div>
       <div className="mx-[3px] -mt-[6px] mb-3">
         <NavigointiNapit />
       </div>
       <TilikausiValitsin />
       {nav.map((kohta) => (
-        <NavLinkki key={kohta.to} {...kohta} />
+        <NavLinkki key={kohta.to} kohta={kohta} onSiirry={onSulje} />
       ))}
       <div className="mt-auto flex flex-col gap-[3px]">
         {NAV_ALA.map((kohta) => (
-          <NavLinkki key={kohta.to} {...kohta} />
+          <NavLinkki key={kohta.to} kohta={kohta} onSiirry={onSulje} />
         ))}
         <Erotin />
         {/* Demossa ei luoda uutta kirjaa: muistissa oleva demokirja palautetaan latauksella. */}
-        {DEMO ? <DemoMerkki /> : <NavLinkki {...UUSI_KIRJANPITO} />}
+        {DEMO ? <DemoMerkki /> : <NavLinkki kohta={UUSI_KIRJANPITO} onSiirry={onSulje} />}
         <Erotin />
         <KirjanVaihto kirjanpito={kirjanpito} />
       </div>

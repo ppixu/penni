@@ -1,8 +1,12 @@
+import { kiinnitaPaiva } from '@/test/kiinnitaPaiva';
 import { renderRoute } from '@/test/renderRoute';
 import type { KpClient } from '@penni/asiakas';
 import { Euro } from '@penni/euro';
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+
+// Hyvitys ja suoritus päivätään tähän päivään, jonka on osuttava testikirjan tilikaudelle.
+kiinnitaPaiva('2026-06-15');
 
 const SEED = {
   tilit: [

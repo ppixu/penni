@@ -1,5 +1,6 @@
 import { Button } from '@/components/ui/button';
 import { EuroInput } from '@/editori/EuroInput';
+import { kuluvaVuosi } from '@/lib/tanaan';
 import { KENTTA_LUOKKA, LABEL_LUOKKA, VIHJE_LUOKKA, VIRHE_LUOKKA } from '@/palkat/lomakeLuokat';
 import { muotoileBp, parsiBp } from '@/palkat/prosentti';
 import { uusiTyontekijaId } from '@/palkat/tyontekijaId';
@@ -36,7 +37,7 @@ function korttiRiviksi(v: Verokortti): KorttiRivi {
 }
 
 function uusiKorttiRivi(): KorttiRivi {
-  const vuosi = new Date().getFullYear();
+  const vuosi = kuluvaVuosi();
   return {
     alkuperainen: undefined,
     alkaa: `${vuosi}-01-01`,

@@ -1,9 +1,13 @@
+import { kiinnitaPaiva } from '@/test/kiinnitaPaiva';
 import { renderRoute } from '@/test/renderRoute';
 import type { KpClient } from '@penni/asiakas';
 import { TositeTyyppi } from '@penni/engine';
 import { Euro } from '@penni/euro';
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+
+// Sivun "tänään" on selaimen päivä: ilman kiinnitystä tulos riippuisi ajokuukaudesta.
+kiinnitaPaiva('2026-06-15');
 
 const SEED = {
   tilit: [
@@ -26,7 +30,7 @@ const SEED = {
   },
 };
 
-/** Raja helmikuun loppuun → oletuskausi on maaliskuu 2026 (menneisyydessä — Kellohuomio). */
+/** Raja helmikuun loppuun → oletuskausi on maaliskuu 2026 (menneisyydessä, ks. kiinnitaPaiva). */
 const SEED_MAALISKUU = {
   ...SEED,
   asetukset: { ...SEED.asetukset, AlvIlmoitettu: '2026-02-28' },
@@ -107,7 +111,7 @@ describe('ALV-sivu — laskelma ja kausikortti', () => {
       .closest('tr');
     expect(r308).toHaveTextContent('25,50');
 
-    // Eräpäivä legacy-säännöllä; 12.5.2026 on jo ohi (oikea tänään) → danger-väri.
+    // Eräpäivä legacy-säännöllä; 12.5.2026 on jo ohi (tänään 15.6.2026) → danger-väri.
     const erapvm = within(within(kortti).getByText(/^Eräpäivä/)).getByText('12.5.2026');
     expect(erapvm).toHaveClass('text-[var(--danger)]');
   });
@@ -221,14 +225,9 @@ describe('ALV-sivu — laskelma ja kausikortti', () => {
   });
 
   it('tulevaa kautta voi esikatsella mutta ei tilittää ("Kausi on vielä kesken")', async () => {
-    // Kellohuomio: moottorin kello on kiinnitetty, mutta komponentin "tänään" on selaimen
-    // oikea päivä — raja kuluvan kuun loppuun tekee oletuskaudesta aidosti tulevan.
-    const nyt = new Date();
-    const kuluvanKuunLoppu = new Date(Date.UTC(nyt.getUTCFullYear(), nyt.getUTCMonth() + 1, 0))
-      .toISOString()
-      .slice(0, 10);
+    // Tänään on 15.6.2026 (kiinnitaPaiva): raja kesäkuun loppuun tekee oletuskaudesta tulevan.
     await renderRoute('/alv', {
-      seed: { ...SEED, asetukset: { ...SEED.asetukset, AlvIlmoitettu: kuluvanKuunLoppu } },
+      seed: { ...SEED, asetukset: { ...SEED.asetukset, AlvIlmoitettu: '2026-06-30' } },
     });
     const kortti = await screen.findByLabelText('kausikortti');
     const nappi = await within(kortti).findByRole('button', { name: 'Tilitä' });

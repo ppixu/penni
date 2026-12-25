@@ -1,6 +1,7 @@
 import { useKpClient } from '@/app/KpClientProvider';
 import { avaimet, useInit } from '@/app/kysely';
 import { Button } from '@/components/ui/button';
+import { paikallinenTanaan } from '@/lib/tanaan';
 import {
   HenkilonRivit,
   type LomakeRivi,
@@ -53,7 +54,7 @@ const isoPaiva = (d: Date): IsoDate =>
 
 /** Oletukset: maksupäivä tänään, kausi kuluva kuukausi. */
 function oletusPaivat(): Pick<PalkkaAjoLuonnos, 'maksupaiva' | 'kausiAlkaa' | 'kausiLoppuu'> {
-  const nyt = new Date();
+  const nyt = new Date(`${paikallinenTanaan()}T00:00:00`);
   const alku = new Date(nyt.getFullYear(), nyt.getMonth(), 1);
   const loppu = new Date(nyt.getFullYear(), nyt.getMonth() + 1, 0);
   return { maksupaiva: isoPaiva(nyt), kausiAlkaa: isoPaiva(alku), kausiLoppuu: isoPaiva(loppu) };

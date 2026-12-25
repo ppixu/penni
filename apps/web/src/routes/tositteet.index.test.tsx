@@ -1,3 +1,4 @@
+import { kiinnitaPaiva } from '@/test/kiinnitaPaiva';
 import { renderRoute } from '@/test/renderRoute';
 import { valitseTilikausi } from '@/test/valitseTilikausi';
 import { lueListanJarjestys } from '@/tositteet/listanJarjestys';
@@ -5,6 +6,9 @@ import type { KpClient } from '@penni/asiakas';
 import { Euro } from '@penni/euro';
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+
+// Pikavalintojen merkinnät ja oletuskausi seuraavat tätä päivää.
+kiinnitaPaiva('2026-10-26');
 
 const SEED = {
   tilit: [
@@ -50,9 +54,11 @@ const painetutAikavalit = () =>
     pressed: true,
   });
 
-/** Q-nappi nimellä tai "(tämä neljännes)" -merkinnällä — merkintä riippuu ajopäivästä. */
+/** Q-nappi nimellä, mahdollisen "(tämä neljännes)"- tai "(ilmoittamatta)"-merkinnän kanssa. */
 const qNappi = (q: string) =>
-  screen.getByRole('button', { name: new RegExp(`^${q}( \\(tämä neljännes\\))?$`) });
+  screen.getByRole('button', {
+    name: new RegExp(`^${q}( \\((tämä neljännes|ilmoittamatta)\\))?$`),
+  });
 
 describe('Tositeselaus', () => {
   it('Q1–Q4 vaihtavat päivät ja suodattavat tositteet', async () => {
@@ -115,9 +121,7 @@ describe('Tositeselaus', () => {
     await waitFor(() => expect(screen.getByLabelText('tosite')).toBeInTheDocument());
   });
 
-  // Nämä testit eivät jäädytä kelloa: pikavalinnan puhdas laskenta on testattu erikseen
-  // (tositteet/pikavalinnat.test.ts). Kun tämä päivä ohittaa viimeisen tilikauden, valinta
-  // palautuu viimeiseen kauteen (2026) — siksi odotukset pitävät myös tulevaisuudessa.
+  // Pikavalinnan puhdas laskenta on testattu erikseen (tositteet/pikavalinnat.test.ts).
   async function selaus() {
     return renderRoute('/tositteet', {
       seed: SEED,
@@ -193,14 +197,31 @@ describe('Tositeselaus', () => {
     expect(screen.queryByText('50,00 €')).not.toBeInTheDocument();
   });
 
-  it('merkitsee neljänneksen, jonka alv:ta ei ole vielä ilmoitettu, eikä näytä erillistä Tämä neljännes -nappia', async () => {
-    // Q2 ilmoitettu: työn alla on Q3 riippumatta siitä, mikä kalenterineljännes on menossa.
-    await renderRoute('/tositteet', {
-      seed: { ...SEED, asetukset: { ...SEED.asetukset, AlvIlmoitettu: '2026-06-30' } },
+  describe('neljänneksen merkintä (tänään 26.10.2026)', () => {
+    const lista = (asetukset: Record<string, string>) =>
+      renderRoute('/tositteet', {
+        seed: { ...SEED, asetukset: { ...SEED.asetukset, ...asetukset } },
+      });
+    const NELJANNES = { AlvVelvollinen: 'true', AlvKausi: '3' };
+
+    it('päättynyt neljännes, jonka alv on ilmoittamatta, ei ole "tämä neljännes"', async () => {
+      await lista({ ...NELJANNES, AlvIlmoitettu: '2026-06-30' });
+      expect(await screen.findByRole('button', { name: 'Q3 (ilmoittamatta)' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Q4' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: /tämä neljännes/i })).not.toBeInTheDocument();
     });
-    expect(await screen.findByRole('button', { name: 'Q3 (tämä neljännes)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Q4' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Tämä neljännes/ })).not.toBeInTheDocument();
+
+    it('kun edelliset on ilmoitettu, merkitään kuluva neljännes', async () => {
+      await lista({ ...NELJANNES, AlvIlmoitettu: '2026-09-30' });
+      expect(await screen.findByRole('button', { name: 'Q4 (tämä neljännes)' })).toBeEnabled();
+      expect(screen.queryByRole('button', { name: /ilmoittamatta/ })).not.toBeInTheDocument();
+    });
+
+    it('ilman alv-velvollisuutta merkitään kuluva neljännes', async () => {
+      await lista({ AlvVelvollinen: 'false', AlvIlmoitettu: '2026-06-30' });
+      expect(await screen.findByRole('button', { name: 'Q4 (tämä neljännes)' })).toBeEnabled();
+      expect(screen.queryByRole('button', { name: /ilmoittamatta/ })).not.toBeInTheDocument();
+    });
   });
 
   it('kuukausittain alv:n ilmoittavalle näyttää kuukausirivin ja merkitsee työn alla olevan kuukauden', async () => {
@@ -222,8 +243,11 @@ describe('Tositeselaus', () => {
     await screen.findByText('250,00 €');
     const kuukaudet = screen.getByRole('group', { name: 'Kuukaudet' });
     expect(within(kuukaudet).getAllByRole('button')).toHaveLength(12);
-    // Elokuu ilmoitettu: työn alla on syyskuu riippumatta siitä, mikä kuukausi on menossa.
-    expect(within(kuukaudet).getByRole('button', { name: 'Syys (tämä kuukausi)' })).toBeEnabled();
+    // Elokuu ilmoitettu ja lokakuu menossa: syyskuu on päättynyt ilmoittamatta.
+    expect(
+      within(kuukaudet).getByRole('button', { name: 'Syyskuu (ilmoittamatta)' }),
+    ).toBeEnabled();
+    expect(within(kuukaudet).getByRole('button', { name: 'Loka' })).toBeEnabled();
     // Kuukausirivi korvaa erillisen Tämä kuukausi -napin.
     expect(screen.queryByRole('button', { name: 'Tämä kuukausi' })).not.toBeInTheDocument();
     await user.click(within(kuukaudet).getByRole('button', { name: 'Helmi' }));

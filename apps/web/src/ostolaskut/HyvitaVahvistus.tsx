@@ -1,5 +1,6 @@
 import { useTallennaHyvityslasku } from '@/app/kysely';
 import { Button } from '@/components/ui/button';
+import { paikallinenTanaan } from '@/lib/tanaan';
 
 /**
  * Hyvityslaskun vahvistusdialogi (TiliEditori-dialogimalli, ks. SuoritusDialog). Hyvitys on
@@ -19,7 +20,7 @@ export function HyvitaVahvistus({
   const { tallenna, virheviesti, tallentaa } = useTallennaHyvityslasku();
 
   async function lahetaHyvitys() {
-    const pvm = new Date().toISOString().slice(0, 10);
+    const pvm = paikallinenTanaan();
     const stored = await tallenna({ alkuperainenTosite: tosite, pvm });
     if (stored) onValmis();
   }
