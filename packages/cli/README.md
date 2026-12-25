@@ -464,12 +464,12 @@ Output (abridged):
 
 `saldot` and `kirjanpito` are `null` for the Tapahtumat export (no balances).
 
-**`--luonnokset`** creates draft vouchers (tila 50, no voucher number) for the rows the
-desktop view pre-selects — every row that is not already booked and not the owner's own
-money movement — exactly as its "Kirjaa valitut" does: with the suggested account, and for
-rows without a receipt the suggested VAT code (domestic VAT is split out of the gross amount,
-reverse-charge VAT is added on both sides); without a suggestion the engine's default
-account rules apply. Each created draft's id is on its row (`luonnos`) and in `luonnokset`;
+**`--luonnokset`** creates draft vouchers (tila 50, no voucher number) for every row that is
+not already booked and not the owner's own money movement, like "Luo luonnokset" in the desktop
+view: with the suggested account, and for rows without a receipt the suggested VAT code
+(domestic VAT is split out of the gross amount, reverse-charge VAT is added on both sides).
+Unlike the desktop view, which leaves a row without a suggested account unselected, the command
+falls back to the engine's default account rules, so check those drafts before booking them. Each created draft's id is on its row (`luonnos`) and in `luonnokset`;
 a row that fails (e.g. locked period) gets `virhe` and the others continue. The drafts are
 logged with the `--agentti` source. Running the command again finds the new drafts as booked.
 
