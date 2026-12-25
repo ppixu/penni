@@ -144,7 +144,7 @@ function Kojelauta() {
           </ul>
         )}
 
-        <div className="mb-5 grid grid-cols-4 gap-[10px]">
+        <div className="mb-5 grid grid-cols-4 gap-[10px] puhelin:grid-cols-2">
           <KpiKortti otsikko="Tilikauden tulos" arvo={tulos} positiivinenVihrea />
           <KpiKortti otsikko="Pankki" arvo={pankki} />
           <KpiKortti otsikko="Myyntisaatavat" arvo={saatavat} />
@@ -152,7 +152,7 @@ function Kojelauta() {
         </div>
 
         {virta && tileittain && (
-          <div className="mb-6 grid items-start gap-[10px] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <div className="mb-6 grid grid-cols-1 items-start gap-[10px] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <section
               aria-label="tulot ja kulut"
               className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-4"
@@ -181,7 +181,7 @@ function Kojelauta() {
           </div>
         )}
 
-        <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <div className="grid grid-cols-1 items-start gap-8 puhelin:[&>div]:overflow-x-auto lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
           <div>
             <h2 className={OTSIKKO}>Viimeisimmät tositteet</h2>
             {tositteet === undefined ? (

@@ -214,7 +214,7 @@ function AlvNaytto({
       <section aria-label="kausikortti" className="flex max-w-4xl flex-col print:max-w-none">
         {/* -top-5/-mt-5/pt-7: rivi ulottuu vierityssäiliön py-5-täytteeseen, jottei sisältö
             näy tarttuneen rivin yläpuolelta. */}
-        <div className="sticky -top-5 z-10 -mx-[22px] -mt-5 flex items-center gap-2 bg-[var(--bg-app)] px-[22px] pt-7 pb-2 print:hidden">
+        <div className="sticky -top-5 z-10 -mx-[22px] -mt-5 flex puhelin:flex-wrap items-center gap-2 bg-[var(--bg-app)] px-[22px] pt-7 pb-2 print:hidden">
           <Button
             variant="ghost"
             size="compact"

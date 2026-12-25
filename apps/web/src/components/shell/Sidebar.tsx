@@ -18,8 +18,9 @@ import {
   Table2,
   UserRound,
   Users,
+  X,
 } from 'lucide-react';
-import type { ComponentType } from 'react';
+import type { ComponentType, RefObject } from 'react';
 import { KirjanVaihto } from './KirjanVaihto.js';
 import { NavigointiNapit } from './NavigointiNapit.js';
 import { TilikausiValitsin } from './TilikausiValitsin.js';
@@ -97,7 +98,13 @@ const AKTIIVINEN = cn(
   'shadow-[0_0_0_1px_var(--border)]',
 );
 
-function NavLinkki({ kohta: { to, label, icon: Icon, paitsi, myos } }: { kohta: NavKohta }) {
+function NavLinkki({
+  kohta: { to, label, icon: Icon, paitsi, myos },
+  onSiirry,
+}: {
+  kohta: NavKohta;
+  onSiirry: () => void;
+}) {
   const polku = useRouterState({ select: (s) => s.location.pathname });
   const laji = useRouterState({ select: (s) => (s.location.search as { laji?: unknown }).laji });
   const poissa = paitsi?.({ polku, laji }) ?? false;
@@ -107,8 +114,10 @@ function NavLinkki({ kohta: { to, label, icon: Icon, paitsi, myos } }: { kohta: 
       // Routes other than '/' arrive in later sub-tiers; `to` is a plain string here so the
       // typed router does not reject not-yet-generated paths. Visual/active behavior is exact.
       to={to}
+      onClick={onSiirry}
       className={cn(
         'flex items-center gap-[9px] rounded-[8px] px-[10px] py-[7px] text-[12.5px] text-[var(--text-muted)] hover:bg-[var(--track)]',
+        'puhelin:py-[9px] puhelin:text-[14px]',
         mukana && AKTIIVINEN,
       )}
       {...(mukana ? { 'aria-current': 'page' as const } : {})}
@@ -134,10 +143,17 @@ function NavLinkki({ kohta: { to, label, icon: Icon, paitsi, myos } }: { kohta: 
 export function Sidebar({
   kirjanpito,
   palkat,
+  auki,
+  onSulje,
+  sulkunappi,
 }: {
   kirjanpito: string;
   /** Palkanmaksu on käytössä: näytetään Palkat-kohta. */
   palkat: boolean;
+  /** Puhelimen levyisellä näytöllä: palkki on avattu sisällön päälle. */
+  auki: boolean;
+  onSulje: () => void;
+  sulkunappi: RefObject<HTMLButtonElement | null>;
 }) {
   const kayttaja = useKayttaja();
   // Täsmäytys lukee tiedostoja levyltä työpöytäsillan kautta — piilossa pelkässä selaimessa
@@ -149,7 +165,14 @@ export function Sidebar({
     ...NAV_LOPPU,
   ];
   return (
-    <nav className="print:hidden flex w-[158px] shrink-0 flex-col gap-[3px] border-r border-[var(--border)] bg-[var(--bg-subtle)] px-[11px] py-4">
+    <nav
+      id="paavalikko"
+      className={cn(
+        'print:hidden flex w-[158px] shrink-0 flex-col gap-[3px] border-r border-[var(--border)] bg-[var(--bg-subtle)] px-[11px] py-4',
+        'puhelin:fixed puhelin:inset-y-0 puhelin:left-0 puhelin:z-40 puhelin:w-[280px] puhelin:overflow-y-auto puhelin:shadow-[var(--shadow-pop)]',
+        !auki && 'puhelin:hidden',
+      )}
+    >
       <div className="mx-[5px] mb-4 mt-[2px] flex items-center gap-[10px] text-[16px] font-bold tracking-[-0.3px]">
         <span className="relative h-8 w-8 shrink-0 overflow-hidden rounded-[7px]">
           {/* Rasteri eikä penni-icon.svg: SVG:n pinotut ekstruusiokerrokset sahaavat reunoja
@@ -163,21 +186,30 @@ export function Sidebar({
         </span>
         Penni
         {DEMO && <DemoTunnus />}
+        <button
+          ref={sulkunappi}
+          type="button"
+          aria-label="Sulje valikko"
+          onClick={onSulje}
+          className="ml-auto hidden h-9 w-9 items-center justify-center rounded-[8px] text-[var(--text-muted)] hover:bg-[var(--track)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] puhelin:flex"
+        >
+          <X className="h-5 w-5" aria-hidden />
+        </button>
       </div>
       <div className="mx-[3px] -mt-[6px] mb-3">
         <NavigointiNapit />
       </div>
       <TilikausiValitsin />
       {nav.map((kohta) => (
-        <NavLinkki key={kohta.to} kohta={kohta} />
+        <NavLinkki key={kohta.to} kohta={kohta} onSiirry={onSulje} />
       ))}
       <div className="mt-auto flex flex-col gap-[3px]">
         {NAV_ALA.map((kohta) => (
-          <NavLinkki key={kohta.to} kohta={kohta} />
+          <NavLinkki key={kohta.to} kohta={kohta} onSiirry={onSulje} />
         ))}
         <Erotin />
         {/* Demossa ei luoda uutta kirjaa: muistissa oleva demokirja palautetaan latauksella. */}
-        {DEMO ? <DemoMerkki /> : <NavLinkki kohta={UUSI_KIRJANPITO} />}
+        {DEMO ? <DemoMerkki /> : <NavLinkki kohta={UUSI_KIRJANPITO} onSiirry={onSulje} />}
         <Erotin />
         <KirjanVaihto kirjanpito={kirjanpito} />
       </div>

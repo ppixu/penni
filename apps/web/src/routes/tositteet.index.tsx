@@ -501,110 +501,115 @@ function Selaus() {
           </div>
         </div>
 
-        {kysely.isError ? (
-          <p role="alert">Tositteiden lataaminen epäonnistui. Kokeile uudelleen.</p>
-        ) : lataa ? (
-          <output className="block">Ladataan tositteita…</output>
-        ) : tyhja ? (
-          lahtevat && hakusana.trim() === '' && kumppani === undefined ? (
-            <div className="flex flex-col items-start gap-3">
-              <p className="text-[13.5px] text-[var(--text-muted)]">Ei lähteviä laskuluonnoksia.</p>
-              <Button variant="sec" asChild>
-                <Link to="/myyntilaskut/uusi">Luo lasku</Link>
-              </Button>
-            </div>
-          ) : rahavirta && !lahtevat && hakusana.trim() === '' && kumppani === undefined ? (
-            <div className="flex flex-col items-start gap-3">
+        {/* Puhelimella leveä taulukko vierii omassa laatikossaan, ei koko sivu. */}
+        <div className="puhelin:overflow-x-auto puhelin:[&>table]:min-w-[640px]">
+          {kysely.isError ? (
+            <p role="alert">Tositteiden lataaminen epäonnistui. Kokeile uudelleen.</p>
+          ) : lataa ? (
+            <output className="block">Ladataan tositteita…</output>
+          ) : tyhja ? (
+            lahtevat && hakusana.trim() === '' && kumppani === undefined ? (
+              <div className="flex flex-col items-start gap-3">
+                <p className="text-[13.5px] text-[var(--text-muted)]">
+                  Ei lähteviä laskuluonnoksia.
+                </p>
+                <Button variant="sec" asChild>
+                  <Link to="/myyntilaskut/uusi">Luo lasku</Link>
+                </Button>
+              </div>
+            ) : rahavirta && !lahtevat && hakusana.trim() === '' && kumppani === undefined ? (
+              <div className="flex flex-col items-start gap-3">
+                <p className="text-[13.5px] text-[var(--text-muted)]">
+                  {TYHJA_RAHAVIRTA[rahavirta].teksti}
+                </p>
+                <Button variant="sec" asChild>
+                  <Link to={rahavirta === 'tulot' ? '/myyntilaskut/uusi' : '/ostolaskut/uusi'}>
+                    {TYHJA_RAHAVIRTA[rahavirta].linkki}
+                  </Link>
+                </Button>
+              </div>
+            ) : (
               <p className="text-[13.5px] text-[var(--text-muted)]">
-                {TYHJA_RAHAVIRTA[rahavirta].teksti}
+                Ei tositteita valituilla ehdoilla.
               </p>
-              <Button variant="sec" asChild>
-                <Link to={rahavirta === 'tulot' ? '/myyntilaskut/uusi' : '/ostolaskut/uusi'}>
-                  {TYHJA_RAHAVIRTA[rahavirta].linkki}
-                </Link>
-              </Button>
-            </div>
+            )
+          ) : lahtevat ? (
+            <LahtevatTaulu rivit={lahtevatRivit} />
+          ) : rahavirta ? (
+            <RahavirtaTaulu
+              laji={rahavirta}
+              rivit={rivit}
+              lajittelu={rahavirtaLajittelu}
+              onLajittelu={vaihdaLajittelu}
+            />
           ) : (
-            <p className="text-[13.5px] text-[var(--text-muted)]">
-              Ei tositteita valituilla ehdoilla.
-            </p>
-          )
-        ) : lahtevat ? (
-          <LahtevatTaulu rivit={lahtevatRivit} />
-        ) : rahavirta ? (
-          <RahavirtaTaulu
-            laji={rahavirta}
-            rivit={rivit}
-            lajittelu={rahavirtaLajittelu}
-            onLajittelu={vaihdaLajittelu}
-          />
-        ) : (
-          <table className="w-full border-collapse text-[12.5px]">
-            <thead>
-              {table.getHeaderGroups().map((hg) => (
-                <tr key={hg.id}>
-                  {hg.headers.map((h) => {
-                    const kentta = h.column.id;
-                    if (!onLajittelukentta(kentta)) {
-                      return (
-                        <th key={h.id} className="px-[10px] pb-[7px]">
-                          {flexRender(h.column.columnDef.header, h.getContext())}
-                        </th>
-                      );
-                    }
-                    return (
-                      <LajiteltavaOtsikko
-                        key={h.id}
-                        aktiivinen={lajittelu.kentta === kentta}
-                        nouseva={lajittelu.suunta === 'nouseva'}
-                        saavutettavaNimi={`Lajittele ${KENTAN_NIMI_OMISTUSMUODOSSA[kentta]} mukaan`}
-                        oikealle={h.column.columnDef.meta?.oikealle}
-                        onLajittele={() => vaihdaLajittelu(seuraavaLajittelu(lajittelu, kentta))}
-                      >
-                        {flexRender(h.column.columnDef.header, h.getContext())}
-                      </LajiteltavaOtsikko>
-                    );
-                  })}
-                </tr>
-              ))}
-            </thead>
-            <tbody>
-              {table.getRowModel().rows.map((row) => {
-                const avaa = () =>
-                  navigate({
-                    to: '/tositteet/$id',
-                    params: { id: String(row.original.id) },
-                    state: LISTALTA,
-                  });
-                return (
-                  <tr
-                    key={row.id}
-                    onClick={avaa}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        avaa();
+            <table className="w-full border-collapse text-[12.5px]">
+              <thead>
+                {table.getHeaderGroups().map((hg) => (
+                  <tr key={hg.id}>
+                    {hg.headers.map((h) => {
+                      const kentta = h.column.id;
+                      if (!onLajittelukentta(kentta)) {
+                        return (
+                          <th key={h.id} className="px-[10px] pb-[7px]">
+                            {flexRender(h.column.columnDef.header, h.getContext())}
+                          </th>
+                        );
                       }
-                    }}
-                    tabIndex={0}
-                    className="cursor-pointer border-t border-[var(--border)] hover:bg-[var(--bg-subtle)]"
-                  >
-                    {row.getVisibleCells().map((cell) => (
-                      <td
-                        key={cell.id}
-                        className={`px-[10px] py-[9px] tabular-nums ${
-                          cell.column.columnDef.meta?.oikealle ? 'text-right' : ''
-                        }`}
-                      >
-                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                      </td>
-                    ))}
+                      return (
+                        <LajiteltavaOtsikko
+                          key={h.id}
+                          aktiivinen={lajittelu.kentta === kentta}
+                          nouseva={lajittelu.suunta === 'nouseva'}
+                          saavutettavaNimi={`Lajittele ${KENTAN_NIMI_OMISTUSMUODOSSA[kentta]} mukaan`}
+                          oikealle={h.column.columnDef.meta?.oikealle}
+                          onLajittele={() => vaihdaLajittelu(seuraavaLajittelu(lajittelu, kentta))}
+                        >
+                          {flexRender(h.column.columnDef.header, h.getContext())}
+                        </LajiteltavaOtsikko>
+                      );
+                    })}
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
+                ))}
+              </thead>
+              <tbody>
+                {table.getRowModel().rows.map((row) => {
+                  const avaa = () =>
+                    navigate({
+                      to: '/tositteet/$id',
+                      params: { id: String(row.original.id) },
+                      state: LISTALTA,
+                    });
+                  return (
+                    <tr
+                      key={row.id}
+                      onClick={avaa}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          avaa();
+                        }
+                      }}
+                      tabIndex={0}
+                      className="cursor-pointer border-t border-[var(--border)] hover:bg-[var(--bg-subtle)]"
+                    >
+                      {row.getVisibleCells().map((cell) => (
+                        <td
+                          key={cell.id}
+                          className={`px-[10px] py-[9px] tabular-nums ${
+                            cell.column.columnDef.meta?.oikealle ? 'text-right' : ''
+                          }`}
+                        >
+                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
       </section>
     </>
   );

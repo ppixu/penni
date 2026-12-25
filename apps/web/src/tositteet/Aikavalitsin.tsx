@@ -189,7 +189,7 @@ export function Segmentit<T extends string>({
   onValitse: (arvo: T) => void;
 }) {
   return (
-    <fieldset className="inline-flex w-fit gap-[2px] rounded-[9px] bg-[var(--track)] p-[3px]">
+    <fieldset className="inline-flex w-fit max-w-full gap-[2px] puhelin:flex-wrap rounded-[9px] bg-[var(--track)] p-[3px]">
       <legend className="sr-only">{otsikko}</legend>
       {vaihtoehdot.map((v) => (
         <button

@@ -41,7 +41,10 @@ export function KirjanVaihto({ kirjanpito }: { kirjanpito: string }) {
       if (juuri.current && !juuri.current.contains(e.target as Node)) setAuki(false);
     };
     const esc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setAuki(false);
+      if (e.key !== 'Escape') return;
+      // Käsitelty: puhelimen valikko (AppShell) jää auki tämän listan takana.
+      e.preventDefault();
+      setAuki(false);
     };
     document.addEventListener('mousedown', ulkopuolinen);
     document.addEventListener('keydown', esc);

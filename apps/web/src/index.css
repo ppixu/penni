@@ -1,6 +1,15 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* Puhelimen levyinen näyttö (alle Tailwindin md-rajan). Vain näytöllä: A4-tulosteen leveys jää
+   saman rajan alle, joten max-md muuttaisi myös tulosteita. Kojelauta, tositelista ja
+   sovelluskehys käyttävät tätä; sama raja on AppShellin LEVEA-vakiossa. */
+@custom-variant puhelin {
+  @media screen and (width < 48rem) {
+    @slot;
+  }
+}
+
 /* ---- Penni design tokens — style A "tyyni & minimalistinen" ----
    Raw values live here as CSS variables; @theme inline promotes them to
    Tailwind theme keys + utilities. Source: docs/design/ux-design.md §2 +
