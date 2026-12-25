@@ -1,3 +1,4 @@
+import { kiinnitaPaiva } from '@/test/kiinnitaPaiva';
 import { renderRoute } from '@/test/renderRoute';
 import { valitseTilikausi } from '@/test/valitseTilikausi';
 import { lueListanJarjestys } from '@/tositteet/listanJarjestys';
@@ -5,6 +6,9 @@ import type { KpClient } from '@penni/asiakas';
 import { Euro } from '@penni/euro';
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+
+// Pikavalintojen merkinnät ja oletuskausi seuraavat tätä päivää.
+kiinnitaPaiva('2026-10-26');
 
 const SEED = {
   tilit: [
@@ -115,9 +119,7 @@ describe('Tositeselaus', () => {
     await waitFor(() => expect(screen.getByLabelText('tosite')).toBeInTheDocument());
   });
 
-  // Nämä testit eivät jäädytä kelloa: pikavalinnan puhdas laskenta on testattu erikseen
-  // (tositteet/pikavalinnat.test.ts). Kun tämä päivä ohittaa viimeisen tilikauden, valinta
-  // palautuu viimeiseen kauteen (2026) — siksi odotukset pitävät myös tulevaisuudessa.
+  // Pikavalinnan puhdas laskenta on testattu erikseen (tositteet/pikavalinnat.test.ts).
   async function selaus() {
     return renderRoute('/tositteet', {
       seed: SEED,
