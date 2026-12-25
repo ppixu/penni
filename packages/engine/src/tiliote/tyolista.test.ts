@@ -11,6 +11,7 @@ import {
   liitaKuitti,
   poimiKirjatut,
   rakennaTyolista,
+  rivinTili,
   samannimiset,
   siirraPaivia,
 } from './tyolista.js';
@@ -96,8 +97,8 @@ describe('rakennaTyolista — jo kirjatut', () => {
 
 describe('rakennaTyolista — oma pääoma ei valikoidu automaattisesti', () => {
   it('omaPaaoma-rivi tulee valitsematta vaikka rinnakkainen kuittiPuuttuu-rivi tulee valittuna', () => {
-    // Yksi "Kirjaa valitut" -klikkaus ei saa kirjata omistajan yksityisottoa/-sijoitusta
-    // tavallisena menona/tulona piilossa olevasta ryhmästä — ks. task-7 katselmoinnin ruling.
+    // Yksi "Luo luonnokset" -klikkaus ei saa tehdä omistajan yksityisotosta/-sijoituksesta
+    // tavallista menoa/tuloa piilossa olevasta ryhmästä — ks. task-7 katselmoinnin ruling.
     const raporttiOmaPaaoma: TasmaysRaportti = {
       tapahtumat: [
         { tapahtuma: tapahtuma('2026-04-04', 'OMISTAJA OTTO', -50000), luokka: 'omaPaaoma' },
@@ -148,9 +149,87 @@ describe('poimiKirjatut', () => {
   });
 });
 
+describe('luonnos vai kirjattu tosite', () => {
+  const vienti = {
+    tili: 1910,
+    debet: 0,
+    kredit: 2000,
+    pvm: '2026-04-04',
+    alvKoodi: 0,
+    alvProsentti: 0,
+  };
+  const tositteet = [
+    { id: 7, tunniste: 0, sarja: '', tila: 50, pvm: '2026-04-04', viennit: [vienti] },
+    { id: 8, tunniste: 12, sarja: '', tila: 100, pvm: '2026-04-04', viennit: [vienti] },
+  ] as unknown as Parameters<typeof poimiKirjatut>[0];
+
+  it('merkitsee luonnoksen erikseen, tila pysyy joKirjattu-tilana', () => {
+    const rivit = rakennaTyolista(
+      raportti([tapahtuma('2026-04-04', 'PILVI', -2000), tapahtuma('2026-04-04', 'PILVI', -2000)]),
+      poimiKirjatut(tositteet, 1910),
+    );
+    expect(rivit[0]).toMatchObject({
+      tila: 'joKirjattu',
+      kirjattuTosite: 7,
+      kirjattuLuonnos: true,
+    });
+    expect(rivit[1]).toMatchObject({ tila: 'joKirjattu', kirjattuTosite: 8 });
+    expect(rivit[1]).not.toHaveProperty('kirjattuLuonnos');
+  });
+});
+
+describe('rivinTili — mille tilille rivi kirjataan ja mistä tili tuli', () => {
+  const saannot = [
+    { hae: 'kahvila', tili: 7800 },
+    { hae: 'anysphere', tili: 7690 },
+  ];
+  const rivi = (yli: Partial<TyolistaRivi>): TyolistaRivi => ({
+    ...kuititon('a', '2026-07-29', -1743),
+    ...yli,
+  });
+
+  it('ehdotuksen tili kertoo perusteensa', () => {
+    const perusteet = [
+      ['pankkinimi', 'historia'],
+      ['nimi', 'historia'],
+      ['omistaja', 'omistaja'],
+      ['alvvelka', 'alvvelka'],
+      ['vakioviite', 'vakioviite'],
+    ] as const;
+    for (const [peruste, lahde] of perusteet) {
+      const ehdotus = { tili: 6800, alvKoodi: 0, alvProsentti: 0, peruste };
+      expect(rivinTili(rivi({ tili: 6800, ehdotus }), saannot)).toEqual({ tili: 6800, lahde });
+    }
+  });
+
+  it('käsin vaihdettu tili on valittu ja voittaa säännön', () => {
+    const ehdotus = { tili: 6800, alvKoodi: 0, alvProsentti: 0, peruste: 'nimi' as const };
+    const t = tapahtuma('2026-07-29', 'KAHVILA', -500);
+    expect(rivinTili(rivi({ tapahtuma: t, tili: 7000, ehdotus }), saannot)).toEqual({
+      tili: 7000,
+      lahde: 'valittu',
+    });
+  });
+
+  it('myyjäsääntö osuu pankin nimeen (sääntö) tai vain kuitin myyjään (kuitti)', () => {
+    const t = tapahtuma('2026-07-29', 'Kahvila Oy', -500);
+    expect(rivinTili(rivi({ tapahtuma: t }), saannot)).toEqual({ tili: 7800, lahde: 'saanto' });
+    const k = kuitti('Anysphere, Inc.', 1743);
+    expect(rivinTili(rivi({ kuitti: k }), saannot)).toEqual({ tili: 7690, lahde: 'kuitti' });
+  });
+
+  it('ilman ehdotusta ja sääntöä tiliä ei ole; menosääntö ei koske tuloa', () => {
+    expect(rivinTili(rivi({}), saannot)).toBeUndefined();
+    const tulo = tapahtuma('2026-07-29', 'KAHVILA', 500);
+    expect(rivinTili(rivi({ tapahtuma: tulo }), saannot)).toBeUndefined();
+  });
+});
+
 describe('rakennaTyolista — kirjaushistorian ehdotus', () => {
   it('esitäyttää tilin ehdotuksesta, mutta ei jo kirjatulle riville', () => {
-    const kirjatut: KirjattuRivi[] = [{ pvm: '2026-04-04', maara: c(-2000), tunniste: '2026-1' }];
+    const kirjatut: KirjattuRivi[] = [
+      { pvm: '2026-04-04', maara: c(-2000), tunniste: '2026-1', tosite: 1 },
+    ];
     const ehdotus = { tili: 6800, alvKoodi: 25, alvProsentti: 25.5, peruste: 'nimi' as const };
     const rivit = rakennaTyolista(
       raportti([tapahtuma('2026-04-04', 'PILVI', -2000), tapahtuma('2026-05-04', 'PILVI', -2100)]),
@@ -172,7 +251,7 @@ describe('samannimiset ja asetaTiliSamannimisille', () => {
       tapahtuma('2026-06-01', 'PILVI OY', -1000),
       tapahtuma('2026-06-02', 'MUU', -1000),
     ]),
-    [{ pvm: '2026-06-01', maara: c(-1000), tunniste: '2026-9' }],
+    [{ pvm: '2026-06-01', maara: c(-1000), tunniste: '2026-9', tosite: 1 }],
   ).map((r, i) => (i === 0 ? { ...r, tili: 6800, valittu: false } : { ...r, valittu: false }));
 
   it('löytää kirjaamattomat samannimiset rivit eri tilillä', () => {

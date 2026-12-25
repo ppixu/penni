@@ -118,15 +118,17 @@ describe('useKirjaaRivit', () => {
     expect(tallennaLiite).not.toHaveBeenCalled();
   });
 
-  // Tosite on jo kirjassa, kun liite kaatuu: jos rivi raportoitaisiin ok:false, se jäisi
-  // valituksi ryhmäänsä ja seuraava "Kirjaa valitut" loisi saman tositteen toiseen kertaan.
+  // Luonnos on jo luotu, kun liite kaatuu: jos rivi raportoitaisiin ok:false, se jäisi
+  // valituksi ryhmäänsä ja seuraava "Luo luonnokset" loisi saman tositteen toiseen kertaan.
   it('raportoi rivin onnistuneeksi varoituksella kun vain liite epäonnistuu', async () => {
     const { luoTosite, tulokset } = await kirjaaKuitillinenLiiteHylaten();
     expect(luoTosite).toHaveBeenCalledTimes(1);
     expect(tulokset).toHaveLength(1);
     expect(tulokset[0]?.ok).toBe(true);
     expect(tulokset[0]?.tositeId).toBe(7);
-    expect(tulokset[0]?.varoitus).toContain('Levy on täynnä');
+    expect(tulokset[0]?.varoitus).toBe(
+      'Luonnos luotiin, mutta liite jäi tallentamatta: Levy on täynnä',
+    );
   });
 
   it('tallentaa käyttäjän riville lisäämät tiedostot tositteen liitteiksi', async () => {

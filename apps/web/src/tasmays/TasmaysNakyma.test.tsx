@@ -1,4 +1,5 @@
 import { renderRoute } from '@/test/renderRoute';
+import { lueTositeSuodattimet } from '@/tositteet/suodattimet';
 import type {
   CsvEsikatselu,
   CsvSarakkeet as CsvSarakejako,
@@ -14,6 +15,7 @@ import { TasmaysNakyma } from './TasmaysNakyma.js';
 
 afterEach(() => {
   window.penni = undefined;
+  window.localStorage.clear();
 });
 
 // Cents on brändätty tyyppi (@penni/euro); testien literaalit tarvitsevat pienen castin.
@@ -26,6 +28,15 @@ const SEED = {
   ],
   tilikaudet: [{ alkaa: '2026-01-01', loppuu: '2026-12-31' }],
   asetukset: { Nimi: 'Demo Oy' },
+};
+
+/** SEED + tallennettu myyjäsääntö: rivi saa tilinsä säännöstä ja tulee valituksi. */
+const SAANTO_SEED = {
+  ...SEED,
+  asetukset: {
+    ...SEED.asetukset,
+    TasmaysMenotiliSaannot: JSON.stringify([{ hae: 'pilvipalvelu', tili: 7690 }]),
+  },
 };
 
 function tapahtuma(pvm: string, nimi: string, maara: number): Tilitapahtuma {
@@ -98,7 +109,7 @@ describe('TasmaysNakyma', () => {
     };
     asetaSilta(luoSilta({ lueAineisto: vi.fn(async () => aineisto) }));
 
-    const { user } = await renderRoute('/tasmays', { seed: SEED });
+    const { user } = await renderRoute('/tasmays', { seed: SAANTO_SEED });
     await user.click(await screen.findByRole('button', { name: 'Valitse tiliote' }));
     await user.click(screen.getByRole('button', { name: 'Valitse kuittikansio' }));
 
@@ -161,11 +172,12 @@ describe('TasmaysNakyma', () => {
     await user.click(screen.getByRole('button', { name: 'Valitse kuittikansio' }));
 
     const tyolista = await screen.findByLabelText('työlista');
-    expect(within(tyolista).getByText('Jo kirjattu (1)')).toBeInTheDocument();
+    expect(within(tyolista).getByText('Luonnos tehty (1)')).toBeInTheDocument();
+    expect(within(tyolista).getByText('Jo kirjattu (0)')).toBeInTheDocument();
     expect(within(tyolista).getByText('Kuitti puuttuu (0)')).toBeInTheDocument();
   });
 
-  it('kirjaa valitut rivit luonnoksiksi ja siirtää ne Jo kirjattu -ryhmään', async () => {
+  it('luo valituista riveistä luonnokset ja siirtää ne Luonnos tehty -ryhmään', async () => {
     const aineisto: TasmaysAineisto = {
       tiliote: {
         tiedosto: '/tmp/tiliote.pdf',
@@ -187,18 +199,38 @@ describe('TasmaysNakyma', () => {
     };
     asetaSilta(luoSilta({ lueAineisto: vi.fn(async () => aineisto) }));
 
-    const { user } = await renderRoute('/tasmays', { seed: SEED });
+    const { user, client, router } = await renderRoute('/tasmays', { seed: SAANTO_SEED });
     await user.click(await screen.findByRole('button', { name: 'Valitse tiliote' }));
     await user.click(screen.getByRole('button', { name: 'Valitse kuittikansio' }));
 
     const tyolista = await screen.findByLabelText('työlista');
     await user.click(within(tyolista).getByRole('button', { name: 'Näytä' }));
+    expect(within(tyolista).getByText('7690 Ostot')).toBeInTheDocument();
+    expect(within(tyolista).getByText('sääntö')).toBeInTheDocument();
     // Täsmätty rivi on valmiiksi valittuna (rakennaTyolista: valittu = ei vielä kirjattu).
     expect(within(tyolista).getByRole('checkbox', { name: /PILVIPALVELU OY/i })).toBeChecked();
-    await user.click(screen.getByRole('button', { name: 'Kirjaa valitut (1)' }));
+    await user.click(screen.getByRole('button', { name: 'Luo luonnokset (1)' }));
 
-    expect(await within(tyolista).findByText('Jo kirjattu (1)')).toBeInTheDocument();
+    expect(await within(tyolista).findByText('Luonnos tehty (1)')).toBeInTheDocument();
+    expect(within(tyolista).getByText('Jo kirjattu (0)')).toBeInTheDocument();
     expect(within(tyolista).getByText('Valmiina kirjattavaksi (0)')).toBeInTheDocument();
+    const [luonnos] = await client.listaaTositteet({ bucket: 'luonnos' });
+    expect(luonnos?.viennit.find((v) => v.tili === 7690)?.debet).toBe(2500);
+
+    // Valmis rivi vie luonnokseen, eikä siitä voi tehdä toista luonnosta.
+    await user.click(within(tyolista).getAllByRole('button', { name: 'Näytä' })[0] as HTMLElement);
+    expect(within(tyolista).getByRole('link', { name: /^Avaa luonnos/ })).toHaveAttribute(
+      'href',
+      `/tositteet/${luonnos?.id}`,
+    );
+    expect(within(tyolista).getByRole('checkbox', { name: /PILVIPALVELU OY/i })).toBeDisabled();
+
+    expect(
+      screen.getByText(/1 luonnos luotu\. Se näkyy raporteissa vasta kirjattuna\./),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Näytä luonnokset' }));
+    expect(router.state.location.pathname).toBe('/tositteet');
+    expect(lueTositeSuodattimet().bucket).toBe('luonnos');
   });
 
   it('näyttää LukuVirhe-viestin ilman Electronin IPC-etuliitettä', async () => {
@@ -278,7 +310,7 @@ describe('TasmaysNakyma', () => {
     asetaSilta(luoSilta({ lueAineisto: vi.fn(async () => aineisto) }));
 
     const { user } = await renderRoute('/tasmays', {
-      seed: SEED,
+      seed: SAANTO_SEED,
       arrange: async (client) => {
         vi.spyOn(client, 'tallennaLiite').mockRejectedValue(new Error('Levy on täynnä'));
       },
@@ -288,14 +320,16 @@ describe('TasmaysNakyma', () => {
 
     const tyolista = await screen.findByLabelText('työlista');
     await user.click(within(tyolista).getAllByRole('button', { name: 'Näytä' })[0] as HTMLElement);
-    await user.click(screen.getByRole('button', { name: 'Kirjaa valitut (1)' }));
+    await user.click(screen.getByRole('button', { name: 'Luo luonnokset (1)' }));
 
-    // Tosite on kirjassa: rivi siirtyy Jo kirjattu -ryhmään eikä ole enää valittuna, joten
-    // seuraava klikkaus ei voi luoda samaa tositetta uudelleen. Liitteen virhe näkyy silti.
-    expect(await within(tyolista).findByText('Jo kirjattu (1)')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Kirjaa valitut (0)' })).toBeDisabled();
-    await user.click(within(tyolista).getAllByRole('button', { name: 'Näytä' })[0] as HTMLElement);
-    expect(within(tyolista).getByText(/liite jäi tallentamatta/i)).toBeInTheDocument();
+    // Luonnos on kirjassa: rivi siirtyy Luonnos tehty -ryhmään eikä ole enää valittuna, joten
+    // seuraava klikkaus ei voi luoda samaa tositetta uudelleen. Ryhmä avautuu, jotta liitteen
+    // virhe näkyy.
+    expect(await within(tyolista).findByText('Luonnos tehty (1)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Luo luonnokset (0)' })).toBeDisabled();
+    expect(
+      within(tyolista).getByText(/Luonnos luotiin, mutta liite jäi tallentamatta/),
+    ).toBeInTheDocument();
   });
 
   it('kertoo kun myyjäsäännön tallennus epäonnistuu eikä jätä valintaruutua valituksi', async () => {
@@ -353,7 +387,7 @@ describe('TasmaysNakyma', () => {
     };
     asetaSilta(luoSilta({ lueAineisto: vi.fn(async () => aineisto) }));
 
-    const { user } = await renderRoute('/tasmays', { seed: SEED });
+    const { user } = await renderRoute('/tasmays', { seed: SAANTO_SEED });
     await user.click(await screen.findByRole('button', { name: 'Valitse tiliote' }));
     await user.click(screen.getByRole('button', { name: 'Valitse kuittikansio' }));
 
@@ -515,6 +549,8 @@ describe('TasmaysNakyma', () => {
 
     const tyolista = await screen.findByLabelText('työlista');
     expect(await within(tyolista).findByText('Kuitti puuttuu (2)')).toBeInTheDocument();
+    expect(within(tyolista).getAllByText('7690 Ostot')).toHaveLength(2);
+    expect(within(tyolista).getAllByText('historiasta')).toHaveLength(2);
     await user.click(within(tyolista).getAllByText('PILVIPALVELU OY')[0] as HTMLElement);
     const rivinTiedot = screen.getByLabelText('rivin tiedot');
     expect(within(rivinTiedot).getByText(/Ehdotus kirjaushistoriasta/)).toHaveTextContent(
@@ -535,6 +571,126 @@ describe('TasmaysNakyma', () => {
     expect(
       within(rivinTiedot).queryByRole('button', { name: /samannimisille/ }),
     ).not.toBeInTheDocument();
+    expect(within(tyolista).getAllByText('6800 Muut kulut')).toHaveLength(2);
+    expect(within(tyolista).getAllByText('valittu')).toHaveLength(2);
+  });
+
+  it('rivi ilman ehdotusta pyytää tilin, ja valinta valitsee sen luonnosta varten', async () => {
+    const aineisto: TasmaysAineisto = {
+      tiliote: {
+        tiedosto: '/tmp/tiliote.pdf',
+        muoto: 'tapahtumat',
+        tapahtumat: [
+          tapahtuma('2026-06-02', 'PILVIPALVELU OY', -2500),
+          tapahtuma('2026-06-03', 'TUNTEMATON KAHVILA', -1500),
+        ],
+      },
+      kuitit: [],
+      lukematta: [],
+    };
+    asetaSilta(luoSilta({ lueAineisto: vi.fn(async () => aineisto) }));
+    const { user, client } = await renderRoute('/tasmays', {
+      seed: {
+        ...SAANTO_SEED,
+        tilit: [...SEED.tilit, { numero: 7800, tyyppi: 'D', nimi: { fi: 'Edustus' } }],
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Valitse tiliote' }));
+
+    const tyolista = await screen.findByLabelText('työlista');
+    expect(await within(tyolista).findByText('Valitse tili')).toBeInTheDocument();
+    const ruutu = within(tyolista).getByRole('checkbox', { name: /TUNTEMATON KAHVILA/ });
+    expect(ruutu).toBeDisabled();
+    expect(ruutu).not.toBeChecked();
+    expect(screen.getByText(/Tili puuttuu 1 riviltä/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Luo luonnokset (1)' })).toBeEnabled();
+
+    await user.click(within(tyolista).getByText('TUNTEMATON KAHVILA'));
+    await user.click(screen.getByRole('combobox', { name: 'Tili' }));
+    await user.keyboard('7800{Enter}');
+    expect(ruutu).toBeEnabled();
+    expect(ruutu).toBeChecked();
+    expect(within(tyolista).getByText('7800 Edustus')).toBeInTheDocument();
+    expect(within(tyolista).getByText('valittu')).toBeInTheDocument();
+    expect(screen.queryByText(/Tili puuttuu/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Luo luonnokset (2)' }));
+    expect(await within(tyolista).findByText('Luonnos tehty (2)')).toBeInTheDocument();
+    expect(
+      screen.getByText(/2 luonnosta luotu\. Ne näkyvät raporteissa vasta kirjattuina\./),
+    ).toBeInTheDocument();
+    const luonnokset = await client.listaaTositteet({ bucket: 'luonnos' });
+    expect(luonnokset.map((t) => t.viennit.find((v) => v.tili !== 1910)?.tili).sort()).toEqual([
+      7690, 7800,
+    ]);
+  });
+
+  it('kuitillinen rivi ilman tiliä näkyy heti, vaikka valmiit ovat muuten kasassa', async () => {
+    const aineisto: TasmaysAineisto = {
+      tiliote: {
+        tiedosto: '/tmp/tiliote.pdf',
+        muoto: 'tapahtumat',
+        tapahtumat: [tapahtuma('2026-06-03', 'TUNTEMATON KAHVILA', -1500)],
+      },
+      kuitit: [
+        kuitti('/tmp/kuitit/kahvila.pdf', {
+          valuutta: 'EUR',
+          myyja: 'Kahvila',
+          pvm: '2026-06-03',
+          bruttoSumma: c(1500),
+          alv: [],
+        }),
+      ],
+      lukematta: [],
+    };
+    asetaSilta(luoSilta({ lueAineisto: vi.fn(async () => aineisto) }));
+    const { user } = await renderRoute('/tasmays', { seed: SEED });
+    await user.click(await screen.findByRole('button', { name: 'Valitse tiliote' }));
+    const tyolista = await screen.findByLabelText('työlista');
+    expect(await within(tyolista).findByText('Valmiina kirjattavaksi (1)')).toBeInTheDocument();
+    expect(within(tyolista).getByText('Valitse tili')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Luo luonnokset (0)' })).toBeDisabled();
+  });
+
+  it('kirjattuun tositteeseen täsmäävä rivi on Jo kirjattu ja linkittää tositteeseen', async () => {
+    const aineisto: TasmaysAineisto = {
+      tiliote: {
+        tiedosto: '/tmp/tiliote.pdf',
+        muoto: 'tapahtumat',
+        tapahtumat: [tapahtuma('2026-06-03', 'JO KIRJATTU OY', -2500)],
+      },
+      kuitit: [],
+      lukematta: [],
+    };
+    asetaSilta(luoSilta({ lueAineisto: vi.fn(async () => aineisto) }));
+    let id = 0;
+    const { user } = await renderRoute('/tasmays', {
+      seed: SEED,
+      arrange: async (client) => {
+        const vienti = { pvm: '2026-06-03', alvKoodi: AlvKoodi.EIALV, alvProsentti: 0 };
+        const tosite = await client.luoTosite({
+          pvm: '2026-06-03',
+          tyyppi: TositeTyyppi.MENO,
+          tila: TositeTila.KIRJANPIDOSSA,
+          sarja: '',
+          viennit: [
+            { ...vienti, tili: 7690, debet: c(2500), kredit: c(0) },
+            { ...vienti, tili: 1910, debet: c(0), kredit: c(2500) },
+          ],
+        });
+        id = tosite.id;
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Valitse tiliote' }));
+    const tyolista = await screen.findByLabelText('työlista');
+    expect(await within(tyolista).findByText('Jo kirjattu (1)')).toBeInTheDocument();
+    expect(within(tyolista).getByText('Luonnos tehty (0)')).toBeInTheDocument();
+    await user.click(within(tyolista).getByRole('button', { name: 'Näytä' }));
+    expect(within(tyolista).getByRole('link', { name: /^Avaa tosite/ })).toHaveAttribute(
+      'href',
+      `/tositteet/${id}`,
+    );
+    expect(within(tyolista).queryByText('Valitse tili')).not.toBeInTheDocument();
   });
 });
 
@@ -559,17 +715,27 @@ describe('TasmaysNakyma — kuitin lisäys riville', () => {
   };
   const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 1]);
 
-  async function avaa() {
+  async function avaa(
+    seed: Omit<typeof SEED, 'asetukset'> & { asetukset: Record<string, string> } = SEED,
+  ) {
     asetaSilta(
       luoSilta({ lueAineisto: vi.fn(async () => AINEISTO), lueTiedosto: vi.fn(async () => PDF) }),
     );
-    const r = await renderRoute('/tasmays', { seed: SEED });
+    const r = await renderRoute('/tasmays', { seed });
     await r.user.click(await screen.findByRole('button', { name: 'Valitse tiliote' }));
     await r.user.click(screen.getByRole('button', { name: 'Valitse kuittikansio' }));
     const tyolista = await screen.findByLabelText('työlista');
     expect(within(tyolista).getByText('Kuitti puuttuu (1)')).toBeInTheDocument();
     await r.user.click(within(tyolista).getByText('CURSOR'));
     return { ...r, tyolista, rivinTiedot: screen.getByLabelText('rivin tiedot') };
+  }
+
+  async function valitseTili(
+    user: Awaited<ReturnType<typeof avaa>>['user'],
+    rivinTiedot: HTMLElement,
+  ) {
+    await user.click(within(rivinTiedot).getByRole('combobox', { name: 'Tili' }));
+    await user.keyboard('7690{Enter}');
   }
 
   it('liittää kuitin "kuitit ilman tapahtumaa" -listalta ja kirjaa sen liitteeksi', async () => {
@@ -581,8 +747,9 @@ describe('TasmaysNakyma — kuitin lisäys riville', () => {
     expect(within(rivinTiedot).getByText('cursor.pdf')).toBeInTheDocument();
     expect(within(rivinTiedot).getByText('Anysphere')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Kirjaa valitut (1)' }));
-    expect(await within(tyolista).findByText('Jo kirjattu (1)')).toBeInTheDocument();
+    await valitseTili(user, rivinTiedot);
+    await user.click(screen.getByRole('button', { name: 'Luo luonnokset (1)' }));
+    expect(await within(tyolista).findByText('Luonnos tehty (1)')).toBeInTheDocument();
     const [tosite] = await client.listaaTositteet({ bucket: 'luonnos' });
     expect(await client.haeLiitteet(tosite?.id ?? 0)).toEqual([
       expect.objectContaining({ nimi: 'cursor.pdf', tyyppi: 'application/pdf' }),
@@ -609,8 +776,9 @@ describe('TasmaysNakyma — kuitin lisäys riville', () => {
     expect(within(omat).getByText('oma.pdf')).toBeInTheDocument();
     expect(within(tyolista).getByText('Kuitti puuttuu (0)')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Kirjaa valitut (1)' }));
-    expect(await within(tyolista).findByText('Jo kirjattu (1)')).toBeInTheDocument();
+    await valitseTili(user, rivinTiedot);
+    await user.click(screen.getByRole('button', { name: 'Luo luonnokset (1)' }));
+    expect(await within(tyolista).findByText('Luonnos tehty (1)')).toBeInTheDocument();
     const [tosite] = await client.listaaTositteet({ bucket: 'luonnos' });
     expect(await client.haeLiitteet(tosite?.id ?? 0)).toEqual([
       expect.objectContaining({ nimi: 'oma.pdf' }),
@@ -619,9 +787,7 @@ describe('TasmaysNakyma — kuitin lisäys riville', () => {
 
   it('kirjaa käsin editorissa esitäytettynä ja palaa työlistaan', async () => {
     const { user, client, rivinTiedot } = await avaa();
-    const tiliValitsin = within(rivinTiedot).getByRole('combobox', { name: 'Tili' });
-    await user.click(tiliValitsin);
-    await user.keyboard('7690{Enter}');
+    await valitseTili(user, rivinTiedot);
     await user.click(within(rivinTiedot).getByRole('button', { name: /Liitä cursor\.pdf/ }));
     await user.click(within(rivinTiedot).getByRole('button', { name: 'Kirjaa käsin' }));
 
@@ -644,6 +810,32 @@ describe('TasmaysNakyma — kuitin lisäys riville', () => {
     expect(await client.haeLiitteet(tosite?.id ?? 0)).toEqual([
       expect.objectContaining({ nimi: 'cursor.pdf' }),
     ]);
+  });
+
+  it('käsinkirjaus ilman tiliä jättää tilin tyhjäksi oletustilin sijaan', async () => {
+    const { user, rivinTiedot } = await avaa();
+    await user.click(within(rivinTiedot).getByRole('button', { name: 'Kirjaa käsin' }));
+    expect(await screen.findByText('Kirjaa käsin · CURSOR')).toBeInTheDocument();
+    expect(screen.queryByDisplayValue(/7690/)).not.toBeInTheDocument();
+    expect(screen.getByDisplayValue(/1910/)).toBeInTheDocument();
+    expect(screen.getAllByDisplayValue('17,43')).toHaveLength(2);
+  });
+
+  it('säännöstä tuleva tili seuraa kuittia: liitos tuo sen, irrotus vie sen', async () => {
+    const { user, tyolista, rivinTiedot } = await avaa({
+      ...SEED,
+      asetukset: {
+        ...SEED.asetukset,
+        TasmaysMenotiliSaannot: JSON.stringify([{ hae: 'anysphere', tili: 7690 }]),
+      },
+    });
+    expect(within(tyolista).getByText('Valitse tili')).toBeInTheDocument();
+    await user.click(within(rivinTiedot).getByRole('button', { name: /Liitä cursor\.pdf/ }));
+    expect(screen.getByRole('button', { name: 'Luo luonnokset (1)' })).toBeEnabled();
+    expect(within(rivinTiedot).getByRole('combobox', { name: 'Tili' })).toHaveValue('7690 Ostot');
+    await user.click(within(rivinTiedot).getByRole('button', { name: 'Irrota kuitti' }));
+    expect(within(tyolista).getByText('Valitse tili')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Luo luonnokset (0)' })).toBeDisabled();
   });
 
   it('Takaisin palaa käsikirjauksesta työlistaan kirjaamatta', async () => {

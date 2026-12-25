@@ -1,8 +1,8 @@
 import { Button } from '@/components/ui/button';
 import { type TallennusTulos, TositeEditori } from '@/editori/TositeEditori';
-import { alustaTila } from '@/editori/reducer';
+import { alustaTila, uusiRivi } from '@/editori/reducer';
 import { tositeEditorille } from '@/editori/tositeEditorille';
-import type { TositeEditoriTila } from '@/editori/types';
+import type { TositeEditoriTila, VientiRivi } from '@/editori/types';
 import { useTositeTallennus } from '@/editori/useTositeTallennus';
 import { LiitePaneeli } from '@/liitteet/LiitePaneeli';
 import { type LadattavaLiite, LiitteidenLataus } from '@/liitteet/LiitteidenLataus';
@@ -17,14 +17,32 @@ import {
   type TyolistaRivi,
   riviTositteeksi,
 } from '@penni/engine';
-import { muotoileEuro, muotoilePvm } from '@penni/euro';
+import { Euro, muotoileEuro, muotoilePvm } from '@penni/euro';
 import { useEffect, useState } from 'react';
 import { annaTasmaysSilta } from './silta.js';
 import { mimetyyppi } from './useKirjaaRivit.js';
 
+/** Vastarivi ilman tiliä ja sen tasaava pankkirivi pankkitapahtuman summalla. */
+function rivitIlmanTilia(rivi: TyolistaRivi, pankkitili: number): VientiRivi[] {
+  const nolla = Euro.fromCents(0);
+  const summa = Euro.abs(rivi.tapahtuma.maara);
+  const meno = rivi.tapahtuma.maara < 0;
+  const alv = { alvKoodi: 0, alvProsentti: 0, bruttoSyotto: true };
+  return [
+    uusiRivi({ ...alv, debetSnt: meno ? summa : nolla, kreditSnt: meno ? nolla : summa }),
+    uusiRivi({
+      ...alv,
+      tili: pankkitili,
+      debetSnt: meno ? nolla : summa,
+      kreditSnt: meno ? summa : nolla,
+    }),
+  ];
+}
+
 /**
- * Editorin alkutila työlistariviltä: sama tositeehdotus kuin "Kirjaa valitut" tekisi
- * (riviTositteeksi) riveiksi purettuna. Jos ehdotusta ei voi rakentaa tai purkaa riveiksi,
+ * Editorin alkutila työlistariviltä: sama tositeehdotus kuin "Luo luonnokset" tekisi
+ * (riviTositteeksi) riveiksi purettuna. Rivi ilman tiliä avautuu summat täytettyinä ja vastatili
+ * tyhjänä, jottei oletustili päädy tositteelle huomaamatta. Jos ehdotusta ei voi rakentaa tai purkaa riveiksi,
  * esitäytetään vain päivä, tyyppi ja selite — tasaava pankkirivi syntyy editorissa Enterillä.
  */
 export function kasinAlkutila(
@@ -37,6 +55,10 @@ export function kasinAlkutila(
     tyyppi: rivi.tapahtuma.maara < 0 ? TositeTyyppi.MENO : TositeTyyppi.TULO,
     selite: rivi.kuitti?.kuitti.myyja ?? rivi.tapahtuma.nimi,
   };
+  if (rivi.tili === undefined)
+    return asetukset.pankkitili === undefined
+      ? perus
+      : { ...perus, rows: rivitIlmanTilia(rivi, asetukset.pankkitili) };
   try {
     const syote = riviTositteeksi(rivi, chart, asetukset);
     const tila = tositeEditorille({ ...syote, sarja: syote.sarja ?? '' }, chart, {
