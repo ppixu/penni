@@ -3,6 +3,7 @@ import { TopBar } from '@/components/shell/TopBar';
 import { Button } from '@/components/ui/button';
 import { SuoritusDialog } from '@/laskutus/SuoritusDialog';
 import { type LaskunTila, laskuTila } from '@/laskutus/laskuTila';
+import { paikallinenTanaan } from '@/lib/tanaan';
 import { EdellinenSeuraava, useLaskuNaapurit } from '@/tositteet/EdellinenSeuraava.js';
 import { lataaKartta, nimi, tiliAsetuksesta } from '@penni/engine';
 import { Euro, muotoileEuro, muotoilePvm } from '@penni/euro';
@@ -63,7 +64,7 @@ export function OstolaskuDetalji({ id }: { id: number }) {
 
   const kartta = lataaKartta(init.tilit);
   const oletusRahatili = tiliAsetuksesta(init.asetukset, 'LaskuMaksutili');
-  const tanaan = new Date().toISOString().slice(0, 10);
+  const tanaan = paikallinenTanaan();
   const tila = laskuTila(rivi, tanaan);
   const maksettu = Euro.sub(rivi.summa, rivi.avoin);
   const tilaLuokka =

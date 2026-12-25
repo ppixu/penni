@@ -13,7 +13,7 @@ function UusiLasku() {
   if (!init) return <p className="px-[22px] py-5 text-[var(--text-muted)]">Ladataan…</p>;
 
   // Laskupvm-oletus: tänään puristettuna aktiiviseen tilikauteen (editori-sääntö,
-  // tositteet.uusi.tsx:22-28), ettei moottori heitä EITILIKAUTTA. new Date() kelpaa
+  // tositteet.uusi.tsx:22-28), ettei moottori heitä EITILIKAUTTA. Selaimen päivä kelpaa
   // UI-oletukseksi (ei rahaa eikä auditointikelloa); käyttäjä voi vaihtaa.
   const kausi = init.tilikaudet.at(-1);
   const tanaan = paikallinenTanaan();

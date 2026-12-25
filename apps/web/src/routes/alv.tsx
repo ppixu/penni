@@ -19,6 +19,7 @@ import {
 import { useAlvErittely, useAlvLaskelma, useEuMyynti, useInit, useTositteet } from '@/app/kysely';
 import { TopBar } from '@/components/shell/TopBar';
 import { Button } from '@/components/ui/button';
+import { paikallinenTanaan } from '@/lib/tanaan';
 import { useValittuTilikausi } from '@/tilikausi/valittuTilikausi';
 import {
   type EuMyyntiYhteenveto,
@@ -188,8 +189,8 @@ function AlvNaytto({
   // Näytetyn kauden oma pituus (historia: pituus voi vaihtua vuosien välillä).
   const kausiKk = kausiKkPaivalle(historia, kausi.alkupvm);
 
-  // Selainpäivä: vain UI-säännöt (kesken-vihje, eräpäivän väri) — ei rahaa (Kellohuomio).
-  const tanaan = new Date().toISOString().slice(0, 10);
+  // Sovelluksen päivä: vain UI-säännöt (kesken-vihje, eräpäivän väri) — ei rahaa (Kellohuomio).
+  const tanaan = paikallinenTanaan();
   const ilmoitettu = ilmoitettuAsti !== undefined && kausi.alkupvm <= ilmoitettuAsti;
   const kesken = kausi.loppupvm > tanaan;
   const maksuperusteinen = onkoMaksuperusteinenAlv(asetukset, kausi.loppupvm);

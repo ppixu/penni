@@ -5,6 +5,7 @@ import { TositeTyyppiIkoni } from '@/components/TositeTyyppiIkoni';
 import { TopBar } from '@/components/shell/TopBar';
 import { Button } from '@/components/ui/button';
 import { LahtevatTaulu } from '@/laskutus/LahtevatTaulu';
+import { paikallinenTanaan } from '@/lib/tanaan';
 import { tositeTyyppiLabel, tositteenSumma } from '@/lib/tosite';
 import { ONKO_LASKU, RahavirtaTaulu } from '@/rahavirta/RahavirtaTaulu';
 import {
@@ -312,7 +313,7 @@ function Selaus() {
     ...(hakuvali.loppupvm ? { loppupvm: hakuvali.loppupvm } : {}),
   };
   // "Tänään" erääntymiselle luetaan renderöintihetkellä (UI-suodatin, ei rahaa).
-  const tanaan = new Date().toISOString().slice(0, 10);
+  const tanaan = paikallinenTanaan();
   const rahavirtaSuodatin: RahavirtaSuodatin = {
     ...rajaus,
     ...(muisti.maksutila === 'avoimet' ? { avoin: true } : {}),

@@ -1,6 +1,8 @@
 import { alvKausiPaivalle, kausiKkPaivalle, verokausiHistoria } from '@/alv/alvKaudet';
 import { type Asetukset, type IsoDate, type Tilikausi, onkoAlvVelvollinen } from '@penni/engine';
 
+export { paikallinenTanaan } from '@/lib/tanaan';
+
 /** Suljettu päiväväli tositehaun rajaukseen; tyhjä merkkijono = ei rajausta. */
 export interface Paivavali {
   alkupvm: string;
@@ -58,12 +60,6 @@ export const KUUKAUSIVALINNAT: readonly { tunnus: Kuukausi; label: string }[] = 
 
 /** Selaus avautuu tähän: koko valittu tilikausi. */
 export const OLETUSVALINTA: PikavalinnanTunnus = 'tilikausi';
-
-/** Tämä päivä paikallisena ISO-päivänä (pikavalinnat seuraavat käyttäjän kalenteria, ei UTC:tä). */
-export function paikallinenTanaan(): string {
-  const nyt = new Date();
-  return `${nyt.getFullYear()}-${String(nyt.getMonth() + 1).padStart(2, '0')}-${String(nyt.getDate()).padStart(2, '0')}`;
-}
 
 function puraIso(iso: string): { v: number; k: number } {
   return { v: Number(iso.slice(0, 4)), k: Number(iso.slice(5, 7)) };

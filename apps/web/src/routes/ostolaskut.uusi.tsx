@@ -1,4 +1,5 @@
 import { useInit } from '@/app/kysely';
+import { paikallinenTanaan } from '@/lib/tanaan';
 import { OstolaskuLomake } from '@/ostolaskut/OstolaskuLomake';
 import { asetusPaalla } from '@penni/engine';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
@@ -14,7 +15,7 @@ function UusiOstolasku() {
   // Laskupvm-oletus: tänään puristettuna aktiiviseen tilikauteen (sama sääntö kuin
   // myyntilaskun reitillä), ettei moottori heitä EITILIKAUTTA.
   const kausi = init.tilikaudet.at(-1);
-  const tanaan = new Date().toISOString().slice(0, 10);
+  const tanaan = paikallinenTanaan();
   const alkupaiva = kausi
     ? tanaan >= kausi.alkaa && tanaan <= kausi.loppuu
       ? tanaan
