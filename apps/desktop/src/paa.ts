@@ -21,6 +21,7 @@ import { NAVIGOINTI_KANAVA, appKomentoKuuntelija, navigointiPaatos } from './nav
 import { rekisteroiSuodattimet } from './suodatinSilta.js';
 import { rekisteroiTasmays } from './tasmaysSilta.js';
 import { rekisteroiTuonti } from './tuontiSilta.js';
+import { luoUusiKirja } from './uusiKirja.js';
 import { rakennaValikko } from './valikko.js';
 import {
   kasinOtettavanNimi,
@@ -142,7 +143,7 @@ function kansioSallittu(polku: string): boolean {
 }
 
 async function avaaKirja(polku: string): Promise<void> {
-  // Kaikki kirjan avaukset (dialogi, uusi kirja, viimeisimmät, Finder, tuonti) kulkevat tästä:
+  // Kaikki kirjan avaukset (dialogi, velhon uusi kirja, viimeisimmät, Finder, tuonti) kulkevat tästä:
   // kansiolupa ensin, jotta peruutus ei muuta mitään — ei edes keskeytä käynnissä olevaa kyselyä.
   await varmistaKansio(polku);
   // Käynnissä oleva kysely ei saa koskaan koskea suljettuun SQLite-kahvaan.
@@ -230,6 +231,13 @@ function rekisteroiKasittelijat(): void {
       asetukset.poistaViimeisin(polku);
       paivitaValikko();
     },
+    luoKirja: (syote) =>
+      luoUusiKirja(syote, {
+        dialogi: dialog,
+        varmistaKansio,
+        avoinKirja: () => hallinta.nykyinen()?.polku ?? null,
+        avaaKirja,
+      }),
   });
   // asetukset alustetaan vasta kaynnista():ssa, siksi getter.
   rekisteroiMalli({ annaOsoite, asetukset: () => asetukset });
@@ -314,14 +322,13 @@ async function avaaAlkukirja(): Promise<void> {
   await avaaKirja(oletusKirja());
 }
 
+/** Avaa velhon avoimen kirjan ikkunaan; tiedosto syntyy vasta velhon lopussa (uusiKirja.ts). */
 async function uusiKirja(): Promise<void> {
-  const valinta = await dialog.showSaveDialog({
-    title: 'Uusi kirjanpito',
-    defaultPath: 'kirjanpito.penni',
-    filters: [{ name: 'Penni-kirjanpito', extensions: ['penni'] }],
-  });
-  if (valinta.canceled || !valinta.filePath) return;
-  await avaaKirja(valinta.filePath);
+  const istunto = hallinta.nykyinen();
+  if (!istunto) return;
+  if (!ikkuna) luoIkkuna();
+  await lataa(`${istunto.osoite}/uusikirjanpito`);
+  paivitaIkkuna();
 }
 
 async function valitseJaAvaa(): Promise<void> {

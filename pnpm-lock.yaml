@@ -23,6 +23,9 @@ importers:
       '@penni/asiakas':
         specifier: workspace:*
         version: link:../../packages/asiakas
+      '@penni/charts':
+        specifier: workspace:*
+        version: link:../../packages/charts
       '@penni/engine':
         specifier: workspace:*
         version: link:../../packages/engine
@@ -369,10 +372,11 @@ importers:
         version: 2.1.9(@types/node@26.0.1)(jsdom@25.0.1)(lightningcss@1.32.0)
 
   packages/charts:
-    devDependencies:
+    dependencies:
       '@penni/engine':
         specifier: workspace:*
         version: link:../engine
+    devDependencies:
       typescript:
         specifier: ^5.7.2
         version: 5.9.3

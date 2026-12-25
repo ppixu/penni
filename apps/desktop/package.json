@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@penni/asiakas": "workspace:*",
+    "@penni/charts": "workspace:*",
     "@penni/engine": "workspace:*",
     "@penni/kysy": "workspace:*",
     "@penni/luku": "workspace:*",

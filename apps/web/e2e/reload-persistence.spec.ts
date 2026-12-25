@@ -16,9 +16,10 @@ import { expect, test } from '@playwright/test';
 test('paikallinen kirjanpito säilyy sivun uudelleenlatauksessa', async ({ page }) => {
   const nimi = `E2E-${Date.now()}`;
 
-  // 1. Avaa uuden kirjanpidon velho ja täytä vaihe 1 (nimi + yritysmuoto oletuksena).
+  // 1. Avaa uuden kirjanpidon velho ja täytä vaihe 1 (nimi + yritysmuoto).
   await page.goto('/uusikirjanpito');
   await page.getByLabel('Organisaation nimi').fill(nimi);
+  await page.getByLabel('Yritysmuoto').selectOption('oy');
   await page.getByRole('button', { name: 'Seuraava' }).click();
 
   // 2. Vaihe 2: tilikartta (yritys esivalittuna) → seuraava.

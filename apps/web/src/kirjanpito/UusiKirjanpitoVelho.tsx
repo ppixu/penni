@@ -1,24 +1,20 @@
-import { useAsetaKirjanpito } from '@/app/KpClientProvider';
-import { OLETUS_SYOTE } from '@/client/luoSiemen';
+import { useAsetaKirjanpito, useKpClient } from '@/app/KpClientProvider';
+import { useInit } from '@/app/kysely';
+import { kelvollinenKausi } from '@/client/luoSiemen';
 import { luoOpfsKirjanpito } from '@/client/makeClient';
 import { TopBar } from '@/components/shell/TopBar';
 import { Button } from '@/components/ui/button';
+import { annaKirjatSilta } from '@/kirjat/silta';
+import { siivoaIpcVirhe } from '@/tasmays/ipcVirhe';
+import { onkoTyopoyta } from '@/tuonti/silta';
 import { oletusAsetukset } from '@penni/charts';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
+import { onkoTositteita } from './onkoTositteita.js';
 
 const MUODOT = Object.entries(oletusAsetukset.muodot as Record<string, { fi?: string }>).map(
   ([koodi, nimet]) => ({ koodi, nimi: nimet.fi ?? koodi }),
 );
-
-/** True if loppuu is after alkaa and within 18 months. Pure ISO-string + integer-month math. */
-function kelvollinenKausi(alkaa: string, loppuu: string): boolean {
-  if (!alkaa || !loppuu || loppuu <= alkaa) return false;
-  const [av, ak] = [Number(alkaa.slice(0, 4)), Number(alkaa.slice(5, 7))];
-  const [lv, lk] = [Number(loppuu.slice(0, 4)), Number(loppuu.slice(5, 7))];
-  const kuukaudet = (lv - av) * 12 + (lk - ak); // whole-month span
-  return kuukaudet < 18 || (kuukaudet === 18 && Number(loppuu.slice(8, 10)) === 1);
-}
 
 const LK_LUOKKA =
   'rounded-[var(--radius-input)] border border-[var(--border-strong)] px-[10px] py-2 text-[13px]';
@@ -27,10 +23,12 @@ const LABEL_LUOKKA =
 
 export function UusiKirjanpitoVelho() {
   const navigate = useNavigate();
+  const client = useKpClient();
+  const { data: init } = useInit();
   const asetaKirjanpito = useAsetaKirjanpito();
   const [vaihe, setVaihe] = useState(1);
   const [nimi, setNimi] = useState('');
-  const [muoto, setMuoto] = useState(OLETUS_SYOTE.muoto);
+  const [muoto, setMuoto] = useState('');
   const [alv, setAlv] = useState(false);
   const tanaVuosi = new Date().getFullYear();
   const [alkaa, setAlkaa] = useState(`${tanaVuosi}-01-01`);
@@ -38,17 +36,42 @@ export function UusiKirjanpitoVelho() {
 
   const kausiOk = kelvollinenKausi(alkaa, loppuu);
 
-  async function valmis() {
-    // Pudota+rakenna+siemennä ainoa OPFS-kanta → uusi kirjanpito säilyy myös sivun uudelleenlatauksessa.
-    const client = await luoOpfsKirjanpito({
-      nimi,
+  const [luodaan, setLuodaan] = useState(false);
+  const [vahvista, setVahvista] = useState(false);
+  const [virhe, setVirhe] = useState<string | null>(null);
+
+  async function valmis(korvaaminenVahvistettu: boolean) {
+    setLuodaan(true);
+    setVahvista(false);
+    setVirhe(null);
+    const syote = {
+      nimi: nimi.trim(),
       muoto,
       alvVelvollinen: alv,
       kausiAlkaa: alkaa,
       kausiLoppuu: loppuu,
-    });
-    asetaKirjanpito(client);
-    void navigate({ to: '/' });
+    };
+    try {
+      if (onkoTyopoyta()) {
+        // Pääprosessi kysyy tallennuspaikan ja lataa ikkunaan uuden kirjan. Jos lupaus ratkeaa
+        // tämän sivun ollessa yhä auki, käyttäjä perui dialogin: velho jää ennalleen.
+        await annaKirjatSilta().luoKirja(syote);
+        return;
+      }
+      // Selaimessa on yksi kirja, jonka uusi korvaa. Tarkistetaan suoraan kirjasta juuri ennen
+      // luontia, ei kyselyvälimuistista.
+      if (!korvaaminenVahvistettu && (await onkoTositteita(client))) {
+        setVahvista(true);
+        return;
+      }
+      // Pudota+rakenna+siemennä ainoa OPFS-kanta → uusi kirjanpito säilyy myös sivun uudelleenlatauksessa.
+      asetaKirjanpito(await luoOpfsKirjanpito(syote));
+      void navigate({ to: '/' });
+    } catch (e) {
+      setVirhe(siivoaIpcVirhe(e instanceof Error ? e.message : String(e)));
+    } finally {
+      setLuodaan(false);
+    }
   }
 
   return (
@@ -78,6 +101,9 @@ export function UusiKirjanpitoVelho() {
                 onChange={(e) => setMuoto(e.target.value)}
                 className={LK_LUOKKA}
               >
+                <option value="" disabled>
+                  Valitse yritysmuoto
+                </option>
                 {MUODOT.map((m) => (
                   <option key={m.koodi} value={m.koodi}>
                     {m.nimi}
@@ -90,7 +116,11 @@ export function UusiKirjanpitoVelho() {
               Arvonlisäverovelvollinen
             </label>
             <div>
-              <Button type="button" disabled={nimi.trim() === ''} onClick={() => setVaihe(2)}>
+              <Button
+                type="button"
+                disabled={nimi.trim() === '' || muoto === ''}
+                onClick={() => setVaihe(2)}
+              >
                 Seuraava
               </Button>
             </div>
@@ -158,14 +188,49 @@ export function UusiKirjanpitoVelho() {
                 Tilikauden tulee päättyä alkamisen jälkeen ja kestää enintään 18 kuukautta.
               </p>
             )}
-            <div className="flex gap-2">
-              <Button variant="sec" type="button" onClick={() => setVaihe(2)}>
-                Takaisin
-              </Button>
-              <Button type="button" disabled={!kausiOk} onClick={valmis}>
-                Luo kirjanpito
-              </Button>
-            </div>
+            {virhe && (
+              <p role="alert" className="text-[12.5px] text-[var(--danger)]">
+                {virhe}
+              </p>
+            )}
+            {vahvista ? (
+              <div
+                role="alertdialog"
+                aria-labelledby="korvaa-otsikko"
+                aria-describedby="korvaa-teksti"
+                className="flex flex-col gap-3 rounded-[var(--radius-card)] border border-[var(--danger)] bg-[var(--danger-soft)] px-4 py-3 text-[12.5px]"
+              >
+                <h2 id="korvaa-otsikko" className="font-semibold text-[var(--danger)]">
+                  Nykyinen kirjanpito poistetaan
+                </h2>
+                <p id="korvaa-teksti">
+                  Selaimessa on yksi kirjanpito kerrallaan. Uusi kirjanpito korvaa nykyisen
+                  kirjanpidon{init?.asetukset.Nimi ? ` ”${init.asetukset.Nimi}”` : ''} ja kaikki sen
+                  tositteet. Poistettua ei voi palauttaa.
+                </p>
+                <div className="flex gap-2">
+                  <Button variant="sec" type="button" autoFocus onClick={() => setVahvista(false)}>
+                    Peruuta
+                  </Button>
+                  <Button type="button" disabled={!kausiOk} onClick={() => void valmis(true)}>
+                    Korvaa nykyinen kirjanpito
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <Button variant="sec" type="button" disabled={luodaan} onClick={() => setVaihe(2)}>
+                  Takaisin
+                </Button>
+                <Button
+                  type="button"
+                  disabled={!kausiOk || luodaan}
+                  onClick={() => void valmis(false)}
+                >
+                  Luo kirjanpito
+                </Button>
+              </div>
+            )}
           </div>
         )}
       </section>

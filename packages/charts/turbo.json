@@ -2,6 +2,7 @@
   "$schema": "https://turbo.build/schema.json",
   "extends": ["//"],
   "tasks": {
-    "build": { "outputs": [] }
+    "build": { "inputs": ["$TURBO_DEFAULT$", "../../charts/penni/**"] },
+    "test": { "inputs": ["$TURBO_DEFAULT$", "../../charts/penni/**"] }
   }
 }
