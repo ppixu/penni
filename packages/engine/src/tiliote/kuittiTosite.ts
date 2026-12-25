@@ -63,7 +63,11 @@ export function paatteleMenotili(
 ): number | undefined {
   if (myyja !== undefined) {
     const nimi = normalisoiNimi(myyja);
-    for (const s of saannot) if (nimi.includes(s.hae)) return s.tili;
+    for (const s of saannot) {
+      // Sääntö tallennetaan pienaakkosin mutta välimerkit ja ääkköset säilyttäen ("k-market").
+      const hae = normalisoiNimi(s.hae);
+      if (hae !== '' && nimi.includes(hae)) return s.tili;
+    }
   }
   return oletus;
 }

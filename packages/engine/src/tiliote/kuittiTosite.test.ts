@@ -181,6 +181,21 @@ describe('luoTositeMatchista', () => {
 });
 
 describe('paatteleMenotili', () => {
+  it('vertaa myös säännön hakusanaa normalisoituna: välimerkit ja ääkköset eivät estä osumaa', () => {
+    const saannot = [
+      { hae: 'k-market', tili: 7100 },
+      { hae: 'pyörähuolto', tili: 7200 },
+    ];
+    expect(paatteleMenotili('K-MARKET ESIMERKKI', saannot, undefined)).toBe(7100);
+    expect(paatteleMenotili('PYÖRÄHUOLTO OY', saannot, undefined)).toBe(7200);
+  });
+
+  it('pelkistä välimerkeistä koostuva sääntö ei osu mihinkään', () => {
+    expect(paatteleMenotili('Mikä tahansa Oy', [{ hae: '--', tili: 7100 }], undefined)).toBe(
+      undefined,
+    );
+  });
+
   const SAANNOT = [
     { hae: 'github', tili: 7570 },
     { hae: 'cursor', tili: 7570 },

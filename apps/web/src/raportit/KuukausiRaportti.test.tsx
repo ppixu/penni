@@ -139,7 +139,7 @@ describe('yhdistaKuukaudet', () => {
   });
 
   it('sovelletaan Kitsaksen näyttösäännöt kerran kuukausien yli', () => {
-    const laji = (l: RaporttiRivi['kaavaLaji']) => ({ kaavaLaji: l });
+    const laji = (l: NonNullable<RaporttiRivi['kaavaLaji']>) => ({ kaavaLaji: l });
     // Rivit: 0 Tuotto, 1 '=' välisumma, 2 Avustukset (88 *), 3 '=' Tulos, 4 Tyhjä (ei koskaan).
     const kk = (avustus: number | null) => {
       const r: RaporttiRivi[] = [

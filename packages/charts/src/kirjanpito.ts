@@ -55,13 +55,17 @@ export const OLETUS_SYOTE: KirjanpitoSyote = {
   kausiLoppuu: '2026-12-31',
 };
 
-/** True if loppuu is after alkaa and within 18 months. Pure ISO-string + integer-month math. */
+/**
+ * Tilikausi päättyy alkamisensa jälkeen ja kestää enintään 18 kuukautta (KPL 1:4): viimeinen
+ * päivä on ennen päivää, joka on 18 kuukautta alusta. Pelkkää ISO-merkkijonojen vertailua, joten
+ * olematon raja (31.2.) käy sellaisenaan.
+ */
 export function kelvollinenKausi(alkaa: string, loppuu: string): boolean {
   if (!alkaa || !loppuu || loppuu <= alkaa) return false;
-  const [av, ak] = [Number(alkaa.slice(0, 4)), Number(alkaa.slice(5, 7))];
-  const [lv, lk] = [Number(loppuu.slice(0, 4)), Number(loppuu.slice(5, 7))];
-  const kuukaudet = (lv - av) * 12 + (lk - ak); // whole-month span
-  return kuukaudet < 18 || (kuukaudet === 18 && Number(loppuu.slice(8, 10)) === 1);
+  const kuukausi = Number(alkaa.slice(5, 7)) - 1 + 18;
+  const vuosi = Number(alkaa.slice(0, 4)) + Math.floor(kuukausi / 12);
+  const raja = `${vuosi}-${String((kuukausi % 12) + 1).padStart(2, '0')}${alkaa.slice(7)}`;
+  return loppuu < raja;
 }
 
 /** Onko arvo kalenterissa oleva päivä muodossa VVVV-KK-PP. */

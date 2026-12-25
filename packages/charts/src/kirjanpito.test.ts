@@ -56,6 +56,10 @@ describe('varmistaKirjanpitoSyote', () => {
 
 it('kelvollinenKausi sallii enintään 18 kuukautta', () => {
   expect(kelvollinenKausi('2026-01-01', '2027-06-30')).toBe(true);
+  expect(kelvollinenKausi('2026-01-01', '2027-07-01')).toBe(false);
+  expect(kelvollinenKausi('2026-01-15', '2027-07-14')).toBe(true);
+  expect(kelvollinenKausi('2026-01-15', '2027-07-15')).toBe(false);
+  expect(kelvollinenKausi('2026-08-31', '2028-02-29')).toBe(true);
   expect(kelvollinenKausi('2026-01-01', '2027-08-31')).toBe(false);
   expect(kelvollinenKausi('', '2026-12-31')).toBe(false);
 });

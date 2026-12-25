@@ -1,7 +1,9 @@
 import { renderRoute } from '@/test/renderRoute';
-import { Euro } from '@penni/euro';
+import { type Cents, Euro } from '@penni/euro';
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+
+const snt = (n: number) => n as Cents;
 
 const SEED = {
   tilikaudet: [{ alkaa: '2026-01-01', loppuu: '2026-12-31' }],
@@ -88,14 +90,14 @@ describe('/kumppanit (lista)', () => {
   });
 
   it('näyttää tositteiden määrän ja summan kaudella ja kaikkiaan, liittää kumppanittomat', async () => {
-    const meno = (pvm: string, snt: number, extra: Record<string, unknown>) => ({
+    const meno = (pvm: string, summa: number, extra: Record<string, unknown>) => ({
       pvm,
       tyyppi: 100,
       sarja: '',
       tila: 100,
       viennit: [
-        { tili: 7661, debet: snt, kredit: 0, pvm, alvKoodi: 0, alvProsentti: 0 },
-        { tili: 1910, debet: 0, kredit: snt, pvm, alvKoodi: 0, alvProsentti: 0 },
+        { tili: 7661, debet: snt(summa), kredit: snt(0), pvm, alvKoodi: 0, alvProsentti: 0 },
+        { tili: 1910, debet: snt(0), kredit: snt(summa), pvm, alvKoodi: 0, alvProsentti: 0 },
       ],
       ...extra,
     });
