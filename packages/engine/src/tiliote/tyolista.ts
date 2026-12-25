@@ -1,7 +1,9 @@
 import type { Cents } from '@penni/euro';
 import type { StoredTosite } from '../resources/storage.js';
+import { TositeTila } from '../vouchers/enums.js';
 import type { IsoDate } from '../vouchers/types.js';
-import type { KirjausEhdotus } from './ehdotaKirjaus.js';
+import type { EhdotuksenPeruste, KirjausEhdotus } from './ehdotaKirjaus.js';
+import { type MenotiliSaanto, paatteleMenotili } from './kuittiTosite.js';
 import { normalisoiNimi } from './nimi.js';
 import type { Tilitapahtuma } from './poimiTiliote.js';
 import type { Kuittilahde, TapahtumaTulos, TasmaysRaportti } from './tasmaytaTiliote.js';
@@ -18,7 +20,10 @@ export interface TyolistaRivi {
   tapahtuma: Tilitapahtuma;
   kuitti?: Kuittilahde;
   tila: TyolistaTila;
-  /** Käyttäjän valitsema tai historiasta ehdotettu kirjaustili; puuttuessa moottori päättelee sen. */
+  /**
+   * Käyttäjän valitsema tai ehdotettu kirjaustili. Puuttuessa moottori päättelee sen kirjatessa
+   * säännöistä tai oletuksesta; `rivinTili` kertoo säännön tilin etukäteen.
+   */
   tili?: number;
   /**
    * Kirjaushistorian ehdotus (tili, alv, otsikko). Alv ja otsikko käytetään vain niin kauan kuin
@@ -26,10 +31,12 @@ export interface TyolistaRivi {
    */
   ehdotus?: KirjausEhdotus;
   valittu: boolean;
-  /** Kirjatun tositteen tunniste, kun tila = 'joKirjattu'. */
+  /** Tositteen tunniste, kun tila = 'joKirjattu'. */
   kirjattuTunniste?: string;
-  /** Kirjatun tositteen id, kun tila = 'joKirjattu' (luonnoksen tunniste on vielä 0). */
+  /** Tositteen tai luonnoksen id, kun tila = 'joKirjattu' (luonnoksen tunniste on vielä 0). */
   kirjattuTosite?: number;
+  /** Tosi, kun tila = 'joKirjattu', mutta tosite on vasta luonnos (ei vielä kirjanpidossa). */
+  kirjattuLuonnos?: boolean;
 }
 
 /** Pankkitilin rivi kirjassa: päivä, etumerkillinen määrä, ja tositteen tunniste näyttöä varten. */
@@ -39,6 +46,8 @@ export interface KirjattuRivi {
   tunniste: string;
   /** Tositteen id. */
   tosite: number;
+  /** Tosi, kun tosite on vasta luonnos. */
+  luonnos?: boolean;
 }
 
 const LUOKKA_TILA: Record<string, TyolistaTila> = {
@@ -67,6 +76,7 @@ export function poimiKirjatut(
         maara,
         tunniste: `${vienti.pvm.slice(0, 4)}-${tosite.tunniste}`,
         tosite: tosite.id,
+        ...(tosite.tila < TositeTila.KIRJANPIDOSSA ? { luonnos: true } : {}),
       });
     }
   }
@@ -141,8 +151,8 @@ export function rakennaTyolista(
       avain: `${tapahtuma.pvm}#${i}`,
       tapahtuma,
       tila,
-      // omaPaaoma ei koskaan valikoidu automaattisesti: yksi "Kirjaa valitut" -klikkaus ei saa
-      // kirjata omistajan yksityisottoja/-sijoituksia tavallisina menoina piilossa olevasta
+      // omaPaaoma ei koskaan valikoidu automaattisesti: yksi "Luo luonnokset" -klikkaus ei saa
+      // tehdä omistajan yksityisotoista/-sijoituksista tavallisia menoja piilossa olevasta
       // ryhmästä, jota käyttäjä ei ole avannut (omistajan ruling, task 7 -katselmointi).
       valittu: kirjattu === undefined && tila !== 'omaPaaoma',
     };
@@ -150,6 +160,7 @@ export function rakennaTyolista(
     if (kirjattu) {
       rivi.kirjattuTunniste = kirjattu.tunniste;
       rivi.kirjattuTosite = kirjattu.tosite;
+      if (kirjattu.luonnos) rivi.kirjattuLuonnos = true;
     }
     const ehdotus = kirjattu ? undefined : optiot.ehdota?.(tulos);
     if (ehdotus) {
@@ -158,6 +169,50 @@ export function rakennaTyolista(
     }
     return rivi;
   });
+}
+
+/**
+ * Mistä rivin tili tuli: kirjaushistoria, myyjäsääntö pankin nimelle, omistajan yksityistili,
+ * kirjattu alv-velka, vakioviite, myyjäsääntö pelkälle kuitin myyjälle tai käyttäjän valinta.
+ */
+export type TilinLahde =
+  | 'historia'
+  | 'saanto'
+  | 'omistaja'
+  | 'alvvelka'
+  | 'vakioviite'
+  | 'kuitti'
+  | 'valittu';
+
+const PERUSTEEN_LAHDE: Record<EhdotuksenPeruste, TilinLahde> = {
+  pankkinimi: 'historia',
+  nimi: 'historia',
+  omistaja: 'omistaja',
+  vakioviite: 'vakioviite',
+  alvvelka: 'alvvelka',
+};
+
+/**
+ * Tili, jolle rivi kirjataan, ja mistä se tuli: rivin oma tili (valittu tai ehdotettu), muuten
+ * menon myyjäsääntö samoilla nimillä kuin `luoTositeMatchista`. `undefined` = todellista
+ * ehdotusta ei ole, jolloin jäljellä olisi vain tilikartan oletustili.
+ */
+export function rivinTili(
+  rivi: Pick<TyolistaRivi, 'tapahtuma' | 'kuitti' | 'tili' | 'ehdotus'>,
+  menotiliSaannot: readonly MenotiliSaanto[],
+): { tili: number; lahde: TilinLahde } | undefined {
+  const { tapahtuma, ehdotus } = rivi;
+  if (rivi.tili !== undefined)
+    return {
+      tili: rivi.tili,
+      lahde: ehdotus?.tili === rivi.tili ? PERUSTEEN_LAHDE[ehdotus.peruste] : 'valittu',
+    };
+  if (tapahtuma.maara >= 0) return undefined;
+  const nimi = [rivi.kuitti?.kuitti.myyja, tapahtuma.nimi].filter(Boolean).join(' ');
+  const tili = paatteleMenotili(nimi, menotiliSaannot, undefined);
+  if (tili === undefined) return undefined;
+  const pankista = paatteleMenotili(tapahtuma.nimi, menotiliSaannot, undefined);
+  return { tili, lahde: pankista === tili ? 'saanto' : 'kuitti' };
 }
 
 /**
@@ -205,7 +260,12 @@ export function asetaTiliSamannimisille(
 export function paivitaRivi(
   rivit: readonly TyolistaRivi[],
   avainArvo: string,
-  muutos: Partial<Pick<TyolistaRivi, 'tili' | 'valittu' | 'kuitti' | 'tila'>>,
+  muutos: Partial<
+    Pick<
+      TyolistaRivi,
+      'tili' | 'valittu' | 'kuitti' | 'tila' | 'kirjattuTosite' | 'kirjattuLuonnos'
+    >
+  >,
 ): TyolistaRivi[] {
   return rivit.map((r) => (r.avain === avainArvo ? { ...r, ...muutos } : r));
 }

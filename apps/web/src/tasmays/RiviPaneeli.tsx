@@ -1,9 +1,16 @@
 import { Button } from '@/components/ui/button';
 import { TiliValitsin } from '@/editori/TiliValitsin';
 import { type LadattavaLiite, LiitteidenLataus } from '@/liitteet/LiitteidenLataus';
-import { type Kuittilahde, type Tili, type TyolistaRivi, veroTyyppi } from '@penni/engine';
+import {
+  type Kuittilahde,
+  type Tili,
+  type TilinLahde,
+  type TyolistaRivi,
+  veroTyyppi,
+} from '@penni/engine';
 import { muotoileEuro, muotoilePvm } from '@penni/euro';
 import { useState } from 'react';
+import type { NaytettavaRivi } from './ryhmat.js';
 
 /** Käyttäjän riville lisäämä tiedosto (tavut muistissa kirjaukseen asti). */
 export type OmaLiite = LadattavaLiite & { id: number };
@@ -14,6 +21,16 @@ const EHDOKKAITA_ALUKSI = 5;
 const OTSIKKO_LUOKKA =
   'text-[9.5px] font-semibold uppercase tracking-[0.6px] text-[var(--text-subtle)]';
 const ARVO_LUOKKA = 'text-[13px] text-[var(--text)]';
+
+/** Paneelin selite sille, mistä rivin tili tuli; käsin valittu ei tarvitse selitettä. */
+const EHDOTUKSEN_SELITE: Record<Exclude<TilinLahde, 'valittu'>, string> = {
+  historia: 'Ehdotus kirjaushistoriasta',
+  saanto: 'Ehdotus: tallennettu sääntö myyjälle',
+  kuitti: 'Ehdotus: tallennettu sääntö kuitin myyjälle',
+  omistaja: 'Ehdotus: omistajan yksityistili',
+  alvvelka: 'Ehdotus: kirjatun alv-tilityksen maksu',
+  vakioviite: 'Ehdotus: maksun vakioviite',
+};
 
 /** Muotoilee alv-prosentin desimaalipilkulla (25.5 → '25,5 %'). */
 function prosentti(arvo: number): string {
@@ -51,6 +68,7 @@ function tiedostonNimi(polku: string): string {
  */
 export function RiviPaneeli({
   rivi,
+  tehty = false,
   chart,
   onTili,
   onSaanto,
@@ -64,7 +82,9 @@ export function RiviPaneeli({
   onPoistaLiite,
   onKirjaaKasin,
 }: {
-  rivi: TyolistaRivi;
+  rivi: NaytettavaRivi;
+  /** Rivistä on jo tehty tosite tällä käynnillä: tiliä ei voi enää vaihtaa täältä. */
+  tehty?: boolean;
   chart: readonly Tili[];
   onTili: (tili: number) => void;
   onSaanto: (hae: string, tili: number) => Promise<boolean>;
@@ -197,46 +217,51 @@ export function RiviPaneeli({
         </div>
       )}
 
-      <div className="flex flex-col gap-1">
-        <span className={OTSIKKO_LUOKKA}>Tili</span>
-        <TiliValitsin tilit={chart} arvo={rivi.tili} ariaLabel="Tili" onValitse={onTili} />
-        {rivi.ehdotus !== undefined && rivi.ehdotus.tili === rivi.tili && (
-          <span className="text-[11.5px] text-[var(--text-subtle)]">
-            {rivi.ehdotus.peruste === 'omistaja'
-              ? 'Ehdotus: omistajan yksityistili'
-              : rivi.ehdotus.peruste === 'alvvelka'
-                ? 'Ehdotus: kirjatun alv-tilityksen maksu'
-                : 'Ehdotus kirjaushistoriasta'}
-            {rivi.ehdotus.otsikko ? ` · otsikko "${rivi.ehdotus.otsikko}"` : ''}
-          </span>
-        )}
-        {rivi.tili !== undefined && samannimisia > 0 && onSamaTiliKaikille && (
-          <button
-            type="button"
-            onClick={onSamaTiliKaikille}
-            className="self-start text-[11.5px] text-[var(--accent)] underline"
-          >
-            Sama tili kaikille samannimisille ({samannimisia})
-          </button>
-        )}
-      </div>
+      {!tehty && (
+        <>
+          <div className="flex flex-col gap-1">
+            <span className={OTSIKKO_LUOKKA}>Tili</span>
+            <TiliValitsin tilit={chart} arvo={rivi.tili} ariaLabel="Tili" onValitse={onTili} />
+            {rivi.tilinLahde !== undefined && rivi.tilinLahde !== 'valittu' && (
+              <span className="text-[11.5px] text-[var(--text-subtle)]">
+                {EHDOTUKSEN_SELITE[rivi.tilinLahde]}
+                {rivi.ehdotus?.otsikko ? ` · otsikko "${rivi.ehdotus.otsikko}"` : ''}
+              </span>
+            )}
+            {rivi.tili === undefined && !kirjattu && (
+              <span className="text-[11.5px] text-[var(--warning)]">
+                Valitse tili, niin rivistä voi luoda luonnoksen.
+              </span>
+            )}
+            {rivi.tili !== undefined && samannimisia > 0 && onSamaTiliKaikille && (
+              <button
+                type="button"
+                onClick={onSamaTiliKaikille}
+                className="self-start text-[11.5px] text-[var(--accent)] underline"
+              >
+                Sama tili kaikille samannimisille ({samannimisia})
+              </button>
+            )}
+          </div>
 
-      <label className="flex items-center gap-2 text-[12.5px] text-[var(--text-muted)]">
-        <input
-          type="checkbox"
-          checked={saantoValittu}
-          disabled={rivi.tili === undefined}
-          onChange={(e) => {
-            const valittu = e.target.checked;
-            setSaantoValittu(valittu);
-            if (!valittu || rivi.tili === undefined) return;
-            void onSaanto(saantoNimi, rivi.tili).then((ok) => {
-              if (!ok) setSaantoValittu(false);
-            });
-          }}
-        />
-        Kirjaa {saantoNimi} aina tilille {rivi.tili ?? '—'}
-      </label>
+          <label className="flex items-center gap-2 text-[12.5px] text-[var(--text-muted)]">
+            <input
+              type="checkbox"
+              checked={saantoValittu}
+              disabled={rivi.tili === undefined}
+              onChange={(e) => {
+                const valittu = e.target.checked;
+                setSaantoValittu(valittu);
+                if (!valittu || rivi.tili === undefined) return;
+                void onSaanto(saantoNimi, rivi.tili).then((ok) => {
+                  if (!ok) setSaantoValittu(false);
+                });
+              }}
+            />
+            Kirjaa {saantoNimi} aina tilille {rivi.tili ?? '—'}
+          </label>
+        </>
+      )}
 
       {!kirjattu && onKirjaaKasin && (
         <Button variant="sec" size="compact" type="button" onClick={onKirjaaKasin}>

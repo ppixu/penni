@@ -146,7 +146,9 @@ describe('muodostaTyolista', () => {
       chart: CHART,
       saannot: lueTasmaysSaannot({}),
     });
-    expect(tulos2.rivit[0]?.tila).toBe('joKirjattu');
+    expect(tulos2.rivit[0]).toMatchObject({ tila: 'joKirjattu', kirjattuLuonnos: true });
+    expect(tulos2.rivit[1]?.tila).toBe('joKirjattu');
+    expect(tulos2.rivit[1]).not.toHaveProperty('kirjattuLuonnos'); // kirjattu tosite
     const luonnokset = await listaaTositteet(storage, { bucket: 'luonnos' });
     expect(luonnokset.every((t) => t.tila === TositeTila.LUONNOS)).toBe(true);
   });

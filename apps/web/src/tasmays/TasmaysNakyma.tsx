@@ -6,11 +6,15 @@ import { Button } from '@/components/ui/button';
 import { TiliValitsin } from '@/editori/TiliValitsin';
 import type { LadattavaLiite } from '@/liitteet/LiitteidenLataus';
 import {
+  OLETUSSUODATTIMET,
+  lueTositeSuodattimet,
+  tallennaTositeSuodattimet,
+} from '@/tositteet/suodattimet';
+import {
   CSV_SARAKKEET_ASETUS,
   type CsvEsikatselu,
   type CsvSarakkeet as CsvSarakejako,
   type Kuittilahde,
-  type TyolistaTila as Tila,
   type Tili,
   type TiliotetiedostonValinnat,
   type TiliotteenLahde,
@@ -30,17 +34,26 @@ import {
   siirraPaivia,
   tasmayksenPankkitili,
   tasmaysSaannotAsetuksiksi,
+  nimi as tilinNimi,
   tyolistanTositeAsetukset,
 } from '@penni/engine';
 import { type Cents, muotoileEuro, muotoilePvm } from '@penni/euro';
 import type { LukuEdistyminen, TasmaysAineisto, TilioteEsikatselu } from '@penni/luku';
+import { Link } from '@tanstack/react-router';
 import { useMemo, useRef, useState } from 'react';
 import { CsvSarakkeet } from './CsvSarakkeet.js';
 import { KasinKirjaus } from './KasinKirjaus.js';
 import { type OmaLiite, RiviPaneeli } from './RiviPaneeli.js';
 import { TiliotteenTallennus } from './TiliotteenTallennus.js';
 import { siivoaIpcVirhe } from './ipcVirhe.js';
-import { RYHMAT } from './ryhmat.js';
+import {
+  LAHTEEN_TEKSTI,
+  type NaytettavaRivi,
+  RYHMAT,
+  type Ryhma,
+  naytettavaRivi,
+  rivinRyhma,
+} from './ryhmat.js';
 import { annaTasmaysSilta, onkoTasmaysSilta } from './silta.js';
 import { type KirjausTulos, useKirjaaRivit } from './useKirjaaRivit.js';
 
@@ -70,12 +83,12 @@ function virheteksti(e: unknown): string {
 }
 
 /** Ryhmät joita ei voi piilottaa: nimitäsmäys ja puuttuva kuitti vaativat aina huomion. */
-const AINA_AUKI: ReadonlySet<Tila> = new Set(['nimitasmays', 'kuittiPuuttuu']);
+const AINA_AUKI: ReadonlySet<Ryhma> = new Set(['nimitasmays', 'kuittiPuuttuu']);
 
 const RYHMAN_OTSIKKO_LUOKKA =
   'text-[11px] font-semibold uppercase tracking-[0.5px] text-[var(--text-subtle)]';
 
-/** Kopio ilman annettuja avaimia (kirjatun rivin omat liitteet pois muistista). */
+/** Kopio ilman annettuja avaimia (valmiin rivin omat liitteet pois muistista). */
 function poistaAvaimet<T>(
   kartta: Record<string, T>,
   avaimet: readonly string[],
@@ -134,7 +147,7 @@ function TietoRyhma({
 
 /**
  * Tyhjän sivun käyttöohje: tiliote ja kuittikansio yhdistetään tapahtumiksi, jotka
- * tarkistetaan ja kirjataan kerralla. Näytetään kunnes työlistalla on rivejä.
+ * tarkistetaan ja joista luodaan luonnokset kerralla. Näytetään kunnes työlistalla on rivejä.
  */
 function Ohje(): React.ReactElement {
   const vaiheet: [string, string][] = [
@@ -144,15 +157,15 @@ function Ohje(): React.ReactElement {
     ],
     [
       'Valitse kuittikansio',
-      'Valinnainen. Penni lukee kansion kuitit ja yhdistää ne tapahtumiin summan, päivän ja myyjän perusteella. Ilman kansiota rivit kirjataan kuitittomina.',
+      'Valinnainen. Penni lukee kansion kuitit ja yhdistää ne tapahtumiin summan, päivän ja myyjän perusteella. Ilman kansiota luonnokset jäävät kuitittomiksi.',
     ],
     [
       'Tarkista rivit',
-      'Rivit ryhmitellään tilan mukaan. "Summa ei täsmää" ja "Kuitti puuttuu" vaativat huomiota: valitse rivi, niin voit vaihtaa tiliä, liittää kuitin tai lisätä tiedoston oikealla.',
+      'Jokaisella rivillä näkyy tili, jolle se kirjataan, ja mistä tili on peräisin. "Valitse tili" tarkoittaa, että Penni ei löytänyt tiliä. "Summa ei täsmää" ja "Kuitti puuttuu" vaativat huomiota: valitse rivi, niin voit vaihtaa tiliä, liittää kuitin tai lisätä tiedoston oikealla.',
     ],
     [
-      'Kirjaa valitut',
-      'Kirjaamattomat rivit on valittu valmiiksi; poista valinta niiltä, joita et halua vielä kirjata. Valitut kirjataan kerralla tositteiksi kuitteineen.',
+      'Luo luonnokset',
+      'Rivit, joilla on tili, on valittu valmiiksi, omistajan siirtoja lukuun ottamatta; poista valinta niiltä, joista et halua vielä luonnosta. Valituista luodaan kerralla luonnokset kuitteineen. Ne näkyvät raporteissa vasta, kun kirjaat ne Tositteet-sivulla.',
     ],
   ];
   return (
@@ -160,7 +173,7 @@ function Ohje(): React.ReactElement {
       <h3 className="mb-1 text-[14px] font-semibold">Tiliotteen tuonti</h3>
       <p className="mb-4 text-[13px] text-[var(--text-muted)]">
         Tuo kuukauden tiliote ja kuitit yhdellä kertaa: Penni yhdistää kuitit pankkitapahtumiin ja
-        kirjaa ne tositteiksi erässä.
+        tekee niistä luonnokset yhdellä kertaa.
       </p>
       <ol className="flex flex-col gap-3">
         {vaiheet.map(([otsikko, teksti], i) => (
@@ -270,6 +283,26 @@ export function TasmaysNakyma(): React.ReactElement {
   return <TasmaysSisalto />;
 }
 
+/** Rivin kirjaustili ja sen lähde; ilman todellista ehdotusta pyyntö valita tili. */
+function RivinTili({ rivi, chart }: { rivi: NaytettavaRivi; chart: readonly Tili[] }) {
+  if (rivi.tili === undefined)
+    return <span className="w-[230px] shrink-0 text-[var(--warning)]">Valitse tili</span>;
+  const tili = chart.find((t) => t.numero === rivi.tili);
+  const teksti = tili ? `${tili.numero} ${tilinNimi(tili)}` : String(rivi.tili);
+  return (
+    <span className="flex w-[230px] shrink-0 items-baseline gap-2">
+      <span className="truncate" title={teksti}>
+        {teksti}
+      </span>
+      {rivi.tilinLahde && (
+        <span className="shrink-0 text-[11px] text-[var(--text-subtle)]">
+          {LAHTEEN_TEKSTI[rivi.tilinLahde]}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function TasmaysSisalto(): React.ReactElement {
   const client = useKpClient();
   const { data: init } = useInit();
@@ -288,7 +321,9 @@ function TasmaysSisalto(): React.ReactElement {
   const [edistyminen, setEdistyminen] = useState<LukuEdistyminen | null>(null);
   const [virhe, setVirhe] = useState<string | null>(null);
   const [tulokset, setTulokset] = useState<KirjausTulos[]>([]);
-  const [avoimet, setAvoimet] = useState<ReadonlySet<Tila>>(new Set());
+  /** Viimeksi luotujen luonnosten määrä vahvistusriville; null = ei vielä luotu. */
+  const [luotuja, setLuotuja] = useState<number | null>(null);
+  const [avoimet, setAvoimet] = useState<ReadonlySet<Ryhma>>(new Set());
   const [lukemassa, setLukemassa] = useState(false);
   const [kirjanpidonAlkusaldo, setKirjanpidonAlkusaldo] = useState<Cents | undefined>(undefined);
   /** Käyttäjän riveille lisäämät tiedostot rivin avaimella (tallennetaan kirjauksessa). */
@@ -331,19 +366,30 @@ function TasmaysSisalto(): React.ReactElement {
   );
   const pankkitili = pankkitiliValittu ?? pankkitiliOletus;
 
+  /**
+   * Rivit tileineen: `rivit` pitää käyttäjän valinnat, ja myyjäsäännön tili ratkaistaan
+   * tässä, joten se seuraa kuitin liittämistä ja juuri tallennettua sääntöä.
+   */
+  const naytettavat = useMemo(
+    () => rivit.map((r) => naytettavaRivi(r, saannot.menotiliSaannot)),
+    [rivit, saannot],
+  );
+
   const ryhmitellyt = useMemo(() => {
-    const kartta = new Map<Tila, TyolistaRivi[]>();
-    for (const ryhma of RYHMAT) kartta.set(ryhma.tila, []);
-    for (const rivi of rivit) kartta.get(rivi.tila)?.push(rivi);
+    const kartta = new Map<Ryhma, NaytettavaRivi[]>();
+    for (const { ryhma } of RYHMAT) kartta.set(ryhma, []);
+    for (const rivi of naytettavat) kartta.get(rivinRyhma(rivi))?.push(rivi);
     for (const lista of kartta.values()) {
       lista.sort((a, b) =>
         a.tapahtuma.pvm < b.tapahtuma.pvm ? -1 : a.tapahtuma.pvm > b.tapahtuma.pvm ? 1 : 0,
       );
     }
     return kartta;
-  }, [rivit]);
+  }, [naytettavat]);
 
-  const valittuRivi = rivit.find((r) => r.avain === valittuAvain);
+  const valittuRivi = naytettavat.find((r) => r.avain === valittuAvain);
+  /** Rivistä on tehty tosite tällä käynnillä: sitä ei voi valita uudelleen. */
+  const onTehty = (avain: string) => tulokset.some((t) => t.avain === avain && t.ok);
 
   /**
    * Rakentaa työlistan luetusta aineistosta moottorin `muodostaTyolista`-polulla (sama kuin
@@ -367,6 +413,15 @@ function TasmaysSisalto(): React.ReactElement {
     });
     if (nro !== lukuNro.current) return;
     setRivit(tulos.rivit);
+    setTulokset([]);
+    setLuotuja(null);
+    // Valmiit ovat oletuksena kasassa, mutta tilin valintaa odottava rivi ei saa jäädä piiloon.
+    if (
+      tulos.rivit.some(
+        (r) => r.tila === 'valmis' && naytettavaRivi(r, saannot.menotiliSaannot).tili === undefined,
+      )
+    )
+      avaaRyhmat(['valmis']);
     setKuititIlmanTapahtumaa(tulos.kuititIlmanTapahtumaa);
     setKirjanpidonAlkusaldo(tulos.kirjanpidonAlkusaldo);
   }
@@ -388,6 +443,7 @@ function TasmaysSisalto(): React.ReactElement {
     setKuititIlmanTapahtumaa([]);
     setKirjanpidonAlkusaldo(undefined);
     setTulokset([]);
+    setLuotuja(null);
     setValittuAvain(null);
     setOmatLiitteet({});
     setLukemassa(true);
@@ -536,13 +592,17 @@ function TasmaysSisalto(): React.ReactElement {
     if (aineisto) void paivitaTyolista(aineisto, numero, lukuNro.current);
   }
 
-  function togglaaRyhma(tila: Tila) {
+  function togglaaRyhma(ryhma: Ryhma) {
     setAvoimet((edelliset) => {
       const uudet = new Set(edelliset);
-      if (uudet.has(tila)) uudet.delete(tila);
-      else uudet.add(tila);
+      if (uudet.has(ryhma)) uudet.delete(ryhma);
+      else uudet.add(ryhma);
       return uudet;
     });
+  }
+
+  function avaaRyhmat(ryhmat: readonly Ryhma[]) {
+    setAvoimet((edelliset) => new Set([...edelliset, ...ryhmat]));
   }
 
   /**
@@ -556,26 +616,69 @@ function TasmaysSisalto(): React.ReactElement {
     );
   }
 
-  async function kirjaaValitut() {
-    const valitut = rivit.filter((r) => r.valittu);
+  /** Tekee valituista riveistä luonnokset täsmälleen riveillä näkyville tileille. */
+  async function luoLuonnokset() {
+    const valitut = naytettavat.filter((r) => r.valittu);
     if (valitut.length === 0) return;
     const tositeAsetukset = {
       ...tyolistanTositeAsetukset(pankkitili, saannot),
       ...(kohdennukset ? { kohdennukset } : {}),
     };
+    setLuotuja(null);
     const tulos = await kirjaa(valitut, chart, tositeAsetukset, omatLiitteet);
-    setTulokset(tulos);
-    let uudet = rivit;
-    for (const t of tulos) {
-      if (t.ok) uudet = paivitaRivi(uudet, t.avain, { tila: 'joKirjattu', valittu: false });
-    }
-    setRivit(uudet);
+    const kasitellyt = new Set(tulos.map((t) => t.avain));
+    const luodut = tulos.filter((t) => t.ok);
+    // Aiempien erien tulokset säilyvät: niiden rivejä ei saa voida valita uudelleen.
+    setTulokset((nyt) => [...nyt.filter((t) => !kasitellyt.has(t.avain)), ...tulos]);
+    setRivit((nyt) =>
+      luodut.reduce(
+        (rivitNyt, t) =>
+          paivitaRivi(rivitNyt, t.avain, {
+            tila: 'joKirjattu',
+            valittu: false,
+            kirjattuLuonnos: true,
+            ...(t.tositeId !== undefined ? { kirjattuTosite: t.tositeId } : {}),
+          }),
+        nyt,
+      ),
+    );
     setOmatLiitteet((omat) =>
       poistaAvaimet(
         omat,
-        tulos.filter((t) => t.ok).map((t) => t.avain),
+        luodut.map((t) => t.avain),
       ),
     );
+    setLuotuja(luodut.length);
+    // Virhe tai varoitus näkyy rivillä, joten sen ryhmä avataan.
+    avaaRyhmat(
+      tulos.flatMap((t) => {
+        if (t.ok) return t.varoitus ? ['luonnos' as const] : [];
+        const rivi = valitut.find((r) => r.avain === t.avain);
+        return rivi ? [rivinRyhma(rivi)] : [];
+      }),
+    );
+  }
+
+  /**
+   * Tilin valinta riville. Rivi, jolta tili puuttui, tulee samalla valituksi; muuten valinta
+   * pysyy. Jo kirjattuun täsmäävää riviä ei valita automaattisesti, ettei synny kaksoiskappaletta.
+   */
+  function valitseTili(rivi: NaytettavaRivi, tili: number) {
+    const valitaan = rivi.tili === undefined && rivi.tila !== 'joKirjattu';
+    setRivit((nyt) =>
+      paivitaRivi(nyt, rivi.avain, { tili, ...(valitaan ? { valittu: true } : {}) }),
+    );
+  }
+
+  /** Kopioi rivin näytetyn tilin samannimisille; muut rivit (ja lähderivi) säilyvät. */
+  function samaTiliSamannimisille(avain: string) {
+    const kohteet = new Set(samannimiset(naytettavat, avain).map((r) => r.avain));
+    const uudet = new Map(
+      asetaTiliSamannimisille(naytettavat, avain)
+        .filter((r) => kohteet.has(r.avain))
+        .map((r) => [r.avain, r]),
+    );
+    setRivit((nyt) => nyt.map((r) => uudet.get(r.avain) ?? r));
   }
 
   /** Liittää tapahtumaan liittämättömän kuitin riville (kuitti siirtyy pois liittämättömistä). */
@@ -620,8 +723,12 @@ function TasmaysSisalto(): React.ReactElement {
       setRivit(paivitaRivi(rivit, avain, { tila: 'kuittiPuuttuu' }));
   }
 
-  const valitutMaara = rivit.filter((r) => r.valittu).length;
-  const kasinRivi = rivit.find((r) => r.avain === kasinAvain);
+  const valitutMaara = naytettavat.filter((r) => r.valittu).length;
+  // Omistajan siirrot eivät kuulu määrään: niistä ei tehdä luonnoksia ilman eri valintaa.
+  const ilmanTilia = naytettavat.filter(
+    (r) => r.tili === undefined && r.tila !== 'joKirjattu' && r.tila !== 'omaPaaoma',
+  ).length;
+  const kasinRivi = naytettavat.find((r) => r.avain === kasinAvain);
 
   if (kasinRivi)
     return (
@@ -637,7 +744,12 @@ function TasmaysSisalto(): React.ReactElement {
         onTakaisin={() => setKasinAvain(null)}
         onKirjattu={(tallennettu, varoitus) => {
           setRivit((nyt) =>
-            paivitaRivi(nyt, kasinRivi.avain, { tila: 'joKirjattu', valittu: false }),
+            paivitaRivi(nyt, kasinRivi.avain, {
+              tila: 'joKirjattu',
+              valittu: false,
+              kirjattuTosite: tallennettu.id,
+              kirjattuLuonnos: false,
+            }),
           );
           setOmatLiitteet((omat) => poistaAvaimet(omat, [kasinRivi.avain]));
           setTulokset((nyt) => [
@@ -740,10 +852,10 @@ function TasmaysSisalto(): React.ReactElement {
           <div className="flex flex-wrap gap-[6px] px-[22px] py-2">
             {RYHMAT.map((r) => (
               <span
-                key={r.tila}
+                key={r.ryhma}
                 className="rounded-full bg-[var(--track)] px-2 py-[2px] text-[11px] text-[var(--text-muted)]"
               >
-                {r.otsikko}: {(ryhmitellyt.get(r.tila) ?? []).length}
+                {r.otsikko}: {(ryhmitellyt.get(r.ryhma) ?? []).length}
               </span>
             ))}
           </div>
@@ -763,20 +875,20 @@ function TasmaysSisalto(): React.ReactElement {
             {!sarakejako && rivit.length === 0 && !lukemassa && <Ohje />}
             {!sarakejako &&
               rivit.length > 0 &&
-              RYHMAT.map((ryhma) => {
-                const ryhmanRivit = ryhmitellyt.get(ryhma.tila) ?? [];
-                const pakkoAuki = AINA_AUKI.has(ryhma.tila);
-                const auki = pakkoAuki || avoimet.has(ryhma.tila);
+              RYHMAT.map(({ ryhma, otsikko }) => {
+                const ryhmanRivit = ryhmitellyt.get(ryhma) ?? [];
+                const pakkoAuki = AINA_AUKI.has(ryhma);
+                const auki = pakkoAuki || avoimet.has(ryhma);
                 return (
-                  <div key={ryhma.tila} className="mb-5">
+                  <div key={ryhma} className="mb-5">
                     <div className="mb-2 flex items-center gap-2">
                       <h3 className={RYHMAN_OTSIKKO_LUOKKA}>
-                        {ryhma.otsikko} ({ryhmanRivit.length})
+                        {otsikko} ({ryhmanRivit.length})
                       </h3>
                       {!pakkoAuki && ryhmanRivit.length > 0 && (
                         <button
                           type="button"
-                          onClick={() => togglaaRyhma(ryhma.tila)}
+                          onClick={() => togglaaRyhma(ryhma)}
                           className="text-[11px] text-[var(--accent)] underline"
                         >
                           {auki ? 'Piilota' : 'Näytä'}
@@ -786,7 +898,8 @@ function TasmaysSisalto(): React.ReactElement {
                     {auki &&
                       ryhmanRivit.map((rivi) => {
                         const tulos = tulokset.find((t) => t.avain === rivi.avain);
-                        // Virhe = tosite jäi syntymättä, varoitus = tosite syntyi mutta liite ei.
+                        const tehty = onTehty(rivi.avain);
+                        // Virhe = luonnos jäi syntymättä, varoitus = luonnos syntyi mutta liite ei.
                         const huomio = tulos?.ok === false ? tulos.virhe : tulos?.varoitus;
                         return (
                           <div
@@ -799,6 +912,10 @@ function TasmaysSisalto(): React.ReactElement {
                               type="checkbox"
                               aria-label={`Valitse ${rivi.tapahtuma.nimi}`}
                               checked={rivi.valittu}
+                              disabled={tehty || rivi.tili === undefined}
+                              title={
+                                !tehty && rivi.tili === undefined ? 'Valitse ensin tili' : undefined
+                              }
                               onChange={(e) =>
                                 setRivit(
                                   paivitaRivi(rivit, rivi.avain, { valittu: e.target.checked }),
@@ -814,10 +931,24 @@ function TasmaysSisalto(): React.ReactElement {
                                 {muotoilePvm(rivi.tapahtuma.pvm)}
                               </span>
                               <span className="flex-1 truncate">{rivi.tapahtuma.nimi}</span>
+                              {!tehty &&
+                                (rivi.tila !== 'joKirjattu' || rivi.tili !== undefined) && (
+                                  <RivinTili rivi={rivi} chart={chart} />
+                                )}
                               <span className="tabular-nums">
                                 {muotoileEuro(rivi.tapahtuma.maara)}
                               </span>
                             </button>
+                            {rivi.tila === 'joKirjattu' && rivi.kirjattuTosite !== undefined && (
+                              <Link
+                                to="/tositteet/$id"
+                                params={{ id: String(rivi.kirjattuTosite) }}
+                                aria-label={`${rivi.kirjattuLuonnos ? 'Avaa luonnos' : 'Avaa tosite'}: ${rivi.tapahtuma.nimi}`}
+                                className="shrink-0 text-[var(--accent)] hover:underline"
+                              >
+                                {rivi.kirjattuLuonnos ? 'Avaa luonnos' : 'Avaa tosite'}
+                              </Link>
+                            )}
                             {huomio && (
                               <span
                                 className={
@@ -859,12 +990,11 @@ function TasmaysSisalto(): React.ReactElement {
               <RiviPaneeli
                 key={valittuRivi.avain}
                 rivi={valittuRivi}
+                tehty={onTehty(valittuRivi.avain)}
                 chart={chart}
-                onTili={(tili) => setRivit(paivitaRivi(rivit, valittuRivi.avain, { tili }))}
-                samannimisia={samannimiset(rivit, valittuRivi.avain).length}
-                onSamaTiliKaikille={() =>
-                  setRivit(asetaTiliSamannimisille(rivit, valittuRivi.avain))
-                }
+                onTili={(tili) => valitseTili(valittuRivi, tili)}
+                samannimisia={samannimiset(naytettavat, valittuRivi.avain).length}
+                onSamaTiliKaikille={() => samaTiliSamannimisille(valittuRivi.avain)}
                 onSaanto={tallennaSaanto}
                 ehdokkaat={kuittiEhdokkaat(valittuRivi, kuititIlmanTapahtumaa)}
                 onLiitaKuitti={(tiedosto) => liitaRivilleKuitti(valittuRivi.avain, tiedosto)}
@@ -880,14 +1010,40 @@ function TasmaysSisalto(): React.ReactElement {
           </section>
         </div>
 
-        <div className="flex items-center justify-end gap-3 border-t border-[var(--border)] px-[22px] py-3">
+        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[var(--border)] px-[22px] py-3">
+          {luotuja !== null && luotuja > 0 && (
+            <output className="mr-auto text-[12.5px] text-[var(--positive)]">
+              {luotuja === 1
+                ? '1 luonnos luotu. Se näkyy raporteissa vasta kirjattuna.'
+                : `${luotuja} luonnosta luotu. Ne näkyvät raporteissa vasta kirjattuina.`}{' '}
+              <Link
+                to="/tositteet"
+                // Luonnokset-välilehti ilman muita rajauksia, jotta juuri luodut näkyvät.
+                onClick={() =>
+                  tallennaTositeSuodattimet({
+                    ...lueTositeSuodattimet(),
+                    ...OLETUSSUODATTIMET,
+                    bucket: 'luonnos',
+                  })
+                }
+                className="font-medium text-[var(--accent)] hover:underline"
+              >
+                Näytä luonnokset
+              </Link>
+            </output>
+          )}
+          {ilmanTilia > 0 && !sarakejako && (
+            <span className="text-[12.5px] text-[var(--warning)]">
+              Tili puuttuu {ilmanTilia} riviltä
+            </span>
+          )}
           <Button
             type="button"
-            // Avoin sarakejako piilottaa työlistan: piilossa olevia rivejä ei kirjata.
+            // Avoin sarakejako piilottaa työlistan: piilossa olevista riveistä ei tehdä luonnoksia.
             disabled={kaynnissa || valitutMaara === 0 || sarakejako !== null}
-            onClick={() => void kirjaaValitut()}
+            onClick={() => void luoLuonnokset()}
           >
-            Kirjaa valitut ({valitutMaara})
+            Luo luonnokset ({valitutMaara})
           </Button>
         </div>
       </section>

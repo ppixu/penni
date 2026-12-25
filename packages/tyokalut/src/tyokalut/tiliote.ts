@@ -283,7 +283,9 @@ export const tiliote = maaritaTyokalu({
     'kirjattuTunniste kertoo tositteen), kuittiPuuttuu tai omaPaaoma, sekä kirjaushistorian ' +
     'ehdotuksen (tili, alvKoodi, alvProsentti, otsikko). Luonnokset luodaan kuten työpöydän ' +
     'täsmäytysnäkymässä: kirjaamattomat rivit omaa pääomaa lukuun ottamatta, ehdotuksen tilillä ' +
-    'ja alv-koodilla; luotujen luonnosten id:t palautetaan riveillä. rivit (valinnainen, vain ' +
+    'ja alv-koodilla. Rivi, jolla ei ole ehdotusta eikä kirjan myyjäsääntöä, saa tässä työkalussa ' +
+    'tilikartan oletustilin (näkymä vaatii siihen tilin valinnan), joten anna sille tili kentässä ' +
+    'rivit; luotujen luonnosten id:t palautetaan riveillä. rivit (valinnainen, vain ' +
     'luonnosten kanssa) rajaa luonnokset annettuihin riveihin (nro) — myös omaPaaoma-riveihin — ' +
     'ja korjaa ehdotuksen kentillä tili, alvKoodi, alvProsentti ja otsikko. kuitit (valinnainen) ' +
     'täsmäytetään riveihin summan, päivän ja myyjän perusteella; luonnosten kanssa kuitti ' +

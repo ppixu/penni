@@ -10,11 +10,11 @@ import { annaTasmaysSilta } from './silta.js';
 
 export interface KirjausTulos {
   avain: string;
-  /** Syntyikö tosite. Tosi myös silloin kun liitteen tallennus epäonnistui (ks. `varoitus`). */
+  /** Syntyikö luonnos. Tosi myös silloin kun liitteen tallennus epäonnistui (ks. `varoitus`). */
   ok: boolean;
   tositeId?: number;
   virhe?: string;
-  /** Tosite syntyi, mutta jokin sen jälkeen epäonnistui (käytännössä liite). */
+  /** Luonnos syntyi, mutta jokin sen jälkeen epäonnistui (käytännössä liite). */
   varoitus?: string;
 }
 
@@ -33,14 +33,14 @@ export function mimetyyppi(polku: string): string {
 }
 
 /**
- * Kirjaa valitut rivit luonnostositteiksi ja liittää lähdekuitin sekä käyttäjän riville
+ * Luo valituista riveistä luonnostositteet ja liittää lähdekuitin sekä käyttäjän riville
  * lisäämät tiedostot (`omat`, rivin avaimella). Rivikohtainen: yhden
  * rivin epäonnistuminen (esim. lukittu kausi) ei keskeytä erää, vaan palautuu tuloksessa.
  *
- * Tositteen luonti ja liitteen tallennus erotellaan tarkoituksella: kun tosite on kerran
+ * Luonnoksen luonti ja liitteen tallennus erotellaan tarkoituksella: kun luonnos on kerran
  * syntynyt, rivi raportoidaan `ok`:na vaikka liite epäonnistuisi (silloin `varoitus`
  * kertoo mikä jäi tekemättä). Muuten rivi jäisi valituksi ryhmäänsä ja seuraava
- * "Kirjaa valitut" loisi kirjaan saman tositteen toiseen kertaan.
+ * "Luo luonnokset" loisi kirjaan saman tositteen toiseen kertaan.
  */
 export function useKirjaaRivit() {
   const client = useKpClient();
@@ -86,7 +86,7 @@ export function useKirjaaRivit() {
             });
           }
         } catch (virhe) {
-          tulos.varoitus = `Tosite kirjattiin, mutta liite jäi tallentamatta: ${virheViesti(virhe)}`;
+          tulos.varoitus = `Luonnos luotiin, mutta liite jäi tallentamatta: ${virheViesti(virhe)}`;
         }
         tulokset.push(tulos);
       }

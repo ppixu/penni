@@ -4,7 +4,7 @@ import { type Tili, lataaKartta } from '../accounts/tili.js';
 import { AlvKoodi } from '../alv/koodit.js';
 import { TositeTila, TositeTyyppi } from '../vouchers/enums.js';
 import { riviTositteeksi } from './riviTositteeksi.js';
-import type { TyolistaRivi } from './tyolista.js';
+import { type TyolistaRivi, rivinTili } from './tyolista.js';
 
 // lataaKartta resolves `tyyppi` (e.g. 'AL', 'BL') into the `luonne` bitmask that
 // tiliTyypilla actually matches on; a plain literal cast to Tili[] has no `luonne`
@@ -158,5 +158,20 @@ describe('riviTositteeksi', () => {
     expect(tosite.otsikko).toBe('K-MARKET');
     expect(tosite.viennit).toHaveLength(2);
     expect(tosite.viennit.find((v) => v.tili === 7660)?.debet).toBe(1240);
+  });
+
+  it('riville näytetty sääntötili tuottaa saman tositteen kuin moottorin oma sääntöpäättely', () => {
+    const menotiliSaannot = [{ hae: 'anysphere', tili: 7690 }];
+    const asetukset = { pankkitili: 1910, menotili: 6000, menotiliSaannot };
+    const kuitti = {
+      tiedosto: '/a/k.pdf',
+      kuitti: { valuutta: 'EUR', myyja: 'Anysphere', alv: [{ kanta: 25.5, brutto: c(1240) }] },
+    };
+    const sama = rivi({ kuitti });
+    const tili = rivinTili(sama, menotiliSaannot)?.tili;
+    expect(tili).toBe(7690);
+    expect(riviTositteeksi({ ...sama, tili: 7690 }, CHART, asetukset)).toEqual(
+      riviTositteeksi(sama, CHART, asetukset),
+    );
   });
 });
