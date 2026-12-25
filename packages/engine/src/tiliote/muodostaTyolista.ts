@@ -7,6 +7,7 @@ import { tiliAsetuksesta } from '../resources/myyntilaskuResource.js';
 import type { SaldotParams, SaldotTulos } from '../resources/saldot.js';
 import type { Asetukset, StoredTosite, TositeFilter } from '../resources/storage.js';
 import type { IsoDate } from '../vouchers/types.js';
+import { alvVelanMaksuEhdotus } from './alvVelanMaksu.js';
 import {
   type KirjausEhdotus,
   type Kirjausmuisti,
@@ -134,7 +135,8 @@ export interface MuodostaTyolistaOptiot {
  * 1. jo kirjatut rivit tunnistetaan pankkitilin vienneistä tapahtumien päiväväliltä
  *    (± `KIRJATTU_PVM_VARA`); luonnokset lasketaan mukaan, jotta osittain kirjattua erää ei
  *    ehdoteta kirjattavaksi kahteen kertaan (lukumääräperusteinen paritus, ks. rakennaTyolista);
- * 2. kirjaamattomille riveille kirjaushistorian ehdotus (ehdotusRiville);
+ * 2. kirjaamattomille riveille ehdotus: maksamattoman alv-tilityksen maksu (alvVelanMaksuEhdotus)
+ *    tai kirjaushistorian ehdotus (ehdotusRiville);
  * 3. kuukausitiliotteelle kirjanpidon pankkisaldo kautta edeltävänä päivänä alkusaldon
  *    vertailuun.
  *
@@ -174,7 +176,10 @@ export async function muodostaTyolista(
   });
   const tulos: TyolistaTulos = {
     rivit: rakennaTyolista(raportti, poimiKirjatut(kirjatutLahde, pankkitili), {
-      ehdota: (t) => ehdotusRiville(muisti, t, saannot, vakioviitteet),
+      // Maksamattoman alv-tilityksen maksu tunnistetaan summasta ennen nimeen perustuvaa historiaa.
+      ehdota: (t) =>
+        alvVelanMaksuEhdotus(t.tapahtuma, historia, chart) ??
+        ehdotusRiville(muisti, t, saannot, vakioviitteet),
     }),
     kuititIlmanTapahtumaa: raportti.kuititIlmanTapahtumaa,
   };

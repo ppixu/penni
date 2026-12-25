@@ -47,6 +47,46 @@ describe('poimiKuittiTekstista', () => {
     expect(t.kuitti.pvm).toBe('2026-07-15');
   });
 
+  it('poimii eräpäivän samalta riviltä tai otsikkoa seuraavalta riviltä', () => {
+    const sama = poimiKuittiTekstista(YKSIKANTA);
+    expect(sama.ok && sama.kuitti.erapvm).toBe('2026-07-29');
+    const alla = poimiKuittiTekstista(
+      [
+        'Lasku',
+        'Päivämäärä Laskun numero',
+        '30.6.2026 1001',
+        'Eräpäivä Viitenumero',
+        '14.7.2026 10 01234',
+        'Esimerkki Oy',
+        'Yhteensä 12,55',
+      ].join('\n'),
+    );
+    expect(alla.ok && alla.kuitti.pvm).toBe('2026-06-30');
+    expect(alla.ok && alla.kuitti.erapvm).toBe('2026-07-14');
+  });
+
+  it('poimii valuuttakuitin eurosumman, jonka kortilta veloitettiin', () => {
+    const t = poimiKuittiTekstista(
+      [
+        'Receipt',
+        'Date paid October 27, 2026',
+        'Total $20.00',
+        'Amount paid $20.00',
+        'Charged €17.86 using 1 USD = 0.8931 EUR',
+        'Example, Inc.',
+      ].join('\n'),
+    );
+    expect(t.ok && t.kuitti.bruttoSumma).toBe(Euro.fromString('20.00'));
+    expect(t.ok && t.kuitti.veloitettuEur).toBe(Euro.fromString('17.86'));
+    const ilman = poimiKuittiTekstista('Example, Inc.\nTotal $20.00');
+    expect(ilman.ok && ilman.kuitti.veloitettuEur).toBeUndefined();
+  });
+
+  it('jättää eräpäivän pois, kun sitä ei ole', () => {
+    const t = poimiKuittiTekstista('Firma Oy\nLaskun päiväys 3.2.2026\nYhteensä 6,40');
+    expect(t.ok && t.kuitti.erapvm).toBeUndefined();
+  });
+
   it('poimii loppusumman yhteensä-avainsanan riviltä', () => {
     const t = poimiKuittiTekstista(YKSIKANTA);
     expect(t.ok).toBe(true);

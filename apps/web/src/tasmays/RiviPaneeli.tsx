@@ -204,7 +204,9 @@ export function RiviPaneeli({
           <span className="text-[11.5px] text-[var(--text-subtle)]">
             {rivi.ehdotus.peruste === 'omistaja'
               ? 'Ehdotus: omistajan yksityistili'
-              : 'Ehdotus kirjaushistoriasta'}
+              : rivi.ehdotus.peruste === 'alvvelka'
+                ? 'Ehdotus: kirjatun alv-tilityksen maksu'
+                : 'Ehdotus kirjaushistoriasta'}
             {rivi.ehdotus.otsikko ? ` · otsikko "${rivi.ehdotus.otsikko}"` : ''}
           </span>
         )}

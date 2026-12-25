@@ -17,9 +17,13 @@ export interface Kuitti {
   ytunnus?: string;
   /** Kuitin päiväys 'YYYY-MM-DD'. */
   pvm?: IsoDate;
+  /** Laskun eräpäivä 'YYYY-MM-DD', jos näkyvissä. */
+  erapvm?: IsoDate;
   /** ISO-valuuttakoodi, oletus 'EUR'. */
   valuutta: string;
   bruttoSumma?: Cents;
+  /** Valuuttakuitin eurosumma, jonka maksukortilta veloitettiin, jos kuitti kertoo sen. */
+  veloitettuEur?: Cents;
   /** ALV-erittely; voi olla tyhjä jos mallilta ei saada. */
   alv: KuittiAlvEra[];
   /** Kuitti mainitsee käännetyn verovelvollisuuden (reverse charge). */

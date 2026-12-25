@@ -28,7 +28,9 @@ const raportti = (tapahtumat: Tilitapahtuma[]): TasmaysRaportti => ({
 
 describe('rakennaTyolista — jo kirjatut', () => {
   it('merkitsee kirjatuksi rivin joka löytyy kirjasta samalla päivällä ja summalla', () => {
-    const kirjatut: KirjattuRivi[] = [{ pvm: '2026-04-04', maara: c(-2000), tunniste: '2026-12' }];
+    const kirjatut: KirjattuRivi[] = [
+      { pvm: '2026-04-04', maara: c(-2000), tunniste: '2026-12', tosite: 1 },
+    ];
     const rivit = rakennaTyolista(
       raportti([tapahtuma('2026-04-04', 'PILVIPALVELU', -2000)]),
       kirjatut,
@@ -38,7 +40,9 @@ describe('rakennaTyolista — jo kirjatut', () => {
   });
 
   it('kuluttaa jokaisen kirjatun tositteen vain kerran: kaksi samanlaista, yksi kirjattu', () => {
-    const kirjatut: KirjattuRivi[] = [{ pvm: '2026-04-04', maara: c(-2000), tunniste: '2026-12' }];
+    const kirjatut: KirjattuRivi[] = [
+      { pvm: '2026-04-04', maara: c(-2000), tunniste: '2026-12', tosite: 1 },
+    ];
     const rivit = rakennaTyolista(
       raportti([
         tapahtuma('2026-04-04', 'PILVIPALVELU', -2000),
@@ -51,8 +55,8 @@ describe('rakennaTyolista — jo kirjatut', () => {
 
   it('sallii kahden päivän eron kirjaus- ja tositepäivässä, ei enempää', () => {
     const kirjatut: KirjattuRivi[] = [
-      { pvm: '2026-04-06', maara: c(-2000), tunniste: '2026-12' },
-      { pvm: '2026-04-20', maara: c(-500), tunniste: '2026-13' },
+      { pvm: '2026-04-06', maara: c(-2000), tunniste: '2026-12', tosite: 1 },
+      { pvm: '2026-04-20', maara: c(-500), tunniste: '2026-13', tosite: 1 },
     ];
     const rivit = rakennaTyolista(
       raportti([
@@ -65,7 +69,9 @@ describe('rakennaTyolista — jo kirjatut', () => {
   });
 
   it('paritaa lähimmän päiväyksen ensin, ettei viereinen rivi vie tarkkaa osumaa', () => {
-    const kirjatut: KirjattuRivi[] = [{ pvm: '2026-04-05', maara: c(-2000), tunniste: '2026-12' }];
+    const kirjatut: KirjattuRivi[] = [
+      { pvm: '2026-04-05', maara: c(-2000), tunniste: '2026-12', tosite: 1 },
+    ];
     const rivit = rakennaTyolista(
       raportti([
         tapahtuma('2026-04-04', 'PILVIPALVELU', -2000),
@@ -77,7 +83,9 @@ describe('rakennaTyolista — jo kirjatut', () => {
   });
 
   it('ei merkitse kirjatuksi kun summa eroaa', () => {
-    const kirjatut: KirjattuRivi[] = [{ pvm: '2026-04-04', maara: c(-2001), tunniste: '2026-12' }];
+    const kirjatut: KirjattuRivi[] = [
+      { pvm: '2026-04-04', maara: c(-2001), tunniste: '2026-12', tosite: 1 },
+    ];
     const rivit = rakennaTyolista(
       raportti([tapahtuma('2026-04-04', 'PILVIPALVELU', -2000)]),
       kirjatut,
@@ -120,7 +128,7 @@ describe('poimiKirjatut', () => {
       },
     ] as unknown as Parameters<typeof poimiKirjatut>[0];
     expect(poimiKirjatut(tositteet, 1910)).toEqual([
-      { pvm: '2026-04-04', maara: -2000, tunniste: '2026-12' },
+      { pvm: '2026-04-04', maara: -2000, tunniste: '2026-12', tosite: 1 },
     ]);
   });
 

@@ -8,10 +8,10 @@ import type { Tilitapahtuma } from './poimiTiliote.js';
 export type Rahavirta = 'sisaan' | 'ulos';
 
 /**
- * Mistä ehdotus päätellään: aiempi sama pankkinimi, nimen sanatäsmäys, omistajan liike tai
- * maksun vakioviite.
+ * Mistä ehdotus päätellään: aiempi sama pankkinimi, nimen sanatäsmäys, omistajan liike,
+ * maksun vakioviite tai kirjattu, maksamaton alv-tilitys.
  */
-export type EhdotuksenPeruste = 'pankkinimi' | 'nimi' | 'omistaja' | 'vakioviite';
+export type EhdotuksenPeruste = 'pankkinimi' | 'nimi' | 'omistaja' | 'vakioviite' | 'alvvelka';
 
 /** Ehdotettu kirjaus pankkitapahtumalle (vastatili + ALV). */
 export interface KirjausEhdotus {

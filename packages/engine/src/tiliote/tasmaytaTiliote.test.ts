@@ -45,6 +45,62 @@ describe('tasmaytaTiliote', () => {
     expect(r.tapahtumat[0]?.kuitti?.tiedosto).toBe('pilvipalvelu.pdf');
   });
 
+  it('täsmää eräpäivänä maksetun laskun, vaikka laskun päiväys on ikkunan ulkopuolella', () => {
+    const lasku = {
+      tiedosto: 'lasku.pdf',
+      kuitti: kuitti({
+        bruttoSumma: Euro.fromString('12.55'),
+        pvm: '2026-06-30',
+        erapvm: '2026-07-14',
+        myyja: 'Esimerkki Oy',
+      }),
+    };
+    const maksu: Tilitapahtuma[] = [
+      { pvm: '2026-07-14', nimi: 'ESIMERKKI OY', maara: Euro.fromString('-12.55') },
+    ];
+    const r = tasmaytaTiliote(maksu, [lasku], { omistajanNimet: [] });
+    expect(r.tapahtumat[0]?.luokka).toBe('tasmays');
+    // ilman eräpäivää sama kuitti on liian kaukana
+    const { erapvm: _, ...ilman } = lasku.kuitti;
+    const r2 = tasmaytaTiliote(maksu, [{ ...lasku, kuitti: ilman }], { omistajanNimet: [] });
+    expect(r2.tapahtumat[0]?.luokka).toBe('kuittiPuuttuu');
+  });
+
+  it('täsmää valuuttakuitin kortilta veloitetulla eurosummalla, vaikka nimi on eri', () => {
+    const maksu: Tilitapahtuma[] = [
+      { pvm: '2026-10-28', nimi: 'EDITORI', maara: Euro.fromString('-17.86') },
+    ];
+    const dollarit = {
+      tiedosto: 'editori.pdf',
+      kuitti: kuitti({
+        valuutta: 'USD',
+        bruttoSumma: Euro.fromString('20.00'),
+        veloitettuEur: Euro.fromString('17.86'),
+        pvm: '2026-10-27',
+        myyja: 'Esimerkki, Inc.',
+      }),
+    };
+    const r = tasmaytaTiliote(maksu, [dollarit], { omistajanNimet: [] });
+    expect(r.tapahtumat[0]?.luokka).toBe('tasmays');
+  });
+
+  it('ei vie edellisen kuukauden kuittia kuukausiveloitukselle', () => {
+    const maksu: Tilitapahtuma[] = [
+      { pvm: '2026-11-30', nimi: 'PILVIPALVELU', maara: Euro.fromString('-90.00') },
+    ];
+    const lokakuu = {
+      tiedosto: 'lokakuu.pdf',
+      kuitti: kuitti({
+        bruttoSumma: Euro.fromString('90.00'),
+        pvm: '2026-10-26',
+        erapvm: '2026-10-26',
+        myyja: 'Pilvipalvelu, Ltd',
+      }),
+    };
+    const r = tasmaytaTiliote(maksu, [lokakuu], { omistajanNimet: [] });
+    expect(r.tapahtumat[0]?.luokka).toBe('kuittiPuuttuu');
+  });
+
   it('luokittelee omistajan nimen oman pääoman liikkeeksi', () => {
     const r = tasmaytaTiliote(tapahtumat, kuitit, { omistajanNimet: ['meikalainen'] });
     expect(r.tapahtumat[1]?.luokka).toBe('omaPaaoma');

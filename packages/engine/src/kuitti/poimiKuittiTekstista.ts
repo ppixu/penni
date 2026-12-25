@@ -120,6 +120,22 @@ function poimiPvmRivilta(rivi: string): string | undefined {
   return undefined;
 }
 
+/** Stripen valuuttakuitin rivi: "Charged €17.86 using 1 USD = 0.8931 EUR". */
+const VELOITETTU_EUR = new RegExp(`\\bcharged\\s+€\\s?(${RAHA})\\s+using\\b`, 'i');
+
+/** Eräpäiväotsikon rivi; vertailu aakkosista riisuttuun riviin. */
+const ERAPAIVARIVI = /erapaiva|erapvm|\bdue\b/;
+
+/** Eräpäivä: otsikon riviltä tai, kun otsikot ovat omalla rivillään, seuraavalta riviltä. */
+function poimiErapaiva(rivit: readonly string[]): string | undefined {
+  for (const [i, rivi] of rivit.entries()) {
+    if (!ERAPAIVARIVI.test(riisuAakkoset(rivi))) continue;
+    const iso = poimiPvmRivilta(rivi) ?? poimiPvmRivilta(rivit[i + 1] ?? '');
+    if (iso !== undefined && onkoPvmValidi(iso)) return iso;
+  }
+  return undefined;
+}
+
 // Alue käännetyn alv:n koodivalintaan (best-effort; ääkköset jo riisuttu).
 const EIEU_MAAT = [
   'united states',
@@ -211,6 +227,8 @@ export function poimiKuittiTekstista(teksti: string): JasennysTulos {
   }
   const pvm = laskunPvm ?? pvmEnsimmainen;
   if (pvm !== undefined) kuitti.pvm = pvm as IsoDate;
+  const erapvm = poimiErapaiva(rivit);
+  if (erapvm !== undefined) kuitti.erapvm = erapvm as IsoDate;
 
   // Loppusumma: suurin rahamäärä summa-avainsanan riveiltä; muuten koko tekstin suurin.
   const summaRivit = rivit.filter((r) => {
@@ -220,6 +238,9 @@ export function poimiKuittiTekstista(teksti: string): JasennysTulos {
   });
   const summat = (summaRivit.length > 0 ? summaRivit : rivit).flatMap(poimiEurot);
   if (summat.length > 0) kuitti.bruttoSumma = Euro.fromCents(Math.max(...summat));
+
+  const veloitettu = rivit.map((r) => VELOITETTU_EUR.exec(r)?.[1]).find((x) => x !== undefined);
+  if (veloitettu !== undefined) kuitti.veloitettuEur = rahaSenteiksi(veloitettu);
 
   // ALV: ensin nimetyt monikantarivit; muuten yhden kannan takaisinlaskenta loppusummasta.
   const nimetyt: KuittiAlvEra[] = [];

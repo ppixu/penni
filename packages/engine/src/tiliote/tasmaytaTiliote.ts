@@ -50,9 +50,19 @@ function paiviaValissa(a: IsoDate, b: IsoDate): number {
   return Math.abs(Math.round(ms / 86_400_000));
 }
 
-/** Päiväysetäisyys tapahtuman ja kuitin välillä (iso jos kuitilla ei päiväystä → viimeinen valinta). */
+/** Onko kuitin loppusumma tai valuuttakuitin kortilta veloitettu eurosumma `maara` senttiä. */
+export function summaTasmaa(kuitti: Kuitti, maara: number): boolean {
+  return kuitti.bruttoSumma === maara || kuitti.veloitettuEur === maara;
+}
+
+/**
+ * Päiväysetäisyys tapahtuman ja kuitin välillä (iso jos kuitilla ei päiväystä → viimeinen valinta).
+ * Lasku maksetaan usein vasta eräpäivänä, joten etäisyys on lähempään laskun päiväyksestä ja
+ * eräpäivästä. Ikkunan leventäminen ei kävisi: kuukausiveloitus saisi edellisen kuun kuitin.
+ */
 function etaisyys(t: Tilitapahtuma, k: Kuittilahde): number {
-  return k.kuitti.pvm ? paiviaValissa(t.pvm, k.kuitti.pvm) : 9_999;
+  const paivat = [k.kuitti.pvm, k.kuitti.erapvm].filter((p) => p !== undefined);
+  return paivat.length > 0 ? Math.min(...paivat.map((p) => paiviaValissa(t.pvm, p))) : 9_999;
 }
 
 /**
@@ -98,7 +108,7 @@ export function tasmaytaTiliote(
   const kaytetyt = new Set<Kuittilahde>();
 
   const ikkunassa = (t: Tilitapahtuma, k: Kuittilahde): boolean =>
-    k.kuitti.pvm === undefined || paiviaValissa(t.pvm, k.kuitti.pvm) <= pvmVara;
+    (k.kuitti.pvm === undefined && k.kuitti.erapvm === undefined) || etaisyys(t, k) <= pvmVara;
   const lahin = (t: Tilitapahtuma, ehdokkaat: Kuittilahde[]): Kuittilahde | undefined =>
     ehdokkaat
       .filter((k) => !kaytetyt.has(k) && ikkunassa(t, k))
@@ -109,9 +119,7 @@ export function tasmaytaTiliote(
     const maara: number = Math.abs(tapahtuma.maara);
     const osuma = lahin(
       tapahtuma,
-      kuitit.filter(
-        (k) => k.kuitti.bruttoSumma !== undefined && (k.kuitti.bruttoSumma as Cents) === maara,
-      ),
+      kuitit.filter((k) => summaTasmaa(k.kuitti, maara)),
     );
     if (osuma) {
       kaytetyt.add(osuma);

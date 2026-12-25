@@ -28,6 +28,8 @@ export interface TyolistaRivi {
   valittu: boolean;
   /** Kirjatun tositteen tunniste, kun tila = 'joKirjattu'. */
   kirjattuTunniste?: string;
+  /** Kirjatun tositteen id, kun tila = 'joKirjattu' (luonnoksen tunniste on vielä 0). */
+  kirjattuTosite?: number;
 }
 
 /** Pankkitilin rivi kirjassa: päivä, etumerkillinen määrä, ja tositteen tunniste näyttöä varten. */
@@ -35,6 +37,8 @@ export interface KirjattuRivi {
   pvm: IsoDate;
   maara: Cents;
   tunniste: string;
+  /** Tositteen id. */
+  tosite: number;
 }
 
 const LUOKKA_TILA: Record<string, TyolistaTila> = {
@@ -62,6 +66,7 @@ export function poimiKirjatut(
         pvm: vienti.pvm,
         maara,
         tunniste: `${vienti.pvm.slice(0, 4)}-${tosite.tunniste}`,
+        tosite: tosite.id,
       });
     }
   }
@@ -142,7 +147,10 @@ export function rakennaTyolista(
       valittu: kirjattu === undefined && tila !== 'omaPaaoma',
     };
     if (tulos.kuitti) rivi.kuitti = tulos.kuitti;
-    if (kirjattu) rivi.kirjattuTunniste = kirjattu.tunniste;
+    if (kirjattu) {
+      rivi.kirjattuTunniste = kirjattu.tunniste;
+      rivi.kirjattuTosite = kirjattu.tosite;
+    }
     const ehdotus = kirjattu ? undefined : optiot.ehdota?.(tulos);
     if (ehdotus) {
       rivi.ehdotus = ehdotus;
