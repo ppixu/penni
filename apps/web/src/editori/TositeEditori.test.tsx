@@ -1,4 +1,5 @@
 import { renderReitittimessa } from '@/test/renderReitittimessa';
+import { TiliValintaKonteksti } from '@/tilikartta/TiliValinta';
 import { type Kohdennus, KohdennusTyyppi, TositeTyyppi } from '@penni/engine';
 import { Euro } from '@penni/euro';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -683,5 +684,142 @@ describe('TositeEditori — tilin oletuskohdennus', () => {
     expect(onMuutos).toHaveBeenLastCalledWith(
       expect.objectContaining({ rows: [expect.objectContaining({ tili: 4000, kohdennus: 2 })] }),
     );
+  });
+});
+
+describe('TositeEditori — debet ja kredit väärin päin', () => {
+  const nurin = () => [rivi(7800, 0, 1000), rivi(1900, 1000, 0)];
+  async function renderoi(props: Partial<ComponentProps<typeof TositeEditori>> = {}) {
+    const onTallenna = vi.fn(async (_tila: TositeEditoriTila) => ({ id: 1 }));
+    const tulos = await renderReitittimessa(
+      <TositeEditori
+        chart={CHART}
+        alkupaiva="2026-06-01"
+        tallennaTeksti="Kirjaa"
+        onTallenna={onTallenna}
+        initial={{ paiva: '2026-06-01', rows: nurin() }}
+        {...props}
+      />,
+    );
+    return { ...tulos, onTallenna };
+  }
+  const summat = (tila: TositeEditoriTila | undefined) =>
+    tila?.rows.map((r) => [r.tili, r.debetSnt, r.kreditSnt]);
+
+  it('palkki varoittaa, ja sen painike vaihtaa jokaisen rivin puolet', async () => {
+    const onMuutos = vi.fn();
+    const { user } = await renderoi({ onMuutos });
+    expect(screen.getByRole('status')).toHaveTextContent(/väärin päin/);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Vaihda debet ja kredit' }));
+    expect(screen.getByRole('status')).toHaveTextContent('✓ Täsmää');
+    expect(summat(onMuutos.mock.lastCall?.[0])).toEqual([
+      [7800, 1000, 0],
+      [1900, 0, 1000],
+    ]);
+    // Fokus jää lomakkeelle, jotta ⌘S toimii heti.
+    expect(screen.getByRole('textbox', { name: 'Debet, rivi 1' })).toHaveFocus();
+  });
+
+  it('Kirjaa kysyy ensin ja kertoo tilit; Kirjaa hyvityksenä kirjaa sellaisenaan', async () => {
+    const { user, onTallenna } = await renderoi();
+    await user.click(screen.getByRole('button', { name: 'Kirjaa' }));
+    expect(onTallenna).not.toHaveBeenCalled();
+    const kysymys = screen.getByRole('alert');
+    expect(kysymys).toHaveTextContent('7800 Toimistotarvikkeet on kreditissä');
+    expect(kysymys).toHaveTextContent('1900 Pankkitili on debetissä');
+    expect(kysymys).toHaveFocus();
+    await user.click(within(kysymys).getByRole('button', { name: 'Kirjaa hyvityksenä' }));
+    expect(onTallenna).toHaveBeenCalledTimes(1);
+    expect(summat(onTallenna.mock.calls[0]?.[0])).toEqual([
+      [7800, 0, 1000],
+      [1900, 1000, 0],
+    ]);
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+  });
+
+  it.each(['s', '{Enter}'])('⌘+%s ei kirjaa ennen vahvistusta, ei toistettunakaan', async (n) => {
+    const { user, onTallenna } = await renderoi();
+    await user.click(screen.getByRole('textbox', { name: 'Selite, rivi 1' }));
+    await user.keyboard(`{Control>}${n}${n}{/Control}`);
+    expect(onTallenna).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    // ⌘Enter rivin solussa ei myöskään lisää tasaavaa riviä.
+    expect(screen.getAllByRole('combobox', { name: /Tili, rivi/ })).toHaveLength(2);
+  });
+
+  it('Kirjaa ja uusi muistetaan vahvistuksen yli', async () => {
+    const onNollattu = vi.fn();
+    const { user, onTallenna } = await renderoi({ onNollattu });
+    await user.click(screen.getByRole('button', { name: 'Kirjaa ja uusi' }));
+    expect(onTallenna).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Kirjaa hyvityksenä' }));
+    await waitFor(() => expect(onNollattu).toHaveBeenCalledTimes(1));
+  });
+
+  it('kysymyksen Vaihda debet ja kredit kääntää rivit, ja kirjaus menee sitten läpi', async () => {
+    const { user, onTallenna } = await renderoi();
+    await user.click(screen.getByRole('button', { name: 'Kirjaa' }));
+    await user.click(screen.getByRole('button', { name: 'Vaihda debet ja kredit' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(onTallenna).not.toHaveBeenCalled();
+    await user.keyboard('{Control>}s{/Control}');
+    expect(onTallenna).toHaveBeenCalledTimes(1);
+  });
+
+  it('rivin muokkaus poistaa kysymyksen, ja kirjaus kysyy uudelleen', async () => {
+    const { user, onTallenna } = await renderoi();
+    await user.click(screen.getByRole('button', { name: 'Kirjaa' }));
+    await user.type(screen.getByRole('textbox', { name: 'Selite, rivi 1' }), 'x');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Kirjaa' }));
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(onTallenna).not.toHaveBeenCalled();
+  });
+
+  it('oikein päin oleva tosite kirjautuu kysymättä', async () => {
+    const { user, onTallenna } = await renderoi({
+      initial: { paiva: '2026-06-01', rows: [rivi(7800, 1000, 0), rivi(1900, 0, 1000)] },
+    });
+    await user.click(screen.getByRole('button', { name: 'Kirjaa' }));
+    expect(onTallenna).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('TositeEditori — tilisolu', () => {
+  it('Tab hyväksyy haun ja siirtyy selitteeseen; Enter siirtyy yhä summaan', async () => {
+    const { user } = await render0();
+    const tili = screen.getByRole('combobox', { name: 'Tili, rivi 1' });
+    expect(tili).toHaveAttribute('placeholder', 'Hae tili…');
+    await user.click(tili);
+    await user.keyboard('toim');
+    await user.tab();
+    expect(tili).toHaveValue('7800 Toimistotarvikkeet');
+    expect(screen.getByRole('textbox', { name: 'Selite, rivi 1' })).toHaveFocus();
+  });
+
+  it('suosikit: Meno-rivillä kulutili ensin, tasaavalla rivillä pankki, Tulossa tulotili', async () => {
+    const valinta = { suosikit: new Set([1900, 3000, 7800]), kaytto: undefined };
+    const { user } = await renderReitittimessa(
+      <TiliValintaKonteksti.Provider value={valinta}>
+        <TositeEditori
+          chart={CHART}
+          alkupaiva="2026-06-01"
+          initial={{
+            paiva: '2026-06-01',
+            rows: [rivi(undefined, 1000, 0), rivi(undefined, 0, 1000)],
+          }}
+        />
+      </TiliValintaKonteksti.Provider>,
+    );
+    const ensimmainen = () =>
+      within(screen.getByRole('listbox', { name: 'Suggestions' })).getAllByRole('option')[0];
+    await user.click(screen.getByRole('combobox', { name: 'Tili, rivi 1' }));
+    expect(ensimmainen()).toHaveTextContent('7800');
+    await user.click(screen.getByRole('combobox', { name: 'Tili, rivi 2' }));
+    expect(ensimmainen()).toHaveTextContent('1900');
+    await user.click(screen.getByRole('radio', { name: 'Tulo' }));
+    await user.click(screen.getByRole('combobox', { name: 'Tili, rivi 1' }));
+    expect(ensimmainen()).toHaveTextContent('3000');
   });
 });

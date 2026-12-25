@@ -597,6 +597,36 @@ describe('Uusi tosite — liitteet', () => {
   });
 });
 
+describe('Uusi tosite — kuitin pudotusalue', () => {
+  const KEHOTE = /Penni lukee kuitin ja täyttää tositteen/;
+
+  it('tyhjällä lomakkeella kehottaa pudottamaan kuitin; pelkkä selite ei piilota sitä', async () => {
+    const { user, client } = await renderUusi();
+    expect(await screen.findByText(KEHOTE)).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: 'Selite' }), 'Kahvit');
+    await user.tab();
+    await waitFor(async () =>
+      expect(await client.listaaTositteet({ bucket: 'luonnos' })).toHaveLength(1),
+    );
+    expect(screen.getByText(KEHOTE)).toBeInTheDocument();
+  });
+
+  it('palaa tiiviiksi, kun riville tulee tietoa', async () => {
+    const { user } = await renderUusi();
+    await screen.findByText(KEHOTE);
+    await valitseTili(user, 1, '7800');
+    expect(screen.queryByText(KEHOTE)).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Lisää liite')).toBeInTheDocument();
+  });
+
+  it('palaa tiiviiksi, kun liite on lisätty', async () => {
+    const { user } = await renderUusi(fakeLuku(async () => ''));
+    await screen.findByText(KEHOTE);
+    await user.upload(screen.getByLabelText('Lisää liite'), kuitti());
+    await waitFor(() => expect(screen.queryByText(KEHOTE)).not.toBeInTheDocument());
+  });
+});
+
 describe('uusi tosite — kuitin automaattinen luku', () => {
   it('ensimmäinen liite täyttää tyhjän lomakkeen', async () => {
     const { user } = await renderUusi();

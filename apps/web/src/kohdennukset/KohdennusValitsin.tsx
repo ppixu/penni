@@ -130,9 +130,13 @@ export function KohdennusValitsin({
     );
   }
 
-  function valitseKohdennus(id: number | undefined) {
+  function asetaKohdennus(id: number | undefined) {
     const { kohdennus: _vanha, ...muut } = arvo;
     onMuuta(id === undefined ? muut : { ...muut, kohdennus: id });
+  }
+
+  function valitseKohdennus(id: number | undefined) {
+    asetaKohdennus(id);
     setAuki(false);
     onAcceptDone?.();
   }
@@ -145,6 +149,22 @@ export function KohdennusValitsin({
     const normalisoitu = normalisoiMerkkaukset(uudet);
     onMuuta(normalisoitu ? { ...muut, merkkaukset: normalisoitu } : muut);
     setKorostettu(merkkausAvain(id));
+  }
+
+  /**
+   * Tab hyväksyy kirjoitetun haun korostetun osuman, ja selain siirtää fokuksen eteenpäin
+   * (ei onAcceptDonea). Merkkaus vain lisätään: jo valittu ei poistu huomaamatta.
+   */
+  function hyvaksyTabilla() {
+    if (!auki || selaus) return;
+    const merkkaus = merkkausValinnat.find((k) => merkkausAvain(k.id) === korostettu);
+    const kohdennus = kohdennusValinnat.find((k) => kohdennusAvain(k.id) === korostettu);
+    if (merkkaus) {
+      if (!valitutMerkkaukset.includes(merkkaus.id)) vaihdaMerkkaus(merkkaus.id);
+    } else if (kohdennus || korostettu === EI_KOHDENNUSTA) {
+      asetaKohdennus(kohdennus?.id);
+    }
+    setAuki(false);
   }
 
   return (
@@ -190,6 +210,8 @@ export function KohdennusValitsin({
               // se on hakusanojen väli. Enter vaihtaa aina (cmdk:n onSelect).
               e.preventDefault();
               vaihdaMerkkaus(Number(korostettu.slice('merkkaus-'.length)));
+            } else if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+              hyvaksyTabilla();
             }
           }}
           onBlur={() => {

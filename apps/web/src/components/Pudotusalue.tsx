@@ -1,4 +1,5 @@
 import { cn } from '@/lib/utils';
+import { ReceiptText } from 'lucide-react';
 import { type DragEvent, useState } from 'react';
 
 /**
@@ -13,6 +14,7 @@ export function Pudotusalue({
   monta = true,
   onValitse,
   className,
+  korostettu = false,
 }: {
   otsikko: string;
   ohje: string;
@@ -21,6 +23,8 @@ export function Pudotusalue({
   monta?: boolean;
   onValitse: (tiedostot: File[]) => void;
   className?: string | undefined;
+  /** Iso, kuvakkeellinen alue, kun tiedosto on sivun luonteva aloitus. */
+  korostettu?: boolean | undefined;
 }) {
   const [paalla, setPaalla] = useState(false);
   const pudota = (e: DragEvent<HTMLLabelElement>) => {
@@ -40,11 +44,14 @@ export function Pudotusalue({
       className={cn(
         'flex flex-1 cursor-pointer flex-col gap-1 rounded-[10px] border border-dashed border-[var(--border-strong)] px-4 py-3 text-[12.5px]',
         'focus-within:border-[var(--accent)] focus-within:ring-[3px] focus-within:ring-[var(--focus-ring)]',
+        korostettu &&
+          'min-h-[200px] items-center justify-center gap-2 border-2 border-[var(--accent)] px-6 py-8 text-center text-[13px]',
         paalla && 'border-[var(--accent)] bg-[var(--accent-soft)]',
         className,
       )}
     >
-      <span className="font-semibold">{otsikko}</span>
+      {korostettu ? <ReceiptText aria-hidden className="h-8 w-8 text-[var(--accent)]" /> : null}
+      <span className={cn('font-semibold', korostettu && 'text-[15px]')}>{otsikko}</span>
       <span className="text-[var(--text-muted)]">{ohje}</span>
       <input
         type="file"

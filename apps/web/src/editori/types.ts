@@ -68,6 +68,7 @@ export type EditoriAction =
     }
   | { type: 'setDebet'; avain: string; snt: Cents } // setting debet zeroes kredit
   | { type: 'setKredit'; avain: string; snt: Cents } // and vice-versa
+  | { type: 'vaihdaPuolet' } // debet ja kredit päittäin jokaisella rivillä
   | { type: 'setAlvKoodi'; avain: string; alvKoodi: number; alvProsentti: number }
   | { type: 'setBruttoSyotto'; avain: string; brutto: boolean }
   | { type: 'setKohdennus'; avain: string; kohdennus?: number; merkkaukset?: number[] }

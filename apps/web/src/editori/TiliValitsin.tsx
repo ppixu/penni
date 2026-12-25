@@ -4,7 +4,9 @@ import { useTiliValinta } from '@/tilikartta/TiliValinta';
 import { NAKYMAT, type Nakyma, alkunakyma, tilitNakymassa } from '@/tilikartta/tilinakyma';
 import { type Tili, nimi } from '@penni/engine';
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from 'cmdk';
-import { type Ref, useRef, useState } from 'react';
+import { type Ref, useEffect, useRef, useState } from 'react';
+import { type ListanPaikka, listanPaikka } from './listanPaikka.js';
+import { type Etusija, etusijajarjestys } from './tilienEtusija.js';
 
 const TYHJA_TEKSTI: Record<Nakyma, string> = {
   suosikit: 'Ei suosikkitilejä',
@@ -19,10 +21,16 @@ function valitunNimi(tilit: readonly Tili[], arvo: number | undefined): string {
   return t ? `${t.numero} ${nimi(t)}` : String(arvo);
 }
 
+/** Osuuko haku tilin numeroon tai nimeen (osajono, kirjainkoosta riippumatta). */
+function tasmaa(teksti: string, haku: string): boolean {
+  return teksti.toLowerCase().includes(haku.toLowerCase().trim());
+}
+
 /**
  * In-cell account combobox: cmdk Command in a self-positioned dropdown (no Radix popover).
  * Avattaessa (ei kirjoitettua hakua) lista näyttää välilehdet Suosikit / Viimeksi käytetyt /
  * Kaikki kuten tilikartta; kirjoitettu haku etsii aina kaikista tileistä numerolla ja nimellä.
+ * Enter ja Tab hyväksyvät haun korostetun osuman, Escape palauttaa valitun tilin.
  */
 export function TiliValitsin({
   tilit,
@@ -32,6 +40,8 @@ export function TiliValitsin({
   inputRef,
   onAcceptDone,
   piilotetut,
+  etusija,
+  paikkateksti,
 }: {
   tilit: readonly Tili[];
   /** Tilikartassa piilotetut tilit (`piilotilit`): eivät näy listalla, paitsi jo valittu tili.
@@ -43,8 +53,13 @@ export function TiliValitsin({
   ariaLabel: string;
   onValitse: (numero: number) => void;
   inputRef?: Ref<HTMLInputElement>;
-  /** Called after a selection so the grid can advance focus (e.g. to Debet). */
+  /** Called after a selection so the grid can advance focus (e.g. to Debet). Ei Tabilla:
+   *  se siirtää fokuksen itse. */
   onAcceptDone?: () => void;
+  /** Suosikeissa ja viimeksi käytetyissä ensin näytettävät tilit; puuttuu = tavallinen järjestys. */
+  etusija?: Etusija | undefined;
+  /** Tyhjän kentän vihjeteksti. */
+  paikkateksti?: string | undefined;
 }) {
   const [auki, setAuki] = useState(false);
   const naytettava = valitunNimi(tilit, arvo);
@@ -69,20 +84,72 @@ export function TiliValitsin({
   const nakyma = valittuNakyma ?? alkunakyma(suosikit.size, kaytto?.size ?? 0);
   // Selaus = ei omaa hakua (tyhjä tai valitun tilin nimi): näytetään välilehden tilit.
   const selaus = haku.trim() === '' || haku === naytettava;
-  const naytettavat = selaus
-    ? tilitNakymassa(lehdet, valilehdet ? nakyma : 'kaikki', {
-        suosikit,
-        piilotetut: piilossa,
-        kaytto,
-        naytaPiilotetut: true, // lehdet on jo suodatettu (valittu tili saa näkyä)
-      })
-    : lehdet;
+  /** Välilehden tilit; etusija järjestää vain suosikit ja viimeksi käytetyt. */
+  function valilehdenTilit(n: Nakyma): Tili[] {
+    const lista = tilitNakymassa(lehdet, n, {
+      suosikit,
+      piilotetut: piilossa,
+      kaytto,
+      naytaPiilotetut: true, // lehdet on jo suodatettu (valittu tili saa näkyä)
+    });
+    return n === 'kaikki' ? lista : etusijajarjestys(lista, etusija);
+  }
+  const naytettavat = selaus ? valilehdenTilit(valilehdet ? nakyma : 'kaikki') : lehdet;
   const arvoksi = (t: Tili) => `${t.numero} ${nimi(t)}`;
   // Korostettu rivi ohjataan itse: avattaessa korostus on nykyisellä tilillä, jottei Enter
   // vaihda tiliä listan ensimmäiseen (gridissä Enter vain etenee).
   const [korostettu, setKorostettu] = useState('');
+  const juuri = useRef<HTMLDivElement>(null);
+  const [paikka, setPaikka] = useState<ListanPaikka | null>(null);
+
+  function sijoita() {
+    if (!juuri.current) return;
+    const uusi = listanPaikka(juuri.current.getBoundingClientRect(), {
+      leveys: window.innerWidth,
+      korkeus: window.innerHeight,
+    });
+    // Myös listan oma vieritys tulee tänne: sama paikka ei saa renderöidä uudelleen.
+    setPaikka((p) =>
+      p &&
+      p.left === uusi.left &&
+      p.width === uusi.width &&
+      p.maxHeight === uusi.maxHeight &&
+      p.top === uusi.top &&
+      p.bottom === uusi.bottom
+        ? p
+        : uusi,
+    );
+  }
+
+  // Avoin lista seuraa kenttäänsä, kun sivu tai paneeli vierii tai ikkunan koko muuttuu.
+  const sijoitaRef = useRef(sijoita);
+  sijoitaRef.current = sijoita;
+  useEffect(() => {
+    if (!auki) return;
+    const paivita = () => sijoitaRef.current();
+    window.addEventListener('scroll', paivita, true);
+    window.addEventListener('resize', paivita);
+    return () => {
+      window.removeEventListener('scroll', paivita, true);
+      window.removeEventListener('resize', paivita);
+    };
+  }, [auki]);
+
+  function valitse(t: Tili) {
+    onValitse(t.numero);
+    setHaku(arvoksi(t));
+    setAuki(false);
+  }
+
+  /** Kirjoitetun haun korostettu osuma, jonka Tab hyväksyy; selatessa ei mitään. */
+  function haunOsuma(): Tili | undefined {
+    if (!auki || selaus) return undefined;
+    const t = lehdet.find((x) => arvoksi(x).trim() === korostettu);
+    return t && tasmaa(arvoksi(t), haku) ? t : undefined;
+  }
 
   function avaa() {
+    sijoita();
     setAuki(true);
     setValittuNakyma(null);
     setKorostettu(naytettava);
@@ -91,25 +158,18 @@ export function TiliValitsin({
   function vaihdaNakyma(n: Nakyma) {
     setValittuNakyma(n);
     setHaku('');
-    const ensimmainen = tilitNakymassa(lehdet, n, {
-      suosikit,
-      piilotetut: piilossa,
-      kaytto,
-      naytaPiilotetut: true,
-    })[0];
+    const ensimmainen = valilehdenTilit(n)[0];
     setKorostettu(ensimmainen ? arvoksi(ensimmainen) : '');
   }
 
   return (
-    <div className="relative">
+    <div ref={juuri} className="relative">
       <Command
         // cmdk forces the input's aria-labelledby to its internal <label>, overriding any
         // aria-label on CommandInput. So drive the accessible name via Command's `label`.
         label={ariaLabel}
         // Default substring filter over each item's `value` ("1900 Pankkitili") → matches number OR name.
-        filter={(value, search) =>
-          value.toLowerCase().includes(search.toLowerCase().trim()) ? 1 : 0
-        }
+        filter={(value, search) => (tasmaa(value, search) ? 1 : 0)}
         // Selatessa lista on jo välilehden mukainen; vain kirjoitettu haku suodattaa.
         shouldFilter={!selaus}
         value={korostettu}
@@ -121,9 +181,11 @@ export function TiliValitsin({
           ref={inputRef}
           role="combobox"
           aria-label={ariaLabel}
+          {...(paikkateksti !== undefined ? { placeholder: paikkateksti } : {})}
           value={haku}
           onValueChange={(v) => {
             setHaku(v);
+            sijoita();
             setAuki(true);
           }}
           onFocus={(e) => {
@@ -142,6 +204,10 @@ export function TiliValitsin({
             if (e.key === 'Escape' && auki) {
               setHaku(naytettava);
               setAuki(false);
+            } else if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) {
+              // Ei preventDefaultia: selain siirtää fokuksen valinnan jälkeen kuten muutenkin.
+              const osuma = haunOsuma();
+              if (osuma) valitse(osuma);
             }
           }}
           onBlur={() => {
@@ -158,7 +224,8 @@ export function TiliValitsin({
           // onSelect koskaan käynnistyisi hiirellä (vain näppäimistö toimisi).
           <CommandList
             onMouseDown={(e) => e.preventDefault()}
-            className="absolute right-0 left-0 top-[calc(100%+4px)] z-[5] max-h-[220px] overflow-auto rounded-[8px] border border-[var(--border-strong)] bg-[var(--surface)] p-1 shadow-[var(--shadow-pop)]"
+            style={paikka ?? undefined}
+            className="fixed z-[5] overflow-auto rounded-[8px] border border-[var(--border-strong)] bg-[var(--surface)] p-1 shadow-[var(--shadow-pop)]"
           >
             {valilehdet && selaus && (
               <div
@@ -194,9 +261,7 @@ export function TiliValitsin({
                 key={t.numero}
                 value={arvoksi(t)}
                 onSelect={() => {
-                  onValitse(t.numero);
-                  setHaku(`${t.numero} ${nimi(t)}`);
-                  setAuki(false);
+                  valitse(t);
                   onAcceptDone?.();
                 }}
                 className={cn(
@@ -204,8 +269,10 @@ export function TiliValitsin({
                   'data-[selected=true]:bg-[var(--accent-soft)] data-[selected=true]:text-[var(--accent)]',
                 )}
               >
-                <span className="w-[42px] text-[var(--text-subtle)] tabular-nums">{t.numero}</span>
-                {nimi(t)}
+                <span className="w-[42px] shrink-0 text-[var(--text-subtle)] tabular-nums">
+                  {t.numero}
+                </span>
+                <span className="min-w-0 break-words">{nimi(t)}</span>
               </CommandItem>
             ))}
           </CommandList>
