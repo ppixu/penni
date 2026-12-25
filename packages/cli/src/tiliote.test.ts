@@ -108,7 +108,7 @@ describe('tiliote', () => {
     const koodi = await suorita(
       [
         ...['--kirja', kirja, 'tiliote', pdf, '--json', '--luonnokset', '--tallenna-tiliote'],
-        ...['--kuitit', kuitit, '--rivit', '[{"nro":2,"tili":7690,"otsikko":"Pilvi"}]'],
+        ...['--kuitit', kuitit, '--rivit', '[{"nro":2,"tili":7300,"otsikko":"Pilvi"}]'],
       ],
       streams,
     );
@@ -124,7 +124,7 @@ describe('tiliote', () => {
     );
     const luonnos = JSON.parse(tosite.out.join(''));
     expect(luonnos.otsikko).toBe('Pilvi');
-    expect(luonnos.viennit.map((v: { tili: number }) => v.tili)).toEqual([7690, 1910]);
+    expect(luonnos.viennit.map((v: { tili: number }) => v.tili)).toEqual([7300, 1930]);
     expect(luonnos.liitteet[0].nimi).toBe('pilvi.pdf');
 
     const vaara = io();

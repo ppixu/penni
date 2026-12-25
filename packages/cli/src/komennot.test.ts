@@ -224,8 +224,8 @@ describe('komennot', () => {
         pvm: '2026-05-04',
         tyyppi: 100,
         viennit: [
-          { tili: 4000, debet: 1000, kredit: 0 },
-          { tili: 1910, debet: 0, kredit: 1000 },
+          { tili: 4010, debet: 1000, kredit: 0 },
+          { tili: 1930, debet: 0, kredit: 1000 },
         ],
       }),
     );

@@ -19,7 +19,7 @@ const TILIT = {
 const netto = (
   aNetto: number,
   alvProsentti = 25.5,
-  alvKoodi = AlvKoodi.MYYNNIT_NETTO,
+  alvKoodi: number = AlvKoodi.MYYNNIT_NETTO,
 ): TositeRivi => ({
   myyntiKpl: 1,
   aNetto,

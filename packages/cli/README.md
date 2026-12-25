@@ -128,7 +128,7 @@ penni tilit --json
 Account balances. `--pvm` defaults to today. Repeat `--tili` to filter.
 
 ```bash
-penni saldot --pvm 2026-06-30 --tili 1910 --tili 3000
+penni saldot --pvm 2026-06-30 --tili 1930 --tili 3000
 penni saldot --alkupvm 2026-01-01 --pvm 2026-06-30 --json
 ```
 
@@ -177,7 +177,7 @@ Output:
   "kumppani": { "id": 3, "nimi": "Testi Oy" },
   "viennit": [
     {
-      "tili": 4000,
+      "tili": 4010,
       "debet": { "sentit": 10000, "eur": "100,00 €" },
       "kredit": { "sentit": 0, "eur": "0,00 €" },
       "pvm": "2026-02-01",
@@ -211,7 +211,7 @@ Each row links back to its voucher: `tosite` is the voucher id (pass it to `penn
 booked. `--raja` defaults to 200 rows on the CLI; `lukumaara` always carries the full count.
 
 ```bash
-penni viennit --tili 1910 --alkaen 2026-01-01 --loppuen 2026-06-30 --json
+penni viennit --tili 1930 --alkaen 2026-01-01 --loppuen 2026-06-30 --json
 ```
 
 Output:
@@ -223,7 +223,7 @@ Output:
       "tosite": 1,
       "tunniste": 1,
       "pvm": "2026-02-01",
-      "tili": 1910,
+      "tili": 1930,
       "debet": { "sentit": 10000, "eur": "100,00 €" },
       "kredit": { "sentit": 0, "eur": "0,00 €" },
       "alvKoodi": 0,
@@ -256,8 +256,8 @@ echo '{
   "tyyppi": 101,
   "otsikko": "Puhelinlasku",
   "viennit": [
-    {"tili": 4000, "debet": 2550, "kredit": 0},
-    {"tili": 1910, "debet": 0, "kredit": 2550}
+    {"tili": 4010, "debet": 2550, "kredit": 0},
+    {"tili": 1930, "debet": 0, "kredit": 2550}
   ]
 }' | penni luonnos --json
 ```
@@ -273,7 +273,7 @@ Draft schema:
 
 Money in drafts is **integer cents**. No `sentit`/`eur` wrapper:
 ```json
-{"tili": 1910, "debet": 10000, "kredit": 0}  // 100.00 €
+{"tili": 1930, "debet": 10000, "kredit": 0}  // 100.00 €
 ```
 
 **Drafts (tila 50) never consume a gapless voucher number.** When a human finalizes a draft (tila ≥ 100) in the app,
@@ -438,7 +438,7 @@ penni --agentti claude-code tiliote ~/pankki/tiliote-2026-02.pdf --luonnokset --
 Output (abridged):
 ```json
 {
-  "pankkitili": { "numero": 1910, "nimi": "Pankkitili 1" },
+  "pankkitili": { "numero": 1930, "nimi": "Pankkitili" },
   "muoto": "kuukausitiliote",
   "kausi": { "alkaa": "2026-02-01", "loppuu": "2026-02-28" },
   "saldot": {
@@ -455,7 +455,7 @@ Output (abridged):
       "tila": "joKirjattu", "kirjattu": true, "kirjattuTunniste": "2026-1", "ehdotus": null, "luonnos": null, "virhe": null },
     { "nro": 2, "pvm": "2026-02-16", "nimi": "PILVIPALVELU", "viite": null, "maara": { "sentit": -2000, "eur": "−20,00 €" },
       "tila": "kuittiPuuttuu", "kirjattu": false, "kirjattuTunniste": null,
-      "ehdotus": { "tili": 7690, "tilinNimi": "Atk-palvelut", "alvKoodi": 0, "alvProsentti": 0, "otsikko": "Pilvipalvelu helmikuu 2026", "peruste": "pankkinimi" },
+      "ehdotus": { "tili": 7300, "tilinNimi": "Ohjelmistot ja pilvipalvelut", "alvKoodi": 0, "alvProsentti": 0, "otsikko": "Pilvipalvelu helmikuu 2026", "peruste": "pankkinimi" },
       "luonnos": null, "virhe": null }
   ],
   "luonnokset": null
@@ -479,7 +479,7 @@ With `--luonnokset`:
   booked for the row if that voucher has no attachment (`kuittiLiitetty`). The voucher of a booked
   row is in `tosite`, its attachment count in `liitteita`.
 - `--rivit 1,3,7` drafts only these rows, the owner's own money movements included. To correct a
-  suggestion, give a JSON list: `--rivit '[{"nro":7,"tili":7661,"alvKoodi":0,"otsikko":"Adobe"}]'`.
+  suggestion, give a JSON list: `--rivit '[{"nro":7,"tili":7310,"alvKoodi":0,"otsikko":"Adobe"}]'`.
   Giving `tili` or `alvKoodi` overrides the suggestion and the receipt's VAT; an account changed
   without `alvKoodi` is booked without VAT; a non-zero `alvKoodi` needs `alvProsentti`.
 - `--tallenna-tiliote` stores the statement file as a draft statement voucher, once per bank account
