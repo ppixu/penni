@@ -439,9 +439,9 @@ describe('beetatuonninKansiot', () => {
   it('käyttää käyttäjän todellista kotikansiota eikä hiekkalaatikon säiliötä', () => {
     // Hiekkalaatikossa HOME, os.homedir() ja app.getPath('appData'/'documents') osoittavat
     // säiliöön (~/Library/Containers/pro.penni.desktop/Data/…), jossa vanhaa kirjaa ei ole.
-    expect(beetatuonninKansiot('/Users/olli')).toEqual({
-      vanhaKansio: '/Users/olli/Library/Application Support/Penni',
-      kotikansio: '/Users/olli/Documents',
+    expect(beetatuonninKansiot('/Users/testi')).toEqual({
+      vanhaKansio: '/Users/testi/Library/Application Support/Penni',
+      kotikansio: '/Users/testi/Documents',
     });
   });
 });
