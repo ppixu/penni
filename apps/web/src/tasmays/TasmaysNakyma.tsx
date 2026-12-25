@@ -173,7 +173,7 @@ function Ohje(): React.ReactElement {
       <h3 className="mb-1 text-[14px] font-semibold">Tiliotteen tuonti</h3>
       <p className="mb-4 text-[13px] text-[var(--text-muted)]">
         Tuo kuukauden tiliote ja kuitit yhdellä kertaa: Penni yhdistää kuitit pankkitapahtumiin ja
-        tekee niistä luonnokset yhdellä kertaa.
+        tekee niistä luonnokset, jotka tarkistat ja kirjaat.
       </p>
       <ol className="flex flex-col gap-3">
         {vaiheet.map(([otsikko, teksti], i) => (
