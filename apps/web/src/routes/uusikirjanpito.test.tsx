@@ -1,5 +1,6 @@
 import type { KirjanpitoSyote } from '@/client/luoSiemen';
 import { luoOpfsKirjanpito } from '@/client/makeClient';
+import { kiinnitaPaiva } from '@/test/kiinnitaPaiva';
 import { renderRoute } from '@/test/renderRoute';
 import type { KpClient } from '@penni/asiakas';
 import type { KirjatSilta } from '@penni/tuonti';
@@ -45,6 +46,9 @@ afterEach(() => {
 });
 
 describe('Uusi kirjanpito -velho', () => {
+  // Velho ehdottaa kuluvaa vuotta; testien päivämäärät lasketaan vuodesta 2026.
+  kiinnitaPaiva('2026-06-15');
+
   it('estää etenemisen ennen nimeä, sitten luo kirjanpidon ja siirtyy kojelaudalle', async () => {
     const { user } = await renderRoute('/uusikirjanpito', { seed: SEED });
 
@@ -84,9 +88,8 @@ describe('Uusi kirjanpito -velho', () => {
   it('ehdottaa kuluvaa kalenterivuotta tilikaudeksi', async () => {
     const { user } = await renderRoute('/uusikirjanpito', { seed: SEED });
     await taytaTilikauteen(user);
-    const vuosi = new Date().getFullYear();
-    expect(screen.getByLabelText('Tilikausi alkaa')).toHaveValue(`${vuosi}-01-01`);
-    expect(screen.getByLabelText('Tilikausi päättyy')).toHaveValue(`${vuosi}-12-31`);
+    expect(screen.getByLabelText('Tilikausi alkaa')).toHaveValue('2026-01-01');
+    expect(screen.getByLabelText('Tilikausi päättyy')).toHaveValue('2026-12-31');
   });
 
   it('selaimessa kysyy vahvistuksen, kun nykyisessä kirjassa on tositteita (myös luonnos)', async () => {

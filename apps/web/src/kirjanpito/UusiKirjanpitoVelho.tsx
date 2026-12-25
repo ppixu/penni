@@ -5,6 +5,7 @@ import { luoOpfsKirjanpito } from '@/client/makeClient';
 import { TopBar } from '@/components/shell/TopBar';
 import { Button } from '@/components/ui/button';
 import { annaKirjatSilta } from '@/kirjat/silta';
+import { kuluvaVuosi } from '@/lib/tanaan';
 import { siivoaIpcVirhe } from '@/tasmays/ipcVirhe';
 import { onkoTyopoyta } from '@/tuonti/silta';
 import { oletusAsetukset } from '@penni/charts';
@@ -30,7 +31,7 @@ export function UusiKirjanpitoVelho() {
   const [nimi, setNimi] = useState('');
   const [muoto, setMuoto] = useState('');
   const [alv, setAlv] = useState(false);
-  const tanaVuosi = new Date().getFullYear();
+  const tanaVuosi = kuluvaVuosi();
   const [alkaa, setAlkaa] = useState(`${tanaVuosi}-01-01`);
   const [loppuu, setLoppuu] = useState(`${tanaVuosi}-12-31`);
 

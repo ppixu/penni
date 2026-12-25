@@ -17,6 +17,7 @@ import { tallennusVirhe, useTositeTallennus } from '@/editori/useTositeTallennus
 import { KuitinLukuIlmoitus } from '@/kuitit/KuitinLukuIlmoitus';
 import { kuittiTaytto } from '@/kuitit/kuittiTaytto';
 import { useKuitinLuku } from '@/kuitit/useKuitinLuku';
+import { paikallinenTanaan } from '@/lib/tanaan';
 import { LiitePaneeli } from '@/liitteet/LiitePaneeli';
 import { type LadattavaLiite, LiitteidenLataus } from '@/liitteet/LiitteidenLataus';
 import { avaaLiiteErikseen } from '@/liitteet/avaaLiite';
@@ -73,10 +74,10 @@ function UusiTosite() {
 
   // Default the voucher date to TODAY, clamped into the active fiscal year so the engine never
   // throws EITILIKAUTTA. Common case (today is within the open period) => today, the right
-  // daily-loop default; outside it (a past/future-only book) => the period start. new Date() is
-  // fine for a UI default (it is neither money nor the audit clock). The user can change it.
+  // daily-loop default; outside it (a past/future-only book) => the period start. The browser's
+  // day is fine for a UI default (it is neither money nor the audit clock). The user can change it.
   const kausi = init.tilikaudet.at(-1);
-  const tanaan = new Date().toISOString().slice(0, 10);
+  const tanaan = paikallinenTanaan();
   const alkupaiva = kausi
     ? tanaan >= kausi.alkaa && tanaan <= kausi.loppuu
       ? tanaan
