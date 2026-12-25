@@ -1,7 +1,8 @@
 # @penni/cli
 
 Agent interface to a local `.penni` bookkeeping database. Build, export, and draft vouchers
-via JSON. Designed for LLM agents: structured I/O, no GUIs, read-only, plus new drafts and attachments.
+via JSON, on the command line or as an MCP server. Designed for LLM agents: structured I/O, no GUIs,
+and writes limited to drafts and attachments — nothing an agent does is booked.
 
 ## Install & run
 
@@ -17,6 +18,61 @@ node packages/cli/dist/index.js --kirja kirja.penni perustiedot
 cd packages/cli && pnpm link --global
 penni --kirja kirja.penni perustiedot
 ```
+
+## MCP server
+
+`penni mcp` serves the same tools over the Model Context Protocol (stdio), for Claude Desktop,
+Claude Code and other MCP clients:
+
+```bash
+claude mcp add penni -- node /path/to/penni/packages/cli/dist/index.js mcp \
+  --kirja ~/kirjanpito/kirja.penni --kansio ~/kirjanpito/kuitit
+```
+
+Claude Desktop (`claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "penni": {
+      "command": "node",
+      "args": [
+        "/path/to/penni/packages/cli/dist/index.js", "mcp",
+        "--kirja", "/Users/me/kirjanpito/kirja.penni",
+        "--kansio", "/Users/me/kirjanpito/kuitit"
+      ]
+    }
+  }
+}
+```
+
+- `--kirja <path>` (or `$PENNI_KIRJA`) — the one book the server opens. It is opened per call, so the
+  desktop app can stay open.
+- `--kansio <path>` — a folder the server may read statements and receipts from; repeat for
+  several. Without it no file can be read. Symlinks are resolved first, so a link cannot lead
+  outside. Relative paths are resolved from the first folder.
+- `--vain-luku` — read tools only.
+
+`liite_lisays` and `tiliote` take a file path (`polku`, `kuittikansio`) here instead of file content;
+the other tools have the schema shown by `penni ohje --json`. Errors come back as a tool error with
+`{virhe, koodi}`. Writes are logged with the source `mcp:<client name>`.
+
+## A month with an agent
+
+```bash
+# 1. look: balances, suggestions, which receipts match, what is missing
+penni tiliote tiliote-02.pdf --kuitit kuitit/ --json
+# 2. draft everything, attach the matching receipts, keep the statement as a voucher
+penni --agentti claude-code tiliote tiliote-02.pdf --kuitit kuitit/ --luonnokset --tallenna-tiliote --json
+# 3. more receipts turned up: run it again — nothing is drafted twice, receipts are attached
+#    to the vouchers that have none
+penni --agentti claude-code tiliote tiliote-02.pdf --kuitit kuitit/ --luonnokset --json
+# 4. fix or remove a draft
+echo '{"otsikko": "Adobe Creative Cloud"}' | penni --agentti claude-code muokkaa 42 --json
+penni --agentti claude-code poista-luonnos 43 --json
+```
+
+A human then checks the drafts in Penni and books them.
 
 ## Global flags
 
@@ -271,6 +327,30 @@ An unbalanced voucher (`EITASMAA`) or a date outside every fiscal year (`EIAVOIN
 still saved: both are legitimate states of an unfinished draft (e.g. a receipt whose second
 leg is not known yet, or next year's receipt before that fiscal year is created).
 
+### `muokkaa <tositeId>`
+
+Change a draft. Reads a JSON object from stdin with any of `pvm`, `tyyppi`, `otsikko` and
+`viennit`; fields that are left out, and attachments, stay as they are. `viennit` replaces the
+whole entry list (integer cents, as in `luonnos`); an entry whose account and amount do not change
+keeps its bank description and archive id. A new `pvm` also moves the entries that were on the old
+date. Returns the same `varoitukset` as `luonnos`.
+
+```bash
+echo '{"otsikko": "Puhelinlasku 6/2026"}' | penni muokkaa 3 --json
+```
+
+Refused with `LUONNOSVAIN` for anything but a draft (tila 50), and with `LUONNOS_EI_SALLITTU` for
+invoice, payroll and payment-reminder drafts, whose entries are derived from their own rows.
+
+### `poista-luonnos <tositeId>`
+
+Delete a draft (soft delete: it moves to `--bucket poistetut` and the deletion is logged). The same
+refusals as `muokkaa`. A draft has no number, so no gap appears in the numbering.
+
+```bash
+penni poista-luonnos 3 --json
+```
+
 ### `liite <tositeId> <tiedosto> [--nimi <nimi>]`
 
 Attach a receipt or invoice file (PDF, JPEG or PNG, at most 10 MB) to a voucher. The type is
@@ -319,7 +399,7 @@ the file data. (`tosite <id>` includes the same list.)
 penni liitteet 42 --json
 ```
 
-### `tiliote <tiliote.pdf> [--tili <numero>] [--luonnokset]`
+### `tiliote <tiliote.pdf> [--tili <numero>] [--kuitit <kansio>] [--luonnokset [--rivit <...>] [--tallenna-tiliote]]`
 
 Reconcile a bank statement PDF against the book. Supported formats: the bank's monthly
 statement (period, opening and closing balance) and the "Tapahtumat" transaction export
@@ -340,7 +420,15 @@ desktop Täsmäytys view**:
   movement, by the book's owner names).
 - **Suggestion** (`ehdotus`): the history-based booking suggestion — account, VAT code and
   rate, and the title of the earlier similar voucher with the month updated — unless a saved
-  vendor expense-account rule applies.
+  vendor expense-account rule applies. A payment to Verohallinto that equals a booked, still unpaid
+  VAT filing (`ALVLASKELMA`) is suggested against that filing's tax liability account
+  (`peruste: "alvvelka"`) instead of the prepayment account that history would give.
+- **Receipts** (`--kuitit <kansio>`): the PDF, JPEG and PNG files directly in the folder are matched
+  to the rows by amount, date and vendor (`kuitti: {nimi, tasmays}`; `tasmays` is `summa`, or `nimi`
+  when only the vendor matched, e.g. a receipt in another currency — check those). Bank statements in
+  the same folder are skipped. `ilmanKuittia` lists the row numbers with neither a matching receipt
+  nor an attachment; `kuititIlmanTapahtumaa` lists receipts without a row (`syy: "eiTapahtumaa"`)
+  and files that could not be read, such as photos — attach those with `penni liite`.
 
 ```bash
 penni tiliote ~/pankki/tiliote-2026-02.pdf --json
@@ -384,7 +472,18 @@ reverse-charge VAT is added on both sides); without a suggestion the engine's de
 account rules apply. Each created draft's id is on its row (`luonnos`) and in `luonnokset`;
 a row that fails (e.g. locked period) gets `virhe` and the others continue. The drafts are
 logged with the `--agentti` source. Running the command again finds the new drafts as booked.
-The CLI has no receipt folder: attach receipts afterwards with `penni liite`.
+
+With `--luonnokset`:
+
+- `--kuitit` also attaches each matching receipt to its new draft, or to the voucher that is already
+  booked for the row if that voucher has no attachment (`kuittiLiitetty`). The voucher of a booked
+  row is in `tosite`, its attachment count in `liitteita`.
+- `--rivit 1,3,7` drafts only these rows, the owner's own money movements included. To correct a
+  suggestion, give a JSON list: `--rivit '[{"nro":7,"tili":7661,"alvKoodi":0,"otsikko":"Adobe"}]'`.
+  Giving `tili` or `alvKoodi` overrides the suggestion and the receipt's VAT; an account changed
+  without `alvKoodi` is booked without VAT; a non-zero `alvKoodi` needs `alvProsentti`.
+- `--tallenna-tiliote` stores the statement file as a draft statement voucher, once per bank account
+  and period (`tilioteTosite: {tosite, uusi}`).
 
 Errors: `TIEDOSTO` (cannot read the file), `EI_TEKSTIA` (scanned PDF without a text layer),
 `VAARA_MUOTO` (no supported statement format found), `EIPANKKITILIA`, `TILIPUUTTUU`
@@ -404,7 +503,7 @@ word to type on this CLI, since some registry tool names differ from their comma
 Read `kaytto` for the arguments: `syote` is the tool's input schema, which for `liite` and
 `tiliote` takes file *content* (the CLI reads the file you name) and for `luonnos` is the stdin
 JSON. The human-readable form (no `--json`) lists commands by `komento`, grouped into read
-commands and writing commands (new drafts and attachments only), each with its `käyttö:` line.
+commands and writing commands (drafts and attachments only), each with its `käyttö:` line.
 
 ```bash
 penni ohje
@@ -424,8 +523,8 @@ Start by calling `penni ohje --json` to discover available tools and their schem
 **Draft vouchers** are transient: they do not consume a sequential number, and they
 can be edited or discarded without bookkeeping consequences. Finalization (`tila ≥ 100`)
 is a human action in the web app — the CLI cannot finalize, unlock, delete, or file
-any voucher. The only writes are new drafts (`luonnos`, `tiliote --luonnokset`) and new
-attachments (`liite`).
+any booked voucher. The only writes are drafts (`luonnos`, `muokkaa`, `poista-luonnos`,
+`tiliote --luonnokset`) and new attachments (`liite`, `tiliote --kuitit`).
 
 **Audit trail**: every mutation (via `luonnos`, `liite`, `tiliote --luonnokset` or the app) is
 logged with a `lahde` (origin). Use `--agentti` to tag your calls in the audit log for tracing.

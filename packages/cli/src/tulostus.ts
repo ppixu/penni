@@ -47,8 +47,11 @@ export function tulostaOhje(io: Io): void {
     'Lukukomennot:',
     ...[...lueTyokalut, ...muutLueTyokalut].flatMap(ohjeRivit),
     '',
-    'Kirjoittavat komennot (vain uudet luonnokset ja liitteet):',
+    'Kirjoittavat komennot (vain luonnokset ja liitteet; mikään ei kirjaa kirjanpitoon asti):',
     ...kirjoitusTyokalut.flatMap(ohjeRivit),
+    '',
+    'MCP-palvelin (samat työkalut esim. Claudelle):',
+    '      käyttö: penni mcp --kirja <polku.penni> [--kansio <kuittikansio> ...] [--vain-luku]',
   ];
   io.stdout(`${rivit.join('\n')}\n`);
 }

@@ -98,6 +98,42 @@ describe('tiliote', () => {
     }
   });
 
+  it('--rivit picks and corrects rows, --kuitit attaches receipts, --tallenna-tiliote stores the file', async () => {
+    const kuitit = mkdtempSync(join(hakemisto, 'kuitit-'));
+    writeFileSync(
+      join(kuitit, 'pilvi.pdf'),
+      luoTestiPdf(['Pilvipalvelu Oy', 'Päivämäärä 15.02.2026', 'Yhteensä 20,00 EUR']),
+    );
+    const { out, io: streams } = io();
+    const koodi = await suorita(
+      [
+        ...['--kirja', kirja, 'tiliote', pdf, '--json', '--luonnokset', '--tallenna-tiliote'],
+        ...['--kuitit', kuitit, '--rivit', '[{"nro":2,"tili":7690,"otsikko":"Pilvi"}]'],
+      ],
+      streams,
+    );
+    expect(koodi).toBe(0);
+    const tulos = JSON.parse(out.join(''));
+    expect(tulos.rivit[1]).toMatchObject({ kuittiLiitetty: true, virhe: null });
+    expect(tulos.tilioteTosite.uusi).toBe(true);
+
+    const tosite = io();
+    await suorita(
+      ['--kirja', kirja, 'tosite', String(tulos.rivit[1].luonnos), '--json'],
+      tosite.io,
+    );
+    const luonnos = JSON.parse(tosite.out.join(''));
+    expect(luonnos.otsikko).toBe('Pilvi');
+    expect(luonnos.viennit.map((v: { tili: number }) => v.tili)).toEqual([7690, 1910]);
+    expect(luonnos.liitteet[0].nimi).toBe('pilvi.pdf');
+
+    const vaara = io();
+    expect(
+      await suorita(['--kirja', kirja, 'tiliote', pdf, '--rivit', 'kaikki', '--json'], vaara.io),
+    ).toBe(1);
+    expect(JSON.parse(vaara.err.join('')).koodi).toBe('SYOTE');
+  });
+
   it('--tili overrides the bank account; text mode prints the rows as a table', async () => {
     const { out, io: streams } = io();
     const koodi = await suorita(['--kirja', kirja, 'tiliote', pdf, '--tili', '1920'], streams);

@@ -99,4 +99,18 @@ describe('tosite', () => {
     expect(tulos.kumppani).toBeNull();
     expect(tulos.liitteet).toEqual([]);
   });
+
+  it('returns a checksum stored as bytes (old Kitsas imports) as text', async () => {
+    const { client } = await luoTestikirja();
+    await client.tallennaLiite({
+      tosite: 1,
+      nimi: 'vanha.pdf',
+      tyyppi: 'application/pdf',
+      sha: Buffer.from('ab12') as unknown as string,
+      luotu: '2026-02-01',
+      data: new Uint8Array([1]),
+    });
+    const tulos = (await tosite.suorita(client, { id: 1 }, env)) as { liitteet: { sha: string }[] };
+    expect(tulos.liitteet[0]?.sha).toBe('ab12');
+  });
 });

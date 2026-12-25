@@ -9,7 +9,7 @@ describe('suorita', () => {
     expect(koodi).toBe(0);
     const dump = JSON.parse(out.join(''));
     expect(dump.versio).toBe(1);
-    expect(dump.tyokalut).toHaveLength(13);
+    expect(dump.tyokalut).toHaveLength(15);
     for (const tyokalu of dump.tyokalut) expect(typeof tyokalu.komento).toBe('string');
     const tilitHaku = dump.tyokalut.find((t: { nimi: string }) => t.nimi === 'tilit_haku');
     expect(tilitHaku.komento).toBe('tilit');

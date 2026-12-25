@@ -208,4 +208,33 @@ describe('komennot', () => {
     expect(virhe.koodi).toBe('TILIPUUTTUU');
     expect(virhe.virhe).toContain('4999');
   });
+
+  it('muokkaa changes a draft from stdin and poista-luonnos removes it; booked ones are refused', async () => {
+    const aja = async (args: string[], stdin?: string) => {
+      const { out, err, io: streams } = io();
+      const koodi = await suorita(['--kirja', polku, ...args, '--json'], {
+        ...streams,
+        ...(stdin !== undefined ? { stdin } : {}),
+      });
+      return { koodi, tulos: JSON.parse((koodi === 0 ? out : err).join('')) };
+    };
+    const { tulos: uusi } = await aja(
+      ['luonnos'],
+      JSON.stringify({
+        pvm: '2026-05-04',
+        tyyppi: 100,
+        viennit: [
+          { tili: 4000, debet: 1000, kredit: 0 },
+          { tili: 1910, debet: 0, kredit: 1000 },
+        ],
+      }),
+    );
+    const id = String(uusi.id);
+    expect((await aja(['muokkaa', id], '{"otsikko":"Korjattu"}')).tulos.otsikko).toBe('Korjattu');
+    // the id on the command line wins over one in the JSON
+    expect((await aja(['muokkaa', id], '{"id":1,"otsikko":"Taas"}')).tulos.id).toBe(uusi.id);
+    expect((await aja(['muokkaa', '1'], '{"otsikko":"x"}')).tulos.koodi).toBe('LUONNOSVAIN');
+    expect((await aja(['poista-luonnos', id])).tulos.poistettu).toBe(true);
+    expect((await aja(['poista-luonnos', id])).tulos.koodi).toBe('LUONNOSVAIN');
+  });
 });

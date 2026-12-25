@@ -23,6 +23,8 @@ Site and browser demo: <https://penni.pro>
 - Receipt reading: transcribes a receipt and proposes a voucher; you review and approve
 - Optional assistant ("Kysy") that looks things up and drafts vouchers; nothing is booked without
   your approval, and Penni works fully without it
+- Command line and MCP server for AI agents: read the books, import statements, match receipts and
+  draft vouchers; a human books them (see [`packages/cli`](packages/cli/README.md))
 - Import of existing Kitsas books
 - Money is integer cents throughout; gapless numbering per fiscal year and series; soft delete with
   an append-only audit log

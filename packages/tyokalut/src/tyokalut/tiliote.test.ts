@@ -163,6 +163,169 @@ describe('tiliote', () => {
     expect(tulos.rivit).toHaveLength(3);
   });
 
+  const PDF = Buffer.from('%PDF-1.4 kuitti').toString('base64');
+  /** Pilvipalvelun kuitti, jonka summa ja päivä täsmäävät tiliotteen riviin 2. */
+  const KUITTI = {
+    nimi: 'pilvi.pdf',
+    tyyppi: 'application/pdf' as const,
+    data: PDF,
+    kuitti: {
+      myyja: 'Pilvipalvelu',
+      pvm: '2026-02-09',
+      valuutta: 'EUR',
+      bruttoSumma: 2000,
+      alv: [],
+    },
+  };
+
+  it('matches receipts, attaches them to the new drafts and lists what is still missing', async () => {
+    const { client } = await kirja();
+    const ylimaarainen = {
+      ...KUITTI,
+      nimi: 'muu.pdf',
+      kuitti: { ...KUITTI.kuitti, myyja: 'Muu Oy', bruttoSumma: 999 },
+    };
+    const kuva = {
+      nimi: 'kuva.png',
+      tyyppi: 'image/png' as const,
+      data: PDF,
+      lukuvirhe: 'ei tekstiä',
+    };
+    const syote = { tiliote: TILIOTE, kuitit: [KUITTI, ylimaarainen, kuva] };
+    // biome-ignore lint/suspicious/noExplicitAny: työkalun tulos on tyypittämätön
+    const esikatselu = (await tiliote.suorita(client, syote, env)) as any;
+    expect(esikatselu.rivit[1]).toMatchObject({
+      kuitti: { nimi: 'pilvi.pdf', tasmays: 'summa' },
+      kuittiLiitetty: false,
+      luonnos: null,
+    });
+    // the booked sale has no attachment either; the owner's withdrawal needs no receipt
+    expect(esikatselu.ilmanKuittia).toEqual([1]);
+    expect(esikatselu.kuititIlmanTapahtumaa).toEqual([
+      expect.objectContaining({ nimi: 'muu.pdf', summaSentit: 999, syy: 'eiTapahtumaa' }),
+      expect.objectContaining({ nimi: 'kuva.png', syy: 'ei tekstiä' }),
+    ]);
+
+    // biome-ignore lint/suspicious/noExplicitAny: työkalun tulos on tyypittämätön
+    const ajo = (await tiliote.suorita(client, { ...syote, luonnokset: true }, env)) as any;
+    expect(ajo.rivit[1].kuittiLiitetty).toBe(true);
+    expect((await client.haeLiitteet(ajo.rivit[1].luonnos)).map((l) => l.nimi)).toEqual([
+      'pilvi.pdf',
+    ]);
+  });
+
+  it('matches an invoice paid on its due date, outside the window of its own date', async () => {
+    const { client } = await kirja();
+    const maksettu = TILIOTE.tapahtumat[1]?.pvm;
+    const vanha = { ...KUITTI, kuitti: { ...KUITTI.kuitti, pvm: '2025-12-01' } };
+    const lasku = { ...vanha, kuitti: { ...vanha.kuitti, erapvm: maksettu } };
+    const ilmanSyote = { tiliote: TILIOTE, kuitit: [vanha] };
+    // biome-ignore lint/suspicious/noExplicitAny: työkalun tulos on tyypittämätön
+    const ilman = (await tiliote.suorita(client, ilmanSyote, env)) as any;
+    expect(ilman.rivit[1].kuitti).toBeNull();
+    const tulosSyote = { tiliote: TILIOTE, kuitit: [lasku] };
+    // biome-ignore lint/suspicious/noExplicitAny: työkalun tulos on tyypittämätön
+    const tulos = (await tiliote.suorita(client, tulosSyote, env)) as any;
+    expect(tulos.rivit[1].kuitti).toEqual({ nimi: 'pilvi.pdf', tasmays: 'summa' });
+  });
+
+  it('matches a dollar receipt by the euros charged to the card', async () => {
+    const { client } = await kirja();
+    const kuitti = {
+      ...KUITTI.kuitti,
+      myyja: 'Muu, Inc.',
+      valuutta: 'USD',
+      bruttoSumma: 2240,
+      veloitettuEur: 2000,
+    };
+    const syote = { tiliote: TILIOTE, kuitit: [{ ...KUITTI, kuitti }] };
+    // biome-ignore lint/suspicious/noExplicitAny: työkalun tulos on tyypittämätön
+    const tulos = (await tiliote.suorita(client, syote, env)) as any;
+    expect(tulos.rivit[1].kuitti).toEqual({ nimi: 'pilvi.pdf', tasmays: 'summa' });
+  });
+
+  it('attaches a receipt found later to the draft that exists, once', async () => {
+    const { client } = await kirja();
+    const eka = (await tiliote.suorita(
+      client,
+      { tiliote: TILIOTE, luonnokset: true },
+      env,
+    )) as Tulos;
+    const id = eka.rivit[1]?.luonnos as number;
+    const syote = { tiliote: TILIOTE, luonnokset: true, kuitit: [KUITTI] };
+    // biome-ignore lint/suspicious/noExplicitAny: työkalun tulos on tyypittämätön
+    const toka = (await tiliote.suorita(client, syote, env)) as any;
+    expect(toka.luonnokset).toEqual([]);
+    expect(toka.rivit[1]).toMatchObject({ tosite: id, liitteita: 0, kuittiLiitetty: true });
+    // biome-ignore lint/suspicious/noExplicitAny: työkalun tulos on tyypittämätön
+    const kolmas = (await tiliote.suorita(client, syote, env)) as any;
+    expect(kolmas.rivit[1]).toMatchObject({ liitteita: 1, kuittiLiitetty: false, virhe: null });
+    expect(await client.haeLiitteet(id)).toHaveLength(1);
+  });
+
+  it('rivit limits the drafts to chosen rows, including the owner, and overrides suggestions', async () => {
+    const { client } = await kirja();
+    const rivit = [
+      { nro: 2, tili: 3000, otsikko: 'Oma otsikko' },
+      { nro: 3, tili: 4000 },
+    ];
+    const tulos = (await tiliote.suorita(
+      client,
+      { tiliote: TILIOTE, luonnokset: true, rivit },
+      env,
+    )) as Tulos;
+    expect(tulos.luonnokset).toHaveLength(2);
+    const luonnos = await client.haeTosite(tulos.rivit[1]?.luonnos as number);
+    expect(luonnos).toMatchObject({ otsikko: 'Oma otsikko', tila: TositeTila.LUONNOS });
+    expect(luonnos?.viennit.map((v) => v.tili).sort()).toEqual([1900, 3000]);
+    const oma = await client.haeTosite(tulos.rivit[2]?.luonnos as number);
+    expect(oma?.viennit.find((v) => v.tili === 4000)?.debet).toBe(30000);
+    // the owner's row needs no receipt after it has been drafted either
+    const uusi = await tiliote.suorita(client, { tiliote: TILIOTE }, env);
+    expect((uusi as { ilmanKuittia: number[] }).ilmanKuittia).toEqual([1, 2]);
+  });
+
+  it('reports a bad row choice on its row and refuses choices without drafts', async () => {
+    const { client } = await kirja();
+    const tulos = (await tiliote.suorita(
+      client,
+      { tiliote: TILIOTE, luonnokset: true, rivit: [{ nro: 1 }, { nro: 2, tili: 1234 }] },
+      env,
+      // biome-ignore lint/suspicious/noExplicitAny: työkalun tulos on tyypittämätön
+    )) as any;
+    expect(tulos.luonnokset).toEqual([]);
+    expect(tulos.rivit[0].virhe).toContain('jo kirjattu');
+    expect(tulos.rivit[1].virhe).toContain('1234');
+    await expect(
+      tiliote.suorita(client, { tiliote: TILIOTE, rivit: [{ nro: 2 }] }, env),
+    ).rejects.toMatchObject({ koodi: 'SYOTE' });
+    await expect(
+      tiliote.suorita(client, { tiliote: TILIOTE, luonnokset: true, rivit: [{ nro: 9 }] }, env),
+    ).rejects.toMatchObject({ koodi: 'SYOTE' });
+  });
+
+  it('stores the statement as a draft voucher once per account and period', async () => {
+    const { client } = await kirja();
+    const syote = {
+      tiliote: TILIOTE,
+      luonnokset: true,
+      tallennaTiliote: { nimi: 'helmikuu.pdf', tyyppi: 'application/pdf', data: PDF },
+    };
+    // biome-ignore lint/suspicious/noExplicitAny: työkalun tulos on tyypittämätön
+    const eka = (await tiliote.suorita(client, syote, env)) as any;
+    expect(eka.tilioteTosite.uusi).toBe(true);
+    const tosite = await client.haeTosite(eka.tilioteTosite.tosite);
+    expect(tosite).toMatchObject({
+      tyyppi: TositeTyyppi.TILIOTE,
+      tila: TositeTila.LUONNOS,
+      otsikko: 'Tiliote 2/2026',
+      tiliote: { tili: 1900, alkusaldo: -2000, loppusaldo: -24000 },
+    });
+    // biome-ignore lint/suspicious/noExplicitAny: työkalun tulos on tyypittämätön
+    const toka = (await tiliote.suorita(client, syote, env)) as any;
+    expect(toka.tilioteTosite).toEqual({ tosite: tosite?.id, uusi: false });
+  });
+
   it('is a writing tool, kept out of the assistant tool list', () => {
     expect(tiliote.kirjoittava).toBe(true);
     expect(lueTyokalut).not.toContain(tiliote);

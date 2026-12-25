@@ -14,11 +14,13 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@penni/asiakas": "workspace:*",
     "@penni/engine": "workspace:*",
     "@penni/luku": "workspace:*",
     "@penni/storage-sqlite": "workspace:*",
-    "@penni/tyokalut": "workspace:*"
+    "@penni/tyokalut": "workspace:*",
+    "zod": "^3.25.76"
   },
   "devDependencies": {
     "@penni/charts": "workspace:*",

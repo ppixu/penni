@@ -1,16 +1,22 @@
 import { existsSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { InProcessClient } from '@penni/asiakas';
-import { ResourceError } from '@penni/engine';
 import { createSqliteStorage } from '@penni/storage-sqlite';
 import { TyokaluVirhe, haeTyokalu } from '@penni/tyokalut';
-import { KOMENNOT } from './komennot.js';
+import { KOMENNOT, type Komento } from './komennot.js';
 import { ohjeJson, tulostaIhmiselle, tulostaOhje } from './tulostus.js';
+import { puraVirhe } from './virhe.js';
 
 const GLOBAALIT = {
   kirja: { type: 'string' },
   json: { type: 'boolean', default: false },
   agentti: { type: 'string' },
+} as const;
+
+const MCP_KOMENTO = 'mcp';
+const MCP_OPTIOT = {
+  kansio: { type: 'string', multiple: true },
+  'vain-luku': { type: 'boolean' },
 } as const;
 
 export interface Io {
@@ -33,7 +39,8 @@ export async function suorita(argv: string[], io: Io): Promise<number> {
     return komento === '' ? 1 : 0;
   }
 
-  const maaritys = KOMENNOT[komento];
+  // `mcp` käynnistää palvelimen eikä kutsu yhtä työkalua, joten se ei ole KOMENNOT-taulussa.
+  const maaritys = komento === MCP_KOMENTO ? { optiot: MCP_OPTIOT } : KOMENNOT[komento];
   if (!maaritys) {
     return esivirhe(
       io,
@@ -71,14 +78,25 @@ export async function suorita(argv: string[], io: Io): Promise<number> {
     return esivirhe(io, values.json === true, 'KIRJA', `Tiedostoa ei ole olemassa: ${polku}`);
   }
 
-  const tyokalu = haeTyokalu(maaritys.tyokalu);
-  if (!tyokalu) throw new Error(`rekisteristä puuttuu: ${maaritys.tyokalu}`); // programming error
+  if (komento === MCP_KOMENTO) {
+    const { palveleMcp } = await import('./mcp.js');
+    const kansiot = (values.kansio as string[] | undefined) ?? [];
+    await palveleMcp({ kirja: polku, kansiot, vainLuku: values['vain-luku'] === true });
+    return 0;
+  }
 
+  const tyokalu = haeTyokalu((maaritys as Komento).tyokalu);
+  if (!tyokalu) throw new Error(`rekisteristä puuttuu: ${(maaritys as Komento).tyokalu}`); // programming error
+
+  const { stdin, syote: rakennaSyote } = maaritys as Komento;
   let syote: unknown;
-  if (maaritys.stdin === true) {
+  if (stdin === true) {
     const raaka = io.stdin ?? (await lueStdin());
     try {
-      syote = JSON.parse(raaka);
+      const olio: unknown = JSON.parse(raaka);
+      const lisa = (await rakennaSyote(values, positionals)) as object;
+      // Muu kuin olio menee sellaisenaan työkalun skeemalle, joka hylkää sen.
+      syote = typeof olio === 'object' && olio !== null ? { ...olio, ...lisa } : olio;
     } catch {
       return raportoiVirhe(
         new TyokaluVirhe('SYOTE', 'stdin ei ollut kelvollista JSONia'),
@@ -88,7 +106,7 @@ export async function suorita(argv: string[], io: Io): Promise<number> {
     }
   } else {
     try {
-      syote = await maaritys.syote(values, positionals);
+      syote = await rakennaSyote(values, positionals);
     } catch (virhe) {
       return raportoiVirhe(virhe, values.json === true, io);
     }
@@ -124,14 +142,7 @@ async function lueStdin(): Promise<string> {
 }
 
 function raportoiVirhe(virhe: unknown, json: boolean, io: Io): number {
-  const { koodi, viesti } =
-    virhe instanceof ResourceError
-      ? { koodi: virhe.code, viesti: virhe.message }
-      : virhe instanceof TyokaluVirhe
-        ? { koodi: virhe.koodi, viesti: virhe.message }
-        : virhe instanceof Error && 'issues' in virhe
-          ? { koodi: 'SYOTE', viesti: virhe.message } // zod validation error (v4 class names vary)
-          : { koodi: 'TUNTEMATON', viesti: String(virhe) };
+  const { koodi, viesti } = puraVirhe(virhe);
   if (json) io.stderr(`${JSON.stringify({ virhe: viesti, koodi })}\n`);
   else io.stderr(`Virhe (${koodi}): ${viesti}\n`);
   return 1;

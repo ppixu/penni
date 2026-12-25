@@ -2,6 +2,7 @@ import type { Tyokalu } from './tyokalu.js';
 import { alvTilanne } from './tyokalut/alvTilanne.js';
 import { liiteLisays } from './tyokalut/liiteLisays.js';
 import { liitteet } from './tyokalut/liitteet.js';
+import { luonnosMuokkaus, luonnosPoisto } from './tyokalut/luonnosMuokkaus.js';
 import { perustiedot } from './tyokalut/perustiedot.js';
 import { raportti } from './tyokalut/raportti.js';
 import { saldot } from './tyokalut/saldot.js';
@@ -31,7 +32,13 @@ export const lueTyokalut: Tyokalu[] = [
  */
 export const muutLueTyokalut: Tyokalu[] = [liitteet];
 /** Kirjoittavat työkalut: vain agenttirajapinnalle, Kysy hylkää ne (kirjoittava = true). */
-export const kirjoitusTyokalut: Tyokalu[] = [tositeLuonnos, liiteLisays, tiliote];
+export const kirjoitusTyokalut: Tyokalu[] = [
+  tositeLuonnos,
+  luonnosMuokkaus,
+  luonnosPoisto,
+  liiteLisays,
+  tiliote,
+];
 export const kaikkiTyokalut: Tyokalu[] = [...lueTyokalut, ...muutLueTyokalut, ...kirjoitusTyokalut];
 
 export function haeTyokalu(nimi: string): Tyokalu | undefined {

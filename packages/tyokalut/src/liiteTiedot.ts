@@ -12,6 +12,16 @@ export interface LiiteTieto {
 }
 
 /**
+ * Tarkiste heksamerkkijonona. Vanhoissa Kitsaksesta tuoduissa kirjoissa se on tallennettu
+ * BLOBina, ja varasto palauttaa sen Bufferin JSON-muodossa: { type: 'Buffer', data: [tavut] }.
+ */
+function shaTekstina(sha: unknown): string | null {
+  if (typeof sha === 'string') return sha;
+  const tavut = (sha as { data?: unknown } | null | undefined)?.data;
+  return Array.isArray(tavut) ? new TextDecoder().decode(Uint8Array.from(tavut)) : null;
+}
+
+/**
  * Tositteen liitteet metatietoineen. Liitelistaus (LiiteMeta) ei kerro kokoa, joten koko
  * luetaan liitteen datasta; data itse ei päädy tulosteeseen. Tositteella on tyypillisesti
  * yksi tai muutama liite, joten erillinen haku per liite on halpa.
@@ -26,7 +36,7 @@ export async function haeLiiteTiedot(client: KpClient, tosite: number): Promise<
         nimi: m.nimi,
         tyyppi: m.tyyppi,
         koko: liite?.data.length ?? 0,
-        sha: m.sha ?? null,
+        sha: shaTekstina(m.sha),
         luotu: m.luotu,
       };
     }),

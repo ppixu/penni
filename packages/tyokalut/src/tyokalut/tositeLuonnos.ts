@@ -1,6 +1,8 @@
+import type { KpClient } from '@penni/asiakas';
 import {
   type Tosite,
   TositeTila,
+  type TositeVienti,
   type ValidationContext,
   type Violation,
   type VirheKoodi,
@@ -12,7 +14,7 @@ import { type Cents, muotoileEuro } from '@penni/euro';
 import { z } from 'zod/v4';
 import { TyokaluVirhe, maaritaTyokalu, pvmSchema } from '../tyokalu.js';
 
-const vientiSchema = z.object({
+export const vientiSchema = z.object({
   tili: z.number().int(),
   debet: z.number().int().nonnegative(), // sentteinä
   kredit: z.number().int().nonnegative(), // sentteinä
@@ -87,6 +89,39 @@ function varoitukset(
   }));
 }
 
+/** Työkalun vientisyöte moottorin vienneiksi; päivä oletuksena tositteen päivä, alv koodi 0. */
+export function vienneiksi(
+  viennit: readonly z.output<typeof vientiSchema>[],
+  pvm: string,
+): TositeVienti[] {
+  return viennit.map((v) => ({
+    tili: v.tili,
+    debet: v.debet as Cents,
+    kredit: v.kredit as Cents,
+    pvm: v.pvm ?? pvm,
+    alvKoodi: v.alvKoodi ?? 0,
+    alvProsentti: v.alvProsentti ?? 0,
+    ...(v.selite !== undefined ? { selite: v.selite } : {}),
+  }));
+}
+
+/**
+ * Tarkastaa luonnoksen samalla säännöstöllä ja kontekstilla kuin kirjattaessa
+ * (muutaTositteenTila -> tarkasta). Aina virheelliset luonnokset (LUONNOKSEN_ESTAVAT) hylätään,
+ * muut havainnot palautetaan varoituksina.
+ */
+export async function tarkastaLuonnos(
+  client: KpClient,
+  luonnos: Tosite,
+): Promise<LuonnosVaroitus[]> {
+  const init = await client.haeInit();
+  const ctx = muodostaValidointiKonteksti(lataaKartta(init.tilit), init.tilikaudet, init.asetukset);
+  const rikkeet = tarkasta(luonnos, ctx);
+  const estava = rikkeet.find((r) => LUONNOKSEN_ESTAVAT.has(r.code));
+  if (estava) throw new TyokaluVirhe(estava.code, viesti(estava.code, luonnos, ctx));
+  return varoitukset(rikkeet, luonnos, ctx);
+}
+
 export const tositeLuonnos = maaritaTyokalu({
   nimi: 'tosite_luonnos',
   kuvaus:
@@ -119,27 +154,9 @@ export const tositeLuonnos = maaritaTyokalu({
       tunniste: 0,
       sarja: syote.sarja ?? '',
       ...(syote.otsikko !== undefined ? { otsikko: syote.otsikko } : {}),
-      viennit: syote.viennit.map((v) => ({
-        tili: v.tili,
-        debet: v.debet as Cents,
-        kredit: v.kredit as Cents,
-        pvm: v.pvm ?? syote.pvm,
-        alvKoodi: v.alvKoodi ?? 0,
-        alvProsentti: v.alvProsentti ?? 0,
-        ...(v.selite !== undefined ? { selite: v.selite } : {}),
-      })),
+      viennit: vienneiksi(syote.viennit, syote.pvm),
     };
-
-    // Sama tarkastus ja konteksti kuin kirjattaessa (muutaTositteenTila -> tarkasta).
-    const init = await client.haeInit();
-    const ctx = muodostaValidointiKonteksti(
-      lataaKartta(init.tilit),
-      init.tilikaudet,
-      init.asetukset,
-    );
-    const rikkeet = tarkasta(luonnos, ctx);
-    const estava = rikkeet.find((r) => LUONNOKSEN_ESTAVAT.has(r.code));
-    if (estava) throw new TyokaluVirhe(estava.code, viesti(estava.code, luonnos, ctx));
+    const havainnot = await tarkastaLuonnos(client, luonnos);
 
     const { tila: _tila, tunniste: _tunniste, ...syoteMoottorille } = luonnos;
     const tosite = await client.luoTosite({ ...syoteMoottorille, tila: TositeTila.LUONNOS });
@@ -148,7 +165,7 @@ export const tositeLuonnos = maaritaTyokalu({
       tila: tosite.tila,
       tunniste: tosite.tunniste,
       pvm: tosite.pvm,
-      varoitukset: varoitukset(rikkeet, luonnos, ctx),
+      varoitukset: havainnot,
     };
   },
 });

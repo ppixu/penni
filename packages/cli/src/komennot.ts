@@ -1,8 +1,6 @@
-import { readFile } from 'node:fs/promises';
-import { basename, extname } from 'node:path';
 import type { ParseArgsConfig } from 'node:util';
-import { LukuVirhe, lueTiliotetiedosto } from '@penni/luku';
 import { TyokaluVirhe } from '@penni/tyokalut';
+import { liiteSyote, tilioteSyote } from './tiedostot.js';
 
 type Optiot = NonNullable<ParseArgsConfig['options']>;
 
@@ -20,9 +18,14 @@ export interface Komento {
    * registry tools never receive a filesystem path (they are also callable by the in-app LLM).
    */
   syote(values: Record<string, unknown>, positionals: string[]): unknown | Promise<unknown>;
-  /** When true, the tool's input is read as JSON from stdin instead of via `syote`. */
+  /** When true, the tool's input is a JSON object read from stdin; `syote` adds the fields given
+   *  on the command line (e.g. the voucher id) on top of it. */
   stdin?: true;
 }
+
+const TILIOTE_ARGUMENTIT =
+  '<tiliote.pdf|.xml|.csv|.txt> [--tili <numero>] [--kuitit <kansio>] [--luonnokset ' +
+  '[--rivit <1,3,7 | JSON>] [--tallenna-tiliote]]';
 
 export const KOMENNOT: Record<string, Komento> = {
   perustiedot: {
@@ -129,6 +132,19 @@ export const KOMENNOT: Record<string, Komento> = {
     stdin: true,
     syote: () => ({}),
   },
+  muokkaa: {
+    tyokalu: 'luonnos_muokkaus',
+    kaytto: 'penni muokkaa <tositeId> < muutokset.json',
+    optiot: {},
+    stdin: true,
+    syote: (_v, pos) => ({ id: Number(pos[0]) }),
+  },
+  'poista-luonnos': {
+    tyokalu: 'luonnos_poisto',
+    kaytto: 'penni poista-luonnos <tositeId>',
+    optiot: {},
+    syote: (_v, pos) => ({ id: Number(pos[0]) }),
+  },
   liitteet: {
     tyokalu: 'liitteet',
     kaytto: 'penni liitteet <tositeId>',
@@ -146,71 +162,45 @@ export const KOMENNOT: Record<string, Komento> = {
           'SYOTE',
           'Käyttö: penni liite <tositeId> <tiedosto> [--nimi <nimi>]',
         );
-      const tyyppi = LIITETYYPIT[extname(polku).toLowerCase()];
-      if (tyyppi === undefined)
-        throw new TyokaluVirhe(
-          'TIEDOSTOTYYPPI',
-          `Tuntematon liitetyyppi: ${polku}. Sallitut: .pdf, .jpg, .jpeg, .png.`,
-        );
-      const tavut = await lueTiedosto(polku);
-      return {
-        tosite: Number(pos[0]),
-        nimi: typeof v.nimi === 'string' ? v.nimi : basename(polku),
-        tyyppi,
-        data: tavut.toString('base64'),
-      };
+      return liiteSyote(Number(pos[0]), polku, typeof v.nimi === 'string' ? v.nimi : undefined);
     },
   },
   tiliote: {
     tyokalu: 'tiliote',
-    kaytto: 'penni tiliote <tiliote.pdf|.xml|.csv|.txt> [--tili <numero>] [--luonnokset]',
-    optiot: { tili: { type: 'string' }, luonnokset: { type: 'boolean' } },
+    kaytto: `penni tiliote ${TILIOTE_ARGUMENTIT}`,
+    optiot: {
+      tili: { type: 'string' },
+      luonnokset: { type: 'boolean' },
+      rivit: { type: 'string' },
+      kuitit: { type: 'string' },
+      'tallenna-tiliote': { type: 'boolean' },
+    },
     syote: async (v, pos) => {
       const polku = pos[0];
       if (polku === undefined)
-        throw new TyokaluVirhe(
-          'SYOTE',
-          'Käyttö: penni tiliote <tiliote.pdf|.xml|.csv|.txt> [--tili <numero>] [--luonnokset]',
-        );
-      const tavut = await lueTiedosto(polku);
-      let tiliote: unknown;
-      try {
-        tiliote = await lueTiliotetiedosto(new Uint8Array(tavut));
-      } catch (virhe) {
-        if (virhe instanceof LukuVirhe && virhe.koodi === 'CSV_SARAKKEET')
-          throw new TyokaluVirhe(
-            virhe.koodi,
-            'CSV-tiedoston pankkia ei tunnistettu. Komentorivi tarvitsee tunnetun pankin ' +
-              'CSV-muodon; muun CSV:n sarakkeet voi valita Pennin Tuo tiliote -sivulla.',
-          );
-        if (virhe instanceof LukuVirhe) throw new TyokaluVirhe(virhe.koodi, virhe.message);
-        throw virhe;
-      }
-      return {
-        tiliote,
+        throw new TyokaluVirhe('SYOTE', `Käyttö: penni tiliote ${TILIOTE_ARGUMENTIT}`);
+      return tilioteSyote({
+        polku,
         ...(v.tili !== undefined ? { tili: Number(v.tili) } : {}),
-        ...(v.luonnokset === true ? { luonnokset: true } : {}),
-      };
+        ...(typeof v.rivit === 'string' ? { rivit: jasennaRivit(v.rivit) } : {}),
+        ...(typeof v.kuitit === 'string' ? { kuittikansio: v.kuitit } : {}),
+        luonnokset: v.luonnokset === true,
+        tallennaTiliote: v['tallenna-tiliote'] === true,
+      });
     },
   },
 };
 
-/** Liitteen MIME-tyyppi tiedostopäätteestä; työkalu tarkistaa vielä sisällön alkutavut. */
-const LIITETYYPIT: Record<string, string> = {
-  '.pdf': 'application/pdf',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.png': 'image/png',
-};
-
-/** Lukee käyttäjän antaman tiedoston; lukuvirhe raportoidaan koodilla TIEDOSTO. */
-export async function lueTiedosto(polku: string): Promise<Buffer> {
+/** `--rivit 1,3,7` tai JSON-lista `[{"nro":7,"tili":7661,"otsikko":"..."}]` ehdotusten korjaamiseen. */
+function jasennaRivit(arvo: string): unknown {
+  if (/^\s*\d+(\s*,\s*\d+)*\s*$/.test(arvo))
+    return arvo.split(',').map((n) => ({ nro: Number(n) }));
   try {
-    return await readFile(polku);
-  } catch (virhe) {
+    return JSON.parse(arvo);
+  } catch {
     throw new TyokaluVirhe(
-      'TIEDOSTO',
-      `Tiedostoa ei voi lukea: ${polku} (${(virhe as NodeJS.ErrnoException).code ?? String(virhe)})`,
+      'SYOTE',
+      '--rivit on rivinumerolista (1,3,7) tai JSON-lista ([{"nro":7,"tili":4000}]).',
     );
   }
 }
