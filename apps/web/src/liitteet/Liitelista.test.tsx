@@ -14,6 +14,17 @@ describe('Liitelista', () => {
     expect(screen.getByRole('button', { name: /avaa/i })).toBeInTheDocument();
   });
 
+  it('näyttää tyypin ihmisluettavana eikä raakaa MIME-tyyppiä', () => {
+    render(
+      <Liitelista
+        liitteet={[{ id: 1, tosite: 3, nimi: 'kuitti.pdf', tyyppi: 'application/pdf', luotu: 'x' }]}
+        onAvaa={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('PDF')).toBeInTheDocument();
+    expect(screen.queryByText('application/pdf')).not.toBeInTheDocument();
+  });
+
   it('näyttää Poista-painikkeen, kun poisto on sallittu', async () => {
     const onPoista = vi.fn();
     render(

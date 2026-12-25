@@ -78,8 +78,8 @@ export function AsetuksetSivu() {
           <VieKirjanpito />
         </div>
         <KohdennuksetOsio />
-        {/* Kysy tarvitsee paikallisen kielimallin — ei selaindemossa. */}
-        {!DEMO && <KysyOsio asetukset={init.asetukset} />}
+        {/* Kysy tarvitsee paikallisen kielimallin — ei selaindemossa eikä App Store -koonnissa. */}
+        {!DEMO && !window.penni?.appStore && <KysyOsio asetukset={init.asetukset} />}
         {kayttaja ? <SalasananVaihto onVaihda={kayttaja.vaihdaSalasana} /> : null}
         <TietojaOsio />
       </section>

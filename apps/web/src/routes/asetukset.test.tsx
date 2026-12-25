@@ -1,7 +1,7 @@
 import { renderRoute } from '@/test/renderRoute';
 import { muotoilePvm } from '@penni/euro';
 import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 const SEED = {
   tilit: [
@@ -286,6 +286,24 @@ describe('Asetukset-näkymä — alv-ilmoituskausi ja maksuperusteinen alv', () 
 });
 
 describe('Asetukset-näkymä — Kysy', () => {
+  afterEach(() => {
+    window.penni = undefined;
+  });
+
+  it('piilottaa Kysy-osion App Store -koonnissa', async () => {
+    window.penni = { appStore: true } as unknown as typeof window.penni;
+    await renderRoute('/asetukset', { seed: SEED });
+    const sivu = await screen.findByLabelText('asetukset');
+    expect(within(sivu).queryByLabelText('Paikallinen malli')).not.toBeInTheDocument();
+  });
+
+  it('näyttää Kysy-osion, kun appStore on epätosi', async () => {
+    window.penni = { appStore: false } as unknown as typeof window.penni;
+    await renderRoute('/asetukset', { seed: SEED });
+    const sivu = await screen.findByLabelText('asetukset');
+    expect(within(sivu).getByLabelText('Paikallinen malli')).toBeInTheDocument();
+  });
+
   it('esitäyttää paikallisen mallin asetukset.KysyMalli-arvosta', async () => {
     await renderRoute('/asetukset', {
       seed: { ...SEED, asetukset: { ...SEED.asetukset, KysyMalli: 'qwen3.5:7b' } },

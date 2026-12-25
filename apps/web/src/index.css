@@ -77,4 +77,17 @@
     font-feature-settings: "tnum" 1; /* tabular figures everywhere — money is integer cents */
     line-height: 1.45;
   }
+  /*
+   * Otsikkotyylisen (pienet isot kirjaimet, harmaa, lihavoitu) <label>-kehyksen sisällä olevat
+   * kentät perivät muuten otsikon ulkoasun ja näyttävät pois käytöstä olevilta. Kentän arvo
+   * palautetaan leipätekstiksi; otsikkoteksti pysyy ennallaan. Valitsin tunnistaa otsikkoluokan
+   * (tracking-[0.6px]), jotta yksittäisiä lomakkeita ei tarvitse muokata.
+   */
+  label[class*="tracking-[0.6px]"] :is(input, select, textarea) {
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: none;
+  }
 }

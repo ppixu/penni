@@ -1,8 +1,16 @@
 import { existsSync } from 'node:fs';
+import { userInfo } from 'node:os';
 import { basename, join } from 'node:path';
 import { MALLI_SKEEMA } from '@penni/engine';
 import { net, BrowserWindow, app, dialog, protocol, shell } from 'electron';
 import { Asetusvarasto } from './asetusvarasto.js';
+import {
+  type BeetatuontiRiippuvuudet,
+  avaaAlkukirjaTarjoten,
+  beetatuonninKansiot,
+  tuoBeetakirja,
+} from './beetatuonti.js';
+import { Kansioluvat } from './kansioluvat.js';
 import { asetaSovelluksenKieli } from './kieli.js';
 import { IstuntoHallinta, asetaWebJuuri } from './kirjaIstunto.js';
 import { rekisteroiKirjat } from './kirjatSilta.js';
@@ -43,6 +51,9 @@ protocol.registerSchemesAsPrivileged([
 const hallinta = new IstuntoHallinta();
 let ikkuna: BrowserWindow | null = null;
 let asetukset: Asetusvarasto;
+// Vain MAS-koonnissa (process.mas): hiekkalaatikossa kirjaa käsitellään käyttäjän myöntämissä
+// kansioissa, ks. kansioluvat.ts. Muissa koonneissa null, eikä mikään polku muutu.
+let kansioluvat: Kansioluvat | null = null;
 // macOS lähettää open-file-tapahtuman (Finderin tuplaklikkaus, pudotus Dockin kuvakkeelle) jo
 // ennen kuin kaynnista() on ehtinyt alustaa asetukset, kun sovellus käynnistetään tiedostolla.
 // Talletetaan polku tähän ja avataan se käynnistyksessä viimeksi avoinna olleen kirjan sijaan.
@@ -117,7 +128,23 @@ async function lataa(url: string): Promise<void> {
   }
 }
 
+/**
+ * MAS-koonnissa varmistaa luvan tiedoston kansioon (kysyy sitä tarvittaessa) ennen kuin
+ * tiedostoon tai sen viereen kirjoitetaan mitään; peruutus heittää. Muualla ei tee mitään.
+ */
+async function varmistaKansio(polku: string): Promise<void> {
+  await kansioluvat?.varmista(polku);
+}
+
+/** Onko tiedoston kansioon pääsy kysymättä: aina, paitsi MAS-koonnissa ilman kansiolupaa. */
+function kansioSallittu(polku: string): boolean {
+  return kansioluvat === null || kansioluvat.kattaa(polku);
+}
+
 async function avaaKirja(polku: string): Promise<void> {
+  // Kaikki kirjan avaukset (dialogi, uusi kirja, viimeisimmät, Finder, tuonti) kulkevat tästä:
+  // kansiolupa ensin, jotta peruutus ei muuta mitään — ei edes keskeytä käynnissä olevaa kyselyä.
+  await varmistaKansio(polku);
   // Käynnissä oleva kysely ei saa koskaan koskea suljettuun SQLite-kahvaan.
   peruutaKaikkiKysyt();
   let istunto: Awaited<ReturnType<typeof hallinta.vaihda>>;
@@ -162,6 +189,8 @@ async function varmuuskopioi(): Promise<void> {
     filters: [{ name: 'Penni-kirjanpito', extensions: ['penni'] }],
   });
   if (valinta.canceled || !valinta.filePath) return;
+  // Kopio kirjoitetaan ensin `<kohde>.osittainen`-tiedostoon kohteen viereen.
+  await varmistaKansio(valinta.filePath);
   // varmuuskopioi() kieltäytyy ylikirjoittamasta — myös silloin, kun käyttäjä vahvisti
   // dialogissa korvaamisen. Näin kopio ei voi koskaan päätyä avoimen kirjan päälle.
   istunto.storage.varmuuskopioi(valinta.filePath);
@@ -183,7 +212,12 @@ async function naytaVarmuuskopiot(): Promise<void> {
 function rekisteroiKasittelijat(): void {
   // Kaikki kanavat hyväksyvät kutsuja vain avoimen kirjan omalta paikalliselta palvelimelta.
   const annaOsoite = () => hallinta.nykyinen()?.osoite;
-  rekisteroiTuonti({ annaOsoite, avaaKirja });
+  rekisteroiTuonti({
+    annaOsoite,
+    avaaKirja,
+    varmistaKohde: varmistaKansio,
+    lueLahde: (polku, lue) => (kansioluvat ? kansioluvat.lue(polku, lue) : lue(polku)),
+  });
   rekisteroiTasmays(annaOsoite);
   rekisteroiKysy(() => hallinta.nykyinen());
   rekisteroiKirjat({
@@ -202,8 +236,36 @@ function rekisteroiKasittelijat(): void {
   rekisteroiSuodattimet({ annaOsoite, asetukset: () => asetukset });
 }
 
+/** MAS-koonnissa: tuonnin riippuvuudet, tai null muissa koonneissa (ei tuontia). */
+function beetatuonninRiippuvuudet(): BeetatuontiRiippuvuudet | null {
+  if (!kansioluvat) return null;
+  return {
+    varasto: asetukset,
+    dialogi: dialog,
+    kansioluvat,
+    avoinKirja: () => hallinta.nykyinen()?.polku ?? null,
+    oletusKirja: oletusKirja(),
+    // getpwuid:n koti, ei HOMEa: hiekkalaatikossa app.getPath osoittaisi säiliöön.
+    ...beetatuonninKansiot(userInfo().homedir),
+  };
+}
+
+/** Avaa tuodun kirjan (jos käyttäjä ei perunut). */
+async function avaaTuotu(polku: string | null): Promise<void> {
+  if (polku) await avaaKirja(polku);
+}
+
 function paivitaValikko(): void {
+  const tuonti = beetatuonninRiippuvuudet();
   rakennaValikko({
+    ...(tuonti
+      ? {
+          tuoBeetakirja: () =>
+            suoritaJaIlmoita('Kirjan tuonti epäonnistui', async () =>
+              avaaTuotu(await tuoBeetakirja(tuonti)),
+            ),
+        }
+      : {}),
     uusiKirja: () => suoritaJaIlmoita('Uuden kirjanpidon luonti epäonnistui', uusiKirja),
     avaaKirja: () => suoritaJaIlmoita('Kirjanpidon avaaminen epäonnistui', valitseJaAvaa),
     avaaViimeisin: (polku) =>
@@ -229,7 +291,9 @@ function paivitaValikko(): void {
  */
 async function avaaAlkukirja(): Promise<void> {
   const edellinen = asetukset.avoin();
-  if (edellinen) {
+  // MAS: kirjaa, jonka kansioon ei ole lupaa, ei avata käynnistyksessä eikä lupaa kysytä — kirja
+  // on yhä viimeisimmissä, ja sieltä avattaessa lupa kysytään.
+  if (edellinen && kansioSallittu(edellinen)) {
     if (!existsSync(edellinen)) {
       dialog.showErrorBox(
         'Viimeksi avoinna ollutta kirjanpitoa ei löydy',
@@ -376,6 +440,20 @@ async function kaynnista(): Promise<void> {
       : join(import.meta.dirname, '..', '..', 'web', 'dist'),
   );
   asetukset = new Asetusvarasto(join(app.getPath('userData'), 'asetukset.json'));
+  if (process.mas) {
+    kansioluvat = new Kansioluvat({
+      varasto: asetukset,
+      dialogi: dialog,
+      aloitaPaasy: (kirjanmerkki) => {
+        const lopeta = app.startAccessingSecurityScopedResource(kirjanmerkki);
+        return () => lopeta();
+      },
+      // Oletuskirja on sovelluksen omassa säiliössä, johon hiekkalaatikko antaa aina pääsyn.
+      vapaat: [app.getPath('userData')],
+      valiaikainen: app.getPath('temp'),
+    });
+    kansioluvat.aloitaKaikki();
+  }
   const mallit = join(app.getPath('userData'), 'mallit');
   protocol.handle(
     MALLI_SKEEMA,
@@ -396,7 +474,7 @@ async function kaynnista(): Promise<void> {
   );
   app.setName('Penni');
   if (process.platform === 'darwin') app.dock.setIcon(kuvakePolku());
-  luoIkkuna();
+  const paaikkuna = luoIkkuna();
   // Samassa synkronisessa lohkossa kuin avattavaKaynnistyksessa-luku: tästä eteenpäin open-file
   // avaa kirjan suoraan, eikä yksikään polku jää lukematta.
   kaynnistetty = true;
@@ -410,7 +488,21 @@ async function kaynnista(): Promise<void> {
       dialog.showErrorBox('Kirjanpidon avaaminen epäonnistui', `${polku}\n\n${virheviesti(virhe)}`);
     }
   }
-  await avaaAlkukirja();
+  // MAS: aiemman asennuksen kirjan tuontia tarjotaan ennen kuin avaaAlkukirja luo säiliön
+  // oletuskirjan, jotta tuonti voi täyttää sen. Finderista avattu kirja (yllä) ohittaa tarjouksen
+  // merkitsemättä mitään: se tehdään ensimmäisellä käynnistyksellä, joka avaisi oletuskirjan.
+  const tuonti = beetatuonninRiippuvuudet();
+  if (tuonti) {
+    await avaaAlkukirjaTarjoten(tuonti, paaikkuna, {
+      alkukirja: avaaAlkukirja,
+      kirja: avaaKirja,
+      ilmoita: (virhe) => {
+        if (!(virhe instanceof SiirtyminenPeruttu)) {
+          dialog.showErrorBox('Kirjan tuonti epäonnistui', virheviesti(virhe));
+        }
+      },
+    });
+  } else await avaaAlkukirja();
 }
 
 app.on('open-file', (tapahtuma, polku) => {
@@ -455,7 +547,8 @@ app.on('activate', () => {
 // will-quit eikä before-quit: jos ikkuna peruu sulkemisensa (käyttäjä jää tallentamattomien
 // muutosten lomakkeelle), lopetus perutaan eikä will-quit tule — istunto ei saa sulkeutua silloin.
 app.on('will-quit', () => {
-  void hallinta.suljeKaikki();
+  // Kansiolupien pääsy lopetetaan vasta, kun kirjat (ja niiden WAL) on suljettu.
+  void hallinta.suljeKaikki().finally(() => kansioluvat?.lopetaKaikki());
 });
 
 export { avaaKirja, hallinta };

@@ -153,6 +153,57 @@ describe('Asetusvarasto', () => {
     expect(Object.getPrototypeOf(v.suodattimet())).toBe(Object.prototype);
   });
 
+  it('lukee vanhan asetustiedoston ilman kansiolupia tyhjäksi listaksi', () => {
+    writeFileSync(
+      join(hakemisto, 'luvat-vanha.json'),
+      JSON.stringify({ viimeisimmat: ['/kirjat/eka.penni'], avoin: '/kirjat/eka.penni' }),
+    );
+    const v = varasto('luvat-vanha.json');
+    expect(v.kansioluvat()).toEqual([]);
+    expect(v.viimeisimmat()).toEqual(['/kirjat/eka.penni']);
+    expect(v.avoin()).toBe('/kirjat/eka.penni');
+  });
+
+  it('tallentaa kansioluvat, korvaa saman kansion luvan eikä hävitä muita asetuksia', () => {
+    const v = varasto('luvat.json');
+    v.lisaaViimeisin('/a/kirjat/oy.penni');
+    v.lisaaKansiolupa({ kansio: '/a/kirjat', kirjanmerkki: 'merkki-1' });
+    v.lisaaKansiolupa({ kansio: '/b', kirjanmerkki: 'merkki-2' });
+    v.lisaaKansiolupa({ kansio: '/a/kirjat', kirjanmerkki: 'merkki-3' });
+    v.asetaAvoin('/a/kirjat/oy.penni');
+    const luettu = varasto('luvat.json');
+    expect(luettu.kansioluvat()).toEqual([
+      { kansio: '/b', kirjanmerkki: 'merkki-2' },
+      { kansio: '/a/kirjat', kirjanmerkki: 'merkki-3' },
+    ]);
+    expect(luettu.viimeisimmat()).toEqual(['/a/kirjat/oy.penni']);
+    expect(luettu.avoin()).toBe('/a/kirjat/oy.penni');
+  });
+
+  it('ohittaa kelvottomat kansiolupa-rivit', () => {
+    writeFileSync(
+      join(hakemisto, 'luvat-roska.json'),
+      JSON.stringify({
+        viimeisimmat: [],
+        kansioluvat: [
+          { kansio: '/a', kirjanmerkki: 'ok' },
+          { kansio: 42, kirjanmerkki: 'x' },
+          { kansio: '/b' },
+          'roska',
+          null,
+        ],
+      }),
+    );
+    expect(varasto('luvat-roska.json').kansioluvat()).toEqual([
+      { kansio: '/a', kirjanmerkki: 'ok' },
+    ]);
+    writeFileSync(
+      join(hakemisto, 'luvat-roska.json'),
+      JSON.stringify({ viimeisimmat: [], kansioluvat: { kansio: '/a' } }),
+    );
+    expect(varasto('luvat-roska.json').kansioluvat()).toEqual([]);
+  });
+
   it('kirjoittaa atomisesti: väliaikainen tiedosto samaan hakemistoon ja uudelleennimeäminen', () => {
     const alihakemisto = join(hakemisto, 'atominen');
     mkdirSync(alihakemisto);

@@ -11,7 +11,10 @@ declare global {
           Partial<TasmaysSilta> &
           Partial<KysySilta> &
           Partial<MalliSilta> &
-          Partial<SuodatinSilta>)
+          Partial<SuodatinSilta> & {
+            /** True App Store -koonnissa (esilatauksen process.mas). */
+            readonly appStore?: boolean;
+          })
       | undefined;
   }
 }

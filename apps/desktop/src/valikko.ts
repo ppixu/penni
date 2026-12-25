@@ -6,6 +6,8 @@ export interface ValikkoToiminnot {
   avaaKirja: () => void;
   avaaViimeisin: (polku: string) => void;
   tuoKitsas: () => void;
+  /** Vain MAS-koonnissa: tuo aiemman (suoralatauksen) asennuksen kirjan. */
+  tuoBeetakirja?: () => void;
   varmuuskopioi: () => void;
   naytaVarmuuskopiot: () => void;
   viimeisimmat: () => string[];
@@ -39,6 +41,9 @@ export function rakennaValikko(toiminnot: ValikkoToiminnot): void {
         { label: 'Näytä varmuuskopiot', click: toiminnot.naytaVarmuuskopiot },
         { type: 'separator' },
         { label: 'Tuo Kitsas-kirjanpito…', click: toiminnot.tuoKitsas },
+        ...(toiminnot.tuoBeetakirja
+          ? [{ label: 'Tuo aiemman asennuksen kirja…', click: toiminnot.tuoBeetakirja }]
+          : []),
       ],
     },
     { role: 'editMenu' },

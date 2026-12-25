@@ -21,7 +21,9 @@ const silta: TuontiSilta &
   KirjatSilta &
   MalliSilta &
   SuodatinSilta &
-  NavigointiSilta = {
+  NavigointiSilta & { readonly appStore: boolean } = {
+  // Vain luettava lippu: true App Store -koonnissa (Electron asettaa process.mas).
+  appStore: process.mas === true,
   // Kanava = NAVIGOINTI_KANAVA (navigointi.ts); esilataus ei voi tuoda omia moduuleja.
   kuunteleNavigointi: (kuuntelija) => {
     const k = (_t: unknown, suunta: unknown): void => {
