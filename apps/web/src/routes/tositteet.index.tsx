@@ -400,20 +400,18 @@ function Selaus() {
         otsikko="Tositteet"
         toiminnot={
           <>
-            {lahtevat && (
-              <Button variant="sec" size="compact" asChild>
-                <Link to="/toistot">Toistuvat laskut</Link>
-              </Button>
-            )}
-            {lahtevat && (
-              <Button variant="sec" size="compact" asChild>
-                <Link to="/vakioviitteet">Vakioviitteet</Link>
-              </Button>
-            )}
-            {lahtevat && (
-              <Button variant="sec" size="compact" asChild>
-                <Link to="/tuotteet">Tuotteet</Link>
-              </Button>
+            {laji === 'tulot' && (
+              <>
+                <Button variant="sec" size="compact" asChild>
+                  <Link to="/toistot">Toistuvat laskut</Link>
+                </Button>
+                <Button variant="sec" size="compact" asChild>
+                  <Link to="/vakioviitteet">Vakioviitteet</Link>
+                </Button>
+                <Button variant="sec" size="compact" asChild>
+                  <Link to="/tuotteet">Tuotteet</Link>
+                </Button>
+              </>
             )}
             <Button variant="sec" size="compact" asChild>
               <Link to="/myyntilaskut/uusi">+ Myyntilasku</Link>

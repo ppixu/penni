@@ -9,10 +9,10 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { AppShell } from './AppShell.js';
 
-function renderShell(polku = '/') {
+function renderShell(polku = '/', palkat = false) {
   const root = createRootRoute({
     component: () => (
-      <AppShell kirjanpito="Testi Oy">
+      <AppShell kirjanpito="Testi Oy" palkat={palkat}>
         <main aria-label="sisalto">sisältö</main>
       </AppShell>
     ),
@@ -20,7 +20,21 @@ function renderShell(polku = '/') {
   const reitti = (path: string) =>
     createRoute({ getParentRoute: () => root, path, component: () => null });
   const router = createRouter({
-    routeTree: root.addChildren([reitti('/'), reitti('/tositteet/uusi'), reitti('/tositteet/$id')]),
+    routeTree: root.addChildren(
+      [
+        '/',
+        '/tositteet',
+        '/tositteet/uusi',
+        '/tositteet/$id',
+        '/myyntilaskut/$id',
+        '/ostolaskut/uusi',
+        '/toistot',
+        '/tuotteet',
+        '/vakioviitteet',
+        '/palkat/uusi',
+        '/palkat/tyontekijat',
+      ].map(reitti),
+    ),
     history: createMemoryHistory({ initialEntries: [polku] }),
   });
   return render(<RouterProvider router={router} />);
@@ -46,6 +60,49 @@ describe('AppShell', () => {
     renderShell('/tositteet/12');
     expect(await screen.findByRole('link', { name: 'Tositteet' })).toHaveClass('font-semibold');
     expect(screen.getByRole('link', { name: 'Uusi tosite' })).not.toHaveClass('font-semibold');
+  });
+
+  it('näyttää Laskut heti Tositteiden jälkeen', async () => {
+    renderShell();
+    await screen.findByText('Penni');
+    const nimet = screen.getAllByRole('link').map((l) => l.textContent);
+    expect(nimet[nimet.indexOf('Tositteet') + 1]).toBe('Laskut');
+    expect(screen.getByRole('link', { name: 'Laskut' })).toHaveAttribute('href', '/myyntilaskut');
+  });
+
+  it.each([
+    '/myyntilaskut/3',
+    '/ostolaskut/uusi',
+    '/toistot',
+    '/tuotteet',
+    '/vakioviitteet',
+    '/tositteet?laji=tulot',
+    '/tositteet?laji=menot',
+  ])('Laskut on aktiivinen osoitteessa %s', async (polku) => {
+    renderShell(polku);
+    const laskut = await screen.findByRole('link', { name: 'Laskut' });
+    expect(laskut).toHaveClass('font-semibold');
+    expect(laskut).toHaveAttribute('aria-current', 'page');
+    const tositteet = screen.getByRole('link', { name: 'Tositteet' });
+    expect(tositteet).not.toHaveClass('font-semibold');
+    expect(tositteet).not.toHaveAttribute('aria-current');
+  });
+
+  it('rajaamattomassa tositelistassa aktiivinen on Tositteet, ei Laskut', async () => {
+    renderShell('/tositteet');
+    expect(await screen.findByRole('link', { name: 'Tositteet' })).toHaveClass('font-semibold');
+    expect(screen.getByRole('link', { name: 'Laskut' })).not.toHaveClass('font-semibold');
+  });
+
+  it('Palkat näkyy vain, kun palkanmaksu on käytössä, ja on aktiivinen palkkasivuilla', async () => {
+    const { unmount } = renderShell();
+    await screen.findByText('Penni');
+    expect(screen.queryByRole('link', { name: 'Palkat' })).not.toBeInTheDocument();
+    unmount();
+    renderShell('/palkat/tyontekijat', true);
+    const palkat = await screen.findByRole('link', { name: 'Palkat' });
+    expect(palkat).toHaveAttribute('href', '/palkat/uusi');
+    expect(palkat).toHaveClass('font-semibold');
   });
 
   it('lets content flow over several pages in print', async () => {

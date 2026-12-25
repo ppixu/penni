@@ -1,5 +1,6 @@
 import { useInit } from '@/app/kysely';
 import { AppShell } from '@/components/shell/AppShell';
+import { usePalkatKaytossa } from '@/components/shell/palkatKaytossa';
 import { ToistoAjo } from '@/laskutus/ToistoAjo';
 import { PiilotetutTilitKonteksti } from '@/tilikartta/PiilotetutTilit';
 import { TiliValintaKonteksti } from '@/tilikartta/TiliValinta';
@@ -22,6 +23,7 @@ function RootComponent() {
   const { data } = useInit();
   const kirjanpito = data?.asetukset.Nimi ?? 'Penni';
   const tilikausi = useTilikausiValinta(data?.tilikaudet, data?.asetukset.TilitPaatetty);
+  const palkat = usePalkatKaytossa();
   const piilotilit = data?.asetukset[PIILOTETUT_AVAIN];
   const piilotetut = useMemo(() => lueTiliLista(piilotilit), [piilotilit]);
   const suosikkitilit = data?.asetukset[SUOSIKIT_AVAIN];
@@ -34,7 +36,7 @@ function RootComponent() {
     <ValittuTilikausiKonteksti.Provider value={tilikausi}>
       <PiilotetutTilitKonteksti.Provider value={piilotetut}>
         <TiliValintaKonteksti.Provider value={tiliValinta}>
-          <AppShell kirjanpito={kirjanpito}>
+          <AppShell kirjanpito={kirjanpito} palkat={palkat}>
             <Outlet />
             <ToistoAjo />
           </AppShell>

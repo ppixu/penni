@@ -315,8 +315,19 @@ describe('Toistot kirjan avauksessa ja Lähtevät-välilehdellä', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/toistot'));
   });
 
-  it('Kirjatut-välilehdellä linkkiä ei näytetä', async () => {
-    await renderRoute('/tositteet?laji=tulot', { seed: SEED });
+  it('Laskut-sivulta (tositteiden Tulot-rajaus) pääsee toistoihin, tuotteisiin ja vakioviitteisiin', async () => {
+    await renderRoute('/myyntilaskut', { seed: SEED });
+    for (const [nimi, polku] of [
+      ['Toistuvat laskut', '/toistot'],
+      ['Tuotteet', '/tuotteet'],
+      ['Vakioviitteet', '/vakioviitteet'],
+    ] as const) {
+      expect(await screen.findByRole('link', { name: nimi })).toHaveAttribute('href', polku);
+    }
+  });
+
+  it('rajaamattomassa tositelistassa linkkiä ei näytetä', async () => {
+    await renderRoute('/tositteet', { seed: SEED });
     await screen.findByRole('link', { name: '+ Myyntilasku' });
     expect(screen.queryByRole('link', { name: 'Toistuvat laskut' })).not.toBeInTheDocument();
   });
