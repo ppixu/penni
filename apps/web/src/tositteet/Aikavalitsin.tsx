@@ -4,15 +4,19 @@ import { useValittuTilikausi } from '@/tilikausi/valittuTilikausi';
 import { TositeTyyppi } from '@penni/engine';
 import {
   KUUKAUSIVALINNAT,
+  type Kuukausi,
+  type Neljannes,
   PIKAVALINNAT,
   type Paivavali,
   type PikavalinnanTunnus,
   kuukausittainenAlv,
   laskePikavalinnanVali,
   leikkaa,
+  merkinnanSyy,
   paikallinenTanaan,
   tyonAlainenKuukausi,
   tyonAlainenNeljannes,
+  tyonAlaisenRaja,
 } from './pikavalinnat';
 
 export { paikallinenTanaan };
@@ -65,8 +69,8 @@ const KENTTA =
   'flex flex-col gap-1 text-[9.5px] font-semibold uppercase tracking-[0.6px] text-[var(--text-subtle)]';
 
 /**
- * Aikavälin valinta valitun tilikauden sisällä: pikavalintanapit (Q-napeista merkitään työn
- * alla oleva, alv:ltaan ilmoittamaton neljännes; "Tämä vuosi" = koko kausi, joka on myös
+ * Aikavälin valinta valitun tilikauden sisällä: pikavalintanapit (Q-napeista merkitään
+ * kuluva tai jo päättynyt mutta alv:ltaan ilmoittamaton neljännes; "Tämä vuosi" = koko kausi, joka on myös
  * oletus) sekä Alkaen/Asti-kentät, jotka eivät päästä kauden ulkopuolelle. Kuukausittain alv:n
  * ilmoittavalle näytetään lisäksi kuukausirivi, josta merkitään samoin työn alla oleva kuukausi.
  * Päivän muokkaus irrottaa pikavalinnasta (kutsuja asettaa valinnaksi null), jottei aktiivinen
@@ -86,13 +90,26 @@ export function Aikavalitsin({
   const { data: init } = useInit();
   const { kausi } = useValittuTilikausi();
   const tanaan = paikallinenTanaan();
-  // Työn alla oleva neljännes/kuukausi: ensimmäinen, jonka alv:ta ei ole vielä ilmoitettu (sama
-  // raja kuin alv-sivulla). Merkitään nappiin "(tämä neljännes)" / "(tämä kuukausi)".
+  // Työn alla oleva neljännes/kuukausi: ensimmäinen päättynyt, jonka alv:ta ei ole vielä
+  // ilmoitettu (sama raja kuin alv-sivulla), muuten kuluva. Merkintä kertoo kumpi: "Q3
+  // (ilmoittamatta)" / "Syyskuu (ilmoittamatta)" tai "(tämä neljännes)" / "(tämä kuukausi)".
   const { data: alvIlmoitukset } = useTositteet({ tyyppi: TositeTyyppi.ALVLASKELMA });
-  const ilmoitettuAsti = viimeisinIlmoitettu(init?.asetukset.AlvIlmoitettu, alvIlmoitukset ?? []);
-  const tamaNeljannes = tyonAlainenNeljannes(kausi, tanaan, ilmoitettuAsti);
+  const raja = tyonAlaisenRaja(
+    init?.asetukset ?? {},
+    viimeisinIlmoitettu(init?.asetukset.AlvIlmoitettu, alvIlmoitukset ?? []),
+    tanaan,
+  );
+  const tamaNeljannes = tyonAlainenNeljannes(kausi, tanaan, raja);
   const kuukausittain = init !== undefined && kuukausittainenAlv(init.asetukset, kausi);
-  const tamaKuukausi = kuukausittain ? tyonAlainenKuukausi(kausi, tanaan, ilmoitettuAsti) : null;
+  const tamaKuukausi = kuukausittain ? tyonAlainenKuukausi(kausi, tanaan, raja) : null;
+  const neljanneksenNimi = (label: string, tunnus: Neljannes) =>
+    merkinnanSyy(tunnus, kausi, tanaan) === 'tama'
+      ? `${label} (tämä neljännes)`
+      : `${label} (ilmoittamatta)`;
+  const kuukaudenNimi = (label: string, tunnus: Kuukausi) =>
+    merkinnanSyy(tunnus, kausi, tanaan) === 'tama'
+      ? `${label} (tämä kuukausi)`
+      : `${label}kuu (ilmoittamatta)`;
 
   /** Pikavalinta on käytettävissä vain jos sille saadaan väli valitulla kaudella. */
   const kaytettavissa = (tunnus: PikavalinnanTunnus): boolean =>
@@ -129,7 +146,7 @@ export function Aikavalitsin({
             nappi(
               v,
               v.tunnus === tamaNeljannes
-                ? `${v.label} (tämä neljännes)`
+                ? neljanneksenNimi(v.label, tamaNeljannes)
                 : // Aiemmalla kaudella "Tämä vuosi" on sen kauden koko vuosi.
                   v.tunnus === 'tilikausi' && !kaudella
                   ? 'Koko vuosi'
@@ -143,7 +160,7 @@ export function Aikavalitsin({
             {KUUKAUSIVALINNAT.map((v) =>
               nappi(
                 v,
-                v.tunnus === tamaKuukausi ? `${v.label} (tämä kuukausi)` : v.label,
+                v.tunnus === tamaKuukausi ? kuukaudenNimi(v.label, tamaKuukausi) : v.label,
                 KUUKAUSINAPPI,
               ),
             )}
