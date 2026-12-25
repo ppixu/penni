@@ -5,6 +5,8 @@ import { TositeSumma } from '@/components/TositeSumma';
 import { TositeTyyppiIkoni } from '@/components/TositeTyyppiIkoni';
 import { TopBar } from '@/components/shell/TopBar';
 import { Button } from '@/components/ui/button';
+import { Tervetuloa } from '@/kirjanpito/Tervetuloa';
+import { useKayttamatonKirja } from '@/kirjanpito/useKayttamatonKirja';
 import { RengasKaavio } from '@/kojelauta/RengasKaavio';
 import { TuloslaskelmaKortti } from '@/kojelauta/TuloslaskelmaKortti';
 import { TulosvirtaKaavio } from '@/kojelauta/TulosvirtaKaavio';
@@ -22,7 +24,7 @@ import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { ArrowRight, Lightbulb, OctagonAlert, TriangleAlert } from 'lucide-react';
 import { useMemo } from 'react';
 
-export const Route = createFileRoute('/')({ component: Kojelauta });
+export const Route = createFileRoute('/')({ component: Etusivu });
 
 // /tositteet/uusi arrives in 0E-2b; a string-typed target (as Sidebar does for its nav) keeps
 // the typed router from rejecting the not-yet-generated path.
@@ -36,6 +38,20 @@ const OTSIKKO =
 function saldoRyhma(numero: number): 'Vastaavaa' | 'Vastattavaa' | 'Tuloslaskelma' {
   const eka = String(numero)[0];
   return eka === '1' ? 'Vastaavaa' : eka === '2' ? 'Vastattavaa' : 'Tuloslaskelma';
+}
+
+/** Käyttämättömälle kirjalle tervetulonäkymä nollakorttien sijaan, muuten kojelauta. */
+function Etusivu() {
+  const kayttamaton = useKayttamatonKirja();
+  if (kayttamaton === undefined) {
+    return (
+      <>
+        <TopBar otsikko="Kojelauta" />
+        <p className="px-[22px] py-5 text-[13.5px] text-[var(--text-muted)]">Ladataan…</p>
+      </>
+    );
+  }
+  return kayttamaton ? <Tervetuloa /> : <Kojelauta />;
 }
 
 function Kojelauta() {

@@ -1,9 +1,10 @@
 import { constants } from 'node:fs';
-import { access, copyFile, readdir, realpath, rm, stat } from 'node:fs/promises';
-import { basename, dirname, join, resolve } from 'node:path';
+import { access, copyFile, readdir, rm, stat } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import type { BaseWindow } from 'electron';
 import type { Asetusvarasto } from './asetusvarasto.js';
 import type { Kansioluvat } from './kansioluvat.js';
+import { SISARUKSET, onOlemassa, samaTiedosto, varmistaVapaaKohde } from './vapaaKohde.js';
 
 /** Se osa Electronin dialog-moduulista, jota tuonti tarvitsee. */
 export interface BeetatuontiDialogi {
@@ -85,59 +86,6 @@ async function onKansio(polku: string): Promise<boolean> {
   );
 }
 
-const SISARUKSET = ['-wal', '-shm'];
-
-/**
- * Onko polussa jotain. Vain ENOENT tarkoittaa "ei ole": muu virhe (hiekkalaatikon EPERM, EACCES…)
- * tulkitaan varatuksi, jottei tarkistus päästä kirjoittamaan tiedoston päälle, jota se ei nähnyt.
- */
-async function onOlemassa(polku: string): Promise<boolean> {
-  return stat(polku).then(
-    () => true,
-    (virhe: NodeJS.ErrnoException) => virhe.code !== 'ENOENT',
-  );
-}
-
-/**
- * Polun kanoninen muoto symlinkit ratkaistuina. Olemattomalle tiedostolle ratkaistaan kansio
- * (esim. `/var` → `/private/var`); jos sekään ei onnistu, käytetään pelkkää resolvea.
- */
-async function kanoninen(polku: string): Promise<string> {
-  try {
-    return await realpath(polku);
-  } catch {
-    try {
-      return join(await realpath(dirname(polku)), basename(polku));
-    } catch {
-      return resolve(polku);
-    }
-  }
-}
-
-async function samaTiedosto(a: string, b: string): Promise<boolean> {
-  return (await kanoninen(a)) === (await kanoninen(b));
-}
-
-/**
- * Kieltäytyy kohteesta, joka on avoin kirja tai jossa (tai jonka vieressä `-wal`/`-shm`) on jo
- * tiedosto: SQLite-päätiedoston korvaaminen elävien sisarusten vieressä rikkoisi kirjan.
- * Tarkistetaan ennen kansioluvan kysymistä ja uudelleen luvan saatua, ennen kuin mitään kirjoitetaan.
- */
-async function varmistaVapaaKohde(kohde: string, avoin: string | null): Promise<void> {
-  if (avoin !== null && (await samaTiedosto(avoin, kohde))) {
-    throw new Error(
-      `Kirja ${kohde} on parhaillaan auki. Tuonti ei kirjoita avoimen kirjan päälle; valitse uusi tiedostonimi.`,
-    );
-  }
-  for (const polku of [kohde, ...SISARUKSET.map((p) => kohde + p)]) {
-    if (await onOlemassa(polku)) {
-      throw new Error(
-        `Kohteessa ${kohde} on jo kirja tai sen SQLite-tiedosto (${basename(polku)}), tai sitä ei voitu tarkistaa. Tuonti ei korvaa olemassa olevaa kirjaa; valitse uusi tiedostonimi.`,
-      );
-    }
-  }
-}
-
 /**
  * Kopioi kirjan ja sen SQLite-sisarukset (`-wal`, `-shm`). Puuttuva tai lukukelvoton lähteen
  * sisarus ohitetaan (hiekkalaatikko antaa yksittäisen tiedoston valinnalla pääsyn vain siihen).
@@ -215,12 +163,12 @@ export async function tuoBeetakirja(r: BeetatuontiRiippuvuudet): Promise<string 
       );
     }
   }
-  await varmistaVapaaKohde(kohde, r.avoinKirja());
+  await varmistaVapaaKohde(kohde, r.avoinKirja(), 'Tuonti');
   if (kysytty) {
     // Peruutus heittää KansiolupaPeruttu ennen kuin mitään on kirjoitettu.
     await r.kansioluvat.varmista(kohde);
     // Vasta luvan kanssa kansion sisältö näkyy varmasti: tarkistetaan uudelleen.
-    await varmistaVapaaKohde(kohde, r.avoinKirja());
+    await varmistaVapaaKohde(kohde, r.avoinKirja(), 'Tuonti');
   }
   await kopioiKirja(lahde, kohde);
   return kohde;

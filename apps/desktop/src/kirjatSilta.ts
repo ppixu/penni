@@ -14,6 +14,8 @@ export interface KirjatRiippuvuudet {
   valitseJaAvaa: () => Promise<void>;
   /** Poistaa polun viimeisimpien listalta (tiedostoon ei kosketa) ja päivittää valikon. */
   poistaViimeisin: (polku: string) => void;
+  /** Tarkistaa syötteen, kysyy tallennuspaikan, luo kirjan ja avaa sen (uusiKirja.ts). */
+  luoKirja: (syote: unknown) => Promise<void>;
 }
 
 /**
@@ -44,6 +46,11 @@ export function kirjatKasittelijat(riippuvuudet: KirjatRiippuvuudet) {
       await riippuvuudet.valitseJaAvaa();
     },
 
+    async luo(tapahtuma: IpcLahettaja, syote: unknown): Promise<void> {
+      tarkistaLahettaja(tapahtuma, annaOsoite());
+      await riippuvuudet.luoKirja(syote);
+    },
+
     /** Avoin kirja jää listalle: se lisättäisiin takaisin heti seuraavassa avauksessa. */
     poista(tapahtuma: IpcLahettaja, polku: string): void {
       tarkistaLahettaja(tapahtuma, annaOsoite());
@@ -63,6 +70,7 @@ export function rekisteroiKirjat(riippuvuudet: KirjatRiippuvuudet): void {
     kasittelijat.vaihda(tapahtuma, polku),
   );
   ipcMain.handle('kirjat:valitse', (tapahtuma) => kasittelijat.valitse(tapahtuma));
+  ipcMain.handle('kirjat:luo', (tapahtuma, syote: unknown) => kasittelijat.luo(tapahtuma, syote));
   ipcMain.handle('kirjat:poista', (tapahtuma, polku: string) =>
     kasittelijat.poista(tapahtuma, polku),
   );

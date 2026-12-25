@@ -17,6 +17,7 @@ function riippuvuudet() {
     avaaKirja: vi.fn().mockResolvedValue(undefined),
     valitseJaAvaa: vi.fn().mockResolvedValue(undefined),
     poistaViimeisin: vi.fn(),
+    luoKirja: vi.fn().mockResolvedValue(undefined),
   };
 }
 
@@ -56,6 +57,13 @@ describe('kirjatKasittelijat', () => {
     expect(r.poistaViimeisin).toHaveBeenCalledOnce();
   });
 
+  it('välittää uuden kirjan syötteen luonnille', async () => {
+    const r = riippuvuudet();
+    const syote = { nimi: 'Uusi' };
+    await kirjatKasittelijat(r).luo(tapahtuma(), syote);
+    expect(r.luoKirja).toHaveBeenCalledWith(syote);
+  });
+
   it('hylkää kutsut vieraalta sivulta', async () => {
     const r = riippuvuudet();
     const k = kirjatKasittelijat(r);
@@ -63,6 +71,8 @@ describe('kirjatKasittelijat', () => {
     expect(() => k.kirjat(vieras)).toThrow(/IPC-kutsu hylättiin/);
     await expect(k.vaihda(vieras, TESTI)).rejects.toThrow(/IPC-kutsu hylättiin/);
     await expect(k.valitse(tapahtuma(null))).rejects.toThrow(/IPC-kutsu hylättiin/);
+    await expect(k.luo(vieras, {})).rejects.toThrow(/IPC-kutsu hylättiin/);
+    expect(r.luoKirja).not.toHaveBeenCalled();
     expect(r.avaaKirja).not.toHaveBeenCalled();
     expect(r.valitseJaAvaa).not.toHaveBeenCalled();
   });

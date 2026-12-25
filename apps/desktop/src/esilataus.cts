@@ -46,6 +46,7 @@ const silta: TuontiSilta &
   kirjat: () => ipcRenderer.invoke('kirjat:tiedot'),
   vaihdaKirja: (polku) => ipcRenderer.invoke('kirjat:vaihda', polku),
   valitseKirja: () => ipcRenderer.invoke('kirjat:valitse'),
+  luoKirja: (syote) => ipcRenderer.invoke('kirjat:luo', syote),
   poistaViimeisin: (polku) => ipcRenderer.invoke('kirjat:poista', polku),
   valitseTiliote: () => ipcRenderer.invoke('tasmays:valitseTiliote'),
   valitseKuittikansio: () => ipcRenderer.invoke('tasmays:valitseKansio'),

@@ -1,8 +1,17 @@
+import { OLETUS_SYOTE } from '@/client/luoSiemen';
 import { renderRoute } from '@/test/renderRoute';
 import { valitseTilikausi } from '@/test/valitseTilikausi';
 import { Euro } from '@penni/euro';
 import { screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const demo = vi.hoisted(() => ({ DEMO: false }));
+vi.mock('@/demo/tila', async (orig) => ({
+  ...(await orig<typeof import('@/demo/tila')>()),
+  get DEMO() {
+    return demo.DEMO;
+  },
+}));
 
 const SEED = {
   tilit: [
@@ -273,5 +282,105 @@ describe('Kojelauta', () => {
     expect(kuukausi('Maaliskuu 2026')).toHaveTextContent(/300,00\s€/);
     expect(kortti).toHaveTextContent(/Tilikauden tulos300,00\s€/);
     expect(kortti).toHaveTextContent(/Vähennettävä ALV25,50\s€/);
+  });
+});
+
+describe('Tervetuloa-näkymä', () => {
+  afterEach(() => {
+    window.penni = undefined;
+    demo.DEMO = false;
+  });
+
+  const OLETUSKIRJA = { ...SEED, asetukset: { ...SEED.asetukset, Nimi: OLETUS_SYOTE.nimi } };
+  const tosite = (tila: number, pvm = '2026-03-02') => ({
+    pvm,
+    tyyppi: 100,
+    sarja: '',
+    tila,
+    viennit: [],
+  });
+
+  it('korvaa kojelaudan, kun kirjassa ei ole tilejä', async () => {
+    await renderRoute('/');
+    expect(await screen.findByRole('heading', { name: 'Tervetuloa Penniin' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Luo kirjanpito' })).toHaveAttribute(
+      'href',
+      '/uusikirjanpito',
+    );
+    expect(screen.getByRole('link', { name: 'Kokeile esimerkkikirjanpitoa' })).toHaveAttribute(
+      'href',
+      'https://demo.penni.pro',
+    );
+    expect(screen.queryByLabelText('kojelauta')).not.toBeInTheDocument();
+    expect(screen.queryByText('ALV-velka')).not.toBeInTheDocument();
+    // Tiedostotoiminnot vain työpöydällä.
+    expect(screen.queryByRole('button', { name: 'Avaa kirjanpito…' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Tuo Kitsaksesta' })).not.toBeInTheDocument();
+  });
+
+  it('näkyy koskemattomalle oletuskirjalle', async () => {
+    await renderRoute('/', { seed: OLETUSKIRJA });
+    expect(await screen.findByRole('heading', { name: 'Tervetuloa Penniin' })).toBeInTheDocument();
+  });
+
+  it('työpöydällä avaa kirjan ja vie Kitsas-tuontiin', async () => {
+    const valitseKirja = vi.fn(async () => undefined);
+    window.penni = {
+      kirjat: async () => ({ nykyinen: null, viimeisimmat: [] }),
+      vaihdaKirja: async () => undefined,
+      valitseKirja,
+    } as unknown as NonNullable<typeof window.penni>;
+    const { user } = await renderRoute('/');
+    await user.click(await screen.findByRole('button', { name: 'Avaa kirjanpito…' }));
+    expect(valitseKirja).toHaveBeenCalledOnce();
+    expect(screen.getByRole('link', { name: 'Tuo Kitsaksesta' })).toHaveAttribute(
+      'href',
+      '/tuonti',
+    );
+  });
+
+  it.each([
+    ['luonnos', 50, '2026-03-02'],
+    ['kirjattu tosite toisella tilikaudella', 100, '2025-03-02'],
+  ])('ei näy, kun oletuskirjassa on %s', async (_nimi, tila, pvm) => {
+    await renderRoute('/', {
+      seed: {
+        ...OLETUSKIRJA,
+        tilikaudet: [{ alkaa: '2025-01-01', loppuu: '2025-12-31' }, ...SEED.tilikaudet],
+      },
+      arrange: async (client) => {
+        await client.luoTosite(tosite(tila, pvm));
+      },
+    });
+    expect(await screen.findByLabelText('kojelauta')).toBeInTheDocument();
+    expect(screen.queryByText('Tervetuloa Penniin')).not.toBeInTheDocument();
+  });
+
+  it('ei näy omalle kirjalle, vaikka siinä ei ole tositteita', async () => {
+    await renderRoute('/', { seed: SEED });
+    expect((await screen.findAllByText(/Demo Oy/)).length).toBeGreaterThan(0);
+    expect(screen.getByLabelText('kojelauta')).toBeInTheDocument();
+    expect(screen.queryByText('Tervetuloa Penniin')).not.toBeInTheDocument();
+  });
+
+  it('ei näy latauksen aikana', async () => {
+    await renderRoute('/', {
+      seed: OLETUSKIRJA,
+      arrange: async (client) => {
+        vi.spyOn(client, 'listaaTositteet').mockReturnValue(new Promise(() => undefined));
+      },
+    });
+    expect((await screen.findAllByText(OLETUS_SYOTE.nimi)).length).toBeGreaterThan(0);
+    expect(await screen.findByText('Ladataan…')).toBeInTheDocument();
+    expect(screen.queryByText('Tervetuloa Penniin')).not.toBeInTheDocument();
+    expect(screen.queryByText('ALV-velka')).not.toBeInTheDocument();
+  });
+
+  it('ei näy demossa', async () => {
+    demo.DEMO = true;
+    await renderRoute('/', { seed: OLETUSKIRJA });
+    expect((await screen.findAllByText(OLETUS_SYOTE.nimi)).length).toBeGreaterThan(0);
+    expect(await screen.findByLabelText('kojelauta')).toBeInTheDocument();
+    expect(screen.queryByText('Tervetuloa Penniin')).not.toBeInTheDocument();
   });
 });

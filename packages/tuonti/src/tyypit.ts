@@ -173,6 +173,16 @@ export interface KirjaTiedot {
   viimeisimmat: string[];
 }
 
+/** The new-book wizard's inputs; the same shape as `KirjanpitoSyote` in @penni/charts. */
+export interface UusiKirjaSyote {
+  nimi: string;
+  /** 'oy' | 'tmi' | 'ay' | 'ky' | 'osk' */
+  muoto: string;
+  alvVelvollinen: boolean;
+  kausiAlkaa: IsoDate;
+  kausiLoppuu: IsoDate;
+}
+
 /**
  * Book switching from inside the app. Implemented by Electron IPC in apps/desktop. Switching
  * reloads the window onto the other book's local server, so the returned promises may never
@@ -184,6 +194,12 @@ export interface KirjatSilta {
   vaihdaKirja(polku: string): Promise<void>;
   /** Native open dialog; does nothing if the user cancels. */
   valitseKirja(): Promise<void>;
+  /**
+   * Create a new `.penni` file from the wizard's inputs: native save dialog, then the window opens
+   * the new book. Resolves without doing anything if the user cancels the dialog; rejects with a
+   * Finnish message if the inputs are invalid or the file already exists.
+   */
+  luoKirja(syote: UusiKirjaSyote): Promise<void>;
   /** Drop a book from the recent list; the file is untouched. The open book cannot be dropped. */
   poistaViimeisin(polku: string): Promise<void>;
 }
