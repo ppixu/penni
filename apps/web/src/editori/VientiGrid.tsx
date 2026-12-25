@@ -13,6 +13,7 @@ import { AlvValitsin } from './AlvValitsin.js';
 import { EuroInput } from './EuroInput.js';
 import { TiliValitsin } from './TiliValitsin.js';
 import { tilinAlvOletus } from './alvOletus.js';
+import { tilienEtusija } from './tilienEtusija.js';
 import type { EditoriAction, VientiRivi } from './types.js';
 import type { useGridFocus } from './useGridFocus.js';
 
@@ -103,7 +104,8 @@ export function VientiGrid({
           const onRiviEnter = (e: React.KeyboardEvent) => {
             // Picker owns Enter while open (cmdk preventDefaults a selection); a row-cell Enter
             // (picker closed → not defaultPrevented) adds the balancing row.
-            if (e.key === 'Enter' && !e.defaultPrevented) {
+            // ⌘Enter on lomakkeen kirjaus, ei uusi rivi.
+            if (e.key === 'Enter' && !e.defaultPrevented && !e.metaKey && !e.ctrlKey) {
               e.preventDefault();
               lisaaTasaava();
             }
@@ -116,6 +118,9 @@ export function VientiGrid({
                   arvo={r.tili}
                   ariaLabel={`Tili, rivi ${nro}`}
                   inputRef={fokus.setRef(r.avain, 'tili')}
+                  paikkateksti="Hae tili…"
+                  // Tasaava rivi = ensimmäisen jälkeinen rivi, jolla on jo summa.
+                  etusija={tilienEtusija(tyyppi, i > 0 && (r.debetSnt !== 0 || r.kreditSnt !== 0))}
                   onValitse={(numero) => {
                     const uusi = chart.find((t) => t.numero === numero);
                     // Alv-oletus vain alv-velvolliselle päivälle (Kitsas: tositeviennit.cpp:291).

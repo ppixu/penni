@@ -5,7 +5,7 @@ import { tositeTyyppiLabel } from '@/lib/tosite';
 import { cn } from '@/lib/utils';
 import { JAETTU_ASETTELU, JAETTU_PAA } from '@/liitteet/LiitePaneeli';
 import type { Kohdennus, Tili, TilioteTiedot } from '@penni/engine';
-import { TositeTyyppi } from '@penni/engine';
+import { TositeTyyppi, nimi } from '@penni/engine';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { KirjausYhteenveto } from './KirjausYhteenveto.js';
 import { SegmentedControl } from './SegmentedControl.js';
@@ -13,6 +13,7 @@ import { TasmaaPalkki, type TasmaaTila } from './TasmaaPalkki.js';
 import { TiliotePaneeli } from './TiliotePaneeli.js';
 import { VientiGrid } from './VientiGrid.js';
 import { johdaViennit } from './johdaViennit.js';
+import { type NurinTili, nurinpain } from './nurinpain.js';
 import { reducer } from './reducer.js';
 import type { TositeEditoriTila } from './types.js';
 import { useGridFocus } from './useGridFocus.js';
@@ -51,6 +52,13 @@ export interface TallennusTulos {
 export function tositteenNimi(t: TallennusTulos): string {
   const nro = t.tunniste !== undefined && t.tunniste > 0 ? `${t.sarja ?? ''} ${t.tunniste}` : '';
   return `${tositeTyyppiLabel(t.tyyppi ?? 0)} ${nro.trim()}`.trim();
+}
+
+/** "7800 Toimistotarvikkeet on kreditissä ja 1900 Pankkitili on debetissä". */
+function nurinTeksti(nurin: readonly NurinTili[]): string {
+  return new Intl.ListFormat('fi', { type: 'conjunction' }).format(
+    nurin.map((n) => `${n.tili.numero} ${nimi(n.tili)} on ${n.puoli}issä`),
+  );
 }
 
 /** Ulkoa tuleva lomakkeen täyttö (esim. luettu kuitti). */
@@ -215,8 +223,6 @@ export function TositeEditori({
   );
   const estetty = !summat.tasmaa || tiliPuuttuu;
   // Tyhjä lomake ei "täsmää" vielä mitään: neutraali palkki, kunnes ensimmäinen summa syötetään.
-  const palkinTila: TasmaaTila =
-    summat.debetYht === 0 && summat.kreditYht === 0 ? 'tyhja' : summat.tasmaa ? 'ok' : 'block';
   // Kirjanpidon viennit (alv-erittelyineen) yhteenvetoon; keskeneräinen lomake = ei yhteenvetoa.
   const viennit = useMemo(() => {
     try {
@@ -225,6 +231,34 @@ export function TositeEditori({
       return [];
     }
   }, [tila.rows, chart, tila.paiva]);
+  /** Täsmäävän tositteen tilit, jotka ovat tyyppiin nähden väärällä puolella (tyhjä = kunnossa). */
+  const nurin = useMemo(
+    () => (summat.tasmaa ? nurinpain(viennit, chart, tila.tyyppi) : []),
+    [summat.tasmaa, viennit, chart, tila.tyyppi],
+  );
+  const palkinTila: TasmaaTila =
+    summat.debetYht === 0 && summat.kreditYht === 0
+      ? 'tyhja'
+      : !summat.tasmaa
+        ? 'block'
+        : nurin.length > 0
+          ? 'warn'
+          : 'ok';
+  /**
+   * Nurinpäin näyttävän tositteen kirjaus odottaa vahvistusta. Kysymys koskee juuri näitä
+   * rivejä: mikä tahansa rivien muutos vaihtaa taulukon ja poistaa kysymyksen.
+   */
+  const [vahvistettavana, setVahvistettavana] = useState<{
+    rows: TositeEditoriTila['rows'];
+    jaUusi: boolean;
+  } | null>(null);
+  const kysytaan =
+    vahvistettavana !== null && vahvistettavana.rows === tila.rows && nurin.length > 0;
+  const kysymys = useRef<HTMLDivElement>(null);
+  // Fokus kysymykseen eikä sen painikkeeseen: toistettu Enter ei vahvista mitään vahingossa.
+  useEffect(() => {
+    if (vahvistettavana) kysymys.current?.focus();
+  }, [vahvistettavana]);
 
   // After a row is APPENDED (Enter → addBalancingRow / addRow), focus the new last row's
   // Tili cell. Done in an effect because the new input's ref isn't registered until commit.
@@ -305,15 +339,30 @@ export function TositeEditori({
     }
   }
 
+  /** Käyttäjän kirjauspyyntö: nurinpäin näyttävä tosite kysytään ensin. */
+  function pyydaTallennus(jaUusi: boolean) {
+    if (!onTallenna || estetty) return;
+    if (nurin.length > 0) setVahvistettavana({ rows: tila.rows, jaUusi });
+    else void teeTallenna(jaUusi);
+  }
+
+  function vaihdaPuolet() {
+    setVahvistettavana(null);
+    dispatch({ type: 'vaihdaPuolet' });
+    // Painettu painike katoaa: fokus summaan, jotta ⌘S toimii heti.
+    const rivi = tila.rows.find((r) => r.debetSnt !== 0 || r.kreditSnt !== 0);
+    if (rivi) fokus.pyyda(rivi.avain, rivi.debetSnt !== 0 ? 'kredit' : 'debet');
+  }
+
   function onFormKeyDown(e: React.KeyboardEvent) {
     const meta = e.metaKey || e.ctrlKey;
     if (meta && e.key.toLowerCase() === 's') {
       e.preventDefault();
       if (!onTallenna) onKenttaPoistui?.();
-      else if (!estetty) void teeTallenna(false);
+      else pyydaTallennus(false);
     } else if (meta && e.key === 'Enter') {
       e.preventDefault();
-      if (onTallenna && !estetty) void teeTallenna(tallennaJaUusi);
+      pyydaTallennus(tallennaJaUusi);
     }
   }
 
@@ -330,7 +379,7 @@ export function TositeEditori({
                 variant="sec"
                 type="button"
                 disabled={estetty}
-                onClick={() => void teeTallenna(true)}
+                onClick={() => pyydaTallennus(true)}
               >
                 {tallennaTeksti} ja uusi
               </Button>
@@ -352,7 +401,7 @@ export function TositeEditori({
           onBlur={() => onKenttaPoistui?.()}
           onSubmit={(e) => {
             e.preventDefault();
-            if (onTallenna && !estetty) void teeTallenna(false);
+            pyydaTallennus(false);
           }}
           className={cn(
             'flex flex-col gap-4 px-[22px] py-5',
@@ -449,7 +498,43 @@ export function TositeEditori({
 
           <KirjausYhteenveto viennit={viennit} chart={chart} />
 
-          <TasmaaPalkki tila={palkinTila} erotus={summat.erotus} />
+          {/* Kysymys kulkee palkin mukana näytön alareunassa, jotta se näkyy pitkälläkin tositteella. */}
+          <div className="sticky bottom-0 flex flex-col gap-2">
+            {kysytaan ? (
+              <div
+                ref={kysymys}
+                role="alert"
+                tabIndex={-1}
+                className="flex flex-col gap-2 rounded-[var(--radius-card)] border border-[var(--warning)] bg-[var(--surface)] px-[14px] py-[10px] text-[12.5px] outline-none"
+              >
+                <p>
+                  {nurinTeksti(nurin)}. {tila.tyyppi === TositeTyyppi.TULO ? 'Tulossa' : 'Menossa'}{' '}
+                  puolet ovat yleensä toisin päin. Hyvityksessä kirjaus voi olla oikein.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button size="compact" type="button" onClick={vaihdaPuolet}>
+                    Vaihda debet ja kredit
+                  </Button>
+                  <Button
+                    variant="sec"
+                    size="compact"
+                    type="button"
+                    onClick={() => {
+                      setVahvistettavana(null);
+                      void teeTallenna(vahvistettavana.jaUusi);
+                    }}
+                  >
+                    Kirjaa hyvityksenä
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+            <TasmaaPalkki
+              tila={palkinTila}
+              erotus={summat.erotus}
+              onVaihdaPuolet={kysytaan ? undefined : vaihdaPuolet}
+            />
+          </div>
         </form>
         {sivupaneeli}
       </div>

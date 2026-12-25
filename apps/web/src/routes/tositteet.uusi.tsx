@@ -10,6 +10,7 @@ import {
 } from '@/app/kysely';
 import { type LomakkeenTaytto, TositeEditori } from '@/editori/TositeEditori';
 import { oletusPankkitili } from '@/editori/oletusPankkitili';
+import { onTyhjaRivi } from '@/editori/reducer';
 import { tositeEditorille } from '@/editori/tositeEditorille';
 import type { TositeEditoriTila } from '@/editori/types';
 import { tallennusVirhe, useTositeTallennus } from '@/editori/useTositeTallennus';
@@ -190,6 +191,10 @@ function UusiTositeLomake({
   const varoitus = useTallentamatonVaroitus(auto.onkoMenossaHukkaan);
 
   const { data: liitteet } = useLiitteet(luonnosId ?? 0, luonnosId !== undefined);
+  const [rivitTyhjat, setRivitTyhjat] = useState(luonnos === undefined);
+  // Osoitteesta jatketun luonnoksen liitteet odotetaan, jottei iso pudotusalue välähdä.
+  const eiLiitteita = liitteet ? liitteet.length === 0 : luonnos === undefined;
+  const aloitaKuitista = rivitTyhjat && eiLiitteita;
   const { tallenna: tallennaLiite } = useTallennaLiite();
   const { poista } = usePoistaLiite(luonnosId ?? 0);
   const [liiteVirhe, setLiiteVirhe] = useState<string | null>(null);
@@ -327,7 +332,10 @@ function UusiTositeLomake({
         pankkitili={pankkitili}
         onkoAlvVelvollinen={alvVelvollinen}
         taytto={taytto}
-        onMuutos={auto.muuttui}
+        onMuutos={(tila) => {
+          setRivitTyhjat(tila.rows.every(onTyhjaRivi));
+          auto.muuttui(tila);
+        }}
         onKenttaPoistui={auto.kenttaPoistui}
         onTallenna={kirjaa}
         onNollattu={nollattu}
@@ -364,7 +372,7 @@ function UusiTositeLomake({
               </p>
             ) : null}
             <KuitinLukuIlmoitus tila={luku.tila} onLupa={luku.vastaaLupaan} />
-            <LiitteidenLataus onLataa={lataaLiite} />
+            <LiitteidenLataus onLataa={lataaLiite} aloitaKuitista={aloitaKuitista} />
           </LiitePaneeli>
         }
       />

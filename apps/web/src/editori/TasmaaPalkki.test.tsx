@@ -1,6 +1,7 @@
 import { Euro } from '@penni/euro';
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { userEvent } from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 import { TasmaaPalkki } from './TasmaaPalkki.js';
 
 describe('TasmaaPalkki', () => {
@@ -27,8 +28,13 @@ describe('TasmaaPalkki', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/Erotus.*50,00/);
   });
 
-  it('accepts a warn tila (dormant Tier-0, wired for Tier-1)', () => {
-    render(<TasmaaPalkki tila="warn" erotus={Euro.fromCents(100)} />);
-    expect(screen.getByRole('status')).toHaveTextContent(/Erotus/);
+  it('warn: täsmää, mutta puolet näyttävät olevan väärin päin; painike vaihtaa ne', async () => {
+    const vaihda = vi.fn();
+    render(<TasmaaPalkki tila="warn" erotus={Euro.fromCents(0)} onVaihdaPuolet={vaihda} />);
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Täsmää, mutta puolet näyttävät olevan väärin päin',
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Vaihda debet ja kredit' }));
+    expect(vaihda).toHaveBeenCalledTimes(1);
   });
 });

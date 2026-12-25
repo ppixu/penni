@@ -35,7 +35,14 @@ export function lueTavut(tiedosto: File): Promise<Uint8Array> {
  * Tositteen liitteiden lisäys pudotusalueena (yhteinen Pudotusalue-komponentti). Lista
  * liitteistä avaus- ja poistopainikkeineen on Liitelistassa — liitteet näytetään kerran.
  */
-export function LiitteidenLataus({ onLataa }: { onLataa: (l: LadattavaLiite) => Promise<void> }) {
+export function LiitteidenLataus({
+  onLataa,
+  aloitaKuitista = false,
+}: {
+  onLataa: (l: LadattavaLiite) => Promise<void>;
+  /** Tyhjä uusi tosite: iso pudotusalue, joka kertoo Pennin täyttävän tositteen kuitista. */
+  aloitaKuitista?: boolean;
+}) {
   const [virhe, setVirhe] = useState<string | null>(null);
 
   async function valitut(tiedostot: File[]) {
@@ -72,7 +79,12 @@ export function LiitteidenLataus({ onLataa }: { onLataa: (l: LadattavaLiite) => 
     <section aria-label="liitteiden lataus" className="mt-4 flex flex-col gap-2">
       <Pudotusalue
         otsikko="Lisää liite"
-        ohje="Valitse tai pudota kuitti, lasku tai muu tosite (enintään 10 Mt)."
+        ohje={
+          aloitaKuitista
+            ? 'Pudota kuitti tähän tai valitse tiedosto. Penni lukee kuitin ja täyttää tositteen puolestasi.'
+            : 'Valitse tai pudota kuitti, lasku tai muu tosite (enintään 10 Mt).'
+        }
+        korostettu={aloitaKuitista}
         onValitse={(t) => void valitut(t)}
       />
       {virhe ? (

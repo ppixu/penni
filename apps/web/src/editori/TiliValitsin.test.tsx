@@ -1,7 +1,8 @@
 import { TiliValintaKonteksti } from '@/tilikartta/TiliValinta';
 import { lataaKartta } from '@penni/engine';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TiliValitsin } from './TiliValitsin.js';
 
@@ -111,6 +112,122 @@ describe('TiliValitsin', () => {
     expect(screen.getByRole('option', { name: /Toimistotarvikkeet/ })).toBeInTheDocument();
   });
 
+  describe('Tab hyväksyy kirjoitetun haun osuman', () => {
+    /** Kaksi valitsinta peräkkäin (kuten palkka-asetuksissa), arvo päivittyy vanhemmassa. */
+    function Kaksi({
+      onValitse,
+      onAcceptDone,
+      alku,
+    }: { onValitse: (n: number) => void; onAcceptDone?: () => void; alku?: number }) {
+      const [arvo, setArvo] = useState(alku);
+      const [toinen, setToinen] = useState<number | undefined>(undefined);
+      return (
+        <>
+          <button type="button">Ennen</button>
+          <TiliValitsin
+            tilit={CHART}
+            arvo={arvo}
+            ariaLabel="Eka"
+            onValitse={(n) => {
+              setArvo(n);
+              onValitse(n);
+            }}
+            {...(onAcceptDone ? { onAcceptDone } : {})}
+          />
+          <TiliValitsin tilit={CHART} arvo={toinen} ariaLabel="Toka" onValitse={setToinen} />
+        </>
+      );
+    }
+    const kentta = (name: string) => screen.getByRole('combobox', { name });
+
+    it('valitsee korostetun tilin ja fokus siirtyy seuraavaan kenttään', async () => {
+      const user = userEvent.setup();
+      const onValitse = vi.fn();
+      const onAcceptDone = vi.fn();
+      render(<Kaksi onValitse={onValitse} onAcceptDone={onAcceptDone} />);
+      await user.click(kentta('Eka'));
+      await user.keyboard('toim');
+      await user.tab();
+      expect(onValitse).toHaveBeenCalledTimes(1);
+      expect(onValitse).toHaveBeenCalledWith(7800);
+      expect(onAcceptDone).not.toHaveBeenCalled();
+      expect(kentta('Eka')).toHaveValue('7800 Toimistotarvikkeet');
+      expect(kentta('Toka')).toHaveFocus();
+      expect(kentta('Toka')).toHaveValue('');
+    });
+
+    it('Shift+Tab valitsee ja siirtyy taaksepäin', async () => {
+      const user = userEvent.setup();
+      const onValitse = vi.fn();
+      render(<Kaksi onValitse={onValitse} alku={7800} />);
+      await user.click(kentta('Eka'));
+      await user.keyboard('pank');
+      await user.tab({ shift: true });
+      expect(onValitse).toHaveBeenCalledWith(1900);
+      expect(kentta('Eka')).toHaveValue('1900 Pankkitili');
+      expect(screen.getByRole('button', { name: 'Ennen' })).toHaveFocus();
+    });
+
+    it('valitsee nuolella korostetun osuman', async () => {
+      const user = userEvent.setup();
+      const onValitse = vi.fn();
+      render(<Kaksi onValitse={onValitse} />);
+      await user.click(kentta('Eka'));
+      await user.keyboard('00'); // osuu molempiin
+      const toinen = screen.getAllByRole('option')[1]?.textContent;
+      await user.keyboard('{ArrowDown}');
+      await user.tab();
+      expect(toinen).toContain(String(onValitse.mock.calls[0]?.[0]));
+    });
+
+    it('ilman hakua, ilman osumaa ja Escapen jälkeen mikään ei muutu', async () => {
+      const user = userEvent.setup();
+      const onValitse = vi.fn();
+      render(<Kaksi onValitse={onValitse} alku={7800} />);
+      await user.click(kentta('Eka'));
+      await user.keyboard('{ArrowDown}');
+      await user.tab();
+      await user.click(kentta('Eka'));
+      await user.keyboard('zzz');
+      await user.tab();
+      await user.click(kentta('Eka'));
+      await user.keyboard('pank{Escape}');
+      expect(kentta('Eka')).toHaveValue('7800 Toimistotarvikkeet');
+      await user.tab();
+      expect(onValitse).not.toHaveBeenCalled();
+      expect(kentta('Eka')).toHaveValue('7800 Toimistotarvikkeet');
+    });
+  });
+
+  it('lista sijoitetaan näytön mukaan: kapean paneelin lista ulottuu vasemmalle', async () => {
+    const user = userEvent.setup();
+    render(<TiliValitsin tilit={CHART} ariaLabel="Tili" onValitse={() => {}} />);
+    let left = 700;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
+      () => new DOMRect(left, 100, 284, 20),
+    );
+    await user.click(screen.getByRole('combobox', { name: 'Tili' }));
+    // jsdomin ikkuna on 1024 px leveä: 700 + 340 ei mahdu, joten oikeat reunat kohdakkain.
+    const lista = screen.getByRole('listbox');
+    expect(lista).toHaveClass('fixed');
+    expect(lista).toHaveStyle({ left: '644px', width: '340px', top: '124px' });
+    // Lista seuraa kenttää, kun sivu vierii.
+    left = 100;
+    fireEvent.scroll(document);
+    expect(lista).toHaveStyle({ left: '100px' });
+  });
+
+  it('paikkateksti näkyy tyhjässä kentässä vain pyydettäessä', () => {
+    const { rerender } = render(
+      <TiliValitsin tilit={CHART} ariaLabel="Tili" onValitse={vi.fn()} />,
+    );
+    expect(screen.getByRole('combobox', { name: 'Tili' })).not.toHaveAttribute('placeholder');
+    rerender(
+      <TiliValitsin tilit={CHART} ariaLabel="Tili" onValitse={vi.fn()} paikkateksti="Hae tili…" />,
+    );
+    expect(screen.getByPlaceholderText('Hae tili…')).toBeInTheDocument();
+  });
+
   describe('välilehdet: suosikit, viimeksi käytetyt, kaikki', () => {
     const KARTTA = lataaKartta([
       { numero: 7800, tyyppi: 'D', nimi: { fi: 'Toimistotarvikkeet' } },
@@ -157,6 +274,36 @@ describe('TiliValitsin', () => {
       expect(tilit()).toEqual(['4000Ostot']);
       await user.keyboard('{Enter}');
       expect(onValitse).toHaveBeenCalledWith(4000);
+    });
+
+    it('etusija järjestää suosikit ja viimeksi käytetyt, ei kaikkia eikä hakua', async () => {
+      const user = userEvent.setup();
+      const kaikki = {
+        suosikit: new Set([1900, 4000, 7800]),
+        kaytto: new Map([
+          [1900, { viimeksi: '2026-09-02', maara: 1 }],
+          [7800, { viimeksi: '2026-09-01', maara: 1 }],
+        ]),
+      };
+      render(
+        <TiliValintaKonteksti.Provider value={kaikki}>
+          <TiliValitsin
+            tilit={KARTTA}
+            ariaLabel="Tili, rivi 1"
+            onValitse={vi.fn()}
+            etusija={(t) => t.numero >= 4000}
+          />
+        </TiliValintaKonteksti.Provider>,
+      );
+      await user.click(screen.getByRole('combobox', { name: 'Tili, rivi 1' }));
+      expect(tilit()).toEqual(['4000Ostot', '7800Toimistotarvikkeet', '1900Pankkitili']);
+      await user.click(screen.getByRole('tab', { name: 'Viimeksi käytetyt' }));
+      expect(tilit()).toEqual(['7800Toimistotarvikkeet', '1900Pankkitili']);
+      await user.click(screen.getByRole('tab', { name: 'Kaikki' }));
+      expect(tilit()).toEqual(['1900Pankkitili', '4000Ostot', '7800Toimistotarvikkeet']);
+      await user.keyboard('00');
+      // Kirjoitettu haku: kartan järjestys, kuten ilman etusijaa.
+      expect(tilit()).toEqual(['7800Toimistotarvikkeet', '1900Pankkitili', '4000Ostot']);
     });
 
     it('ilman suosikkeja ja käyttöä näytetään kaikki ilman välilehtiä', async () => {

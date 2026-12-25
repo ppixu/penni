@@ -70,6 +70,47 @@ describe('KohdennusValitsin', () => {
     expect(screen.getByRole('option', { name: 'Nuorisotoiminta/Kesäleiri' })).toBeInTheDocument();
   });
 
+  it('Tab hyväksyy kirjoitetun haun kohdennuksen ilman onAcceptDonea', async () => {
+    const onMuuta = vi.fn();
+    const onAcceptDone = vi.fn();
+    render(<Kaare onMuuta={onMuuta} onAcceptDone={onAcceptDone} />);
+    const { user, input } = await avaa();
+    await user.keyboard('nuor');
+    await user.tab();
+    expect(onMuuta).toHaveBeenCalledTimes(1);
+    expect(onMuuta).toHaveBeenCalledWith({ kohdennus: 1 });
+    expect(onAcceptDone).not.toHaveBeenCalled();
+    expect(input).toHaveValue('Nuorisotoiminta');
+    expect(input).not.toHaveFocus();
+  });
+
+  it('Tab lisää haetun merkkauksen mutta ei poista jo valittua', async () => {
+    const onMuuta = vi.fn();
+    render(<Kaare onMuuta={onMuuta} />);
+    const { user, input } = await avaa();
+    await user.keyboard('avus');
+    await user.tab();
+    expect(onMuuta).toHaveBeenCalledWith({ merkkaukset: [3] });
+    expect(input).toHaveValue('Avustus');
+    await user.click(input);
+    await user.keyboard('avus');
+    await user.tab();
+    expect(onMuuta).toHaveBeenCalledTimes(1);
+  });
+
+  it('Tab ilman hakua tai osumaa ei muuta mitään', async () => {
+    const onMuuta = vi.fn();
+    render(<Kaare alku={{ kohdennus: 1 }} onMuuta={onMuuta} />);
+    const { user, input } = await avaa();
+    await user.keyboard('{ArrowDown}');
+    await user.tab();
+    await user.click(input);
+    await user.keyboard('zzz');
+    await user.tab();
+    expect(onMuuta).not.toHaveBeenCalled();
+    expect(input).toHaveValue('Nuorisotoiminta');
+  });
+
   it('ryhmät otsikoineen; Ei kohdennusta on ensimmäinen', async () => {
     render(<Kaare onMuuta={() => {}} />);
     await avaa();

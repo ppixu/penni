@@ -21,6 +21,11 @@ function tyhjaRivi(): VientiRivi {
   };
 }
 
+/** Rivillä ei ole vielä mitään käyttäjän tai täytön antamaa tietoa. */
+export function onTyhjaRivi(r: VientiRivi): boolean {
+  return r.tili === undefined && !r.selite && r.debetSnt === 0 && r.kreditSnt === 0;
+}
+
 /** Uusi rivi annetuin kentin ja tuorein avaimin (esim. tallennetun tositteen muokkaukseen). */
 export function uusiRivi(kentat: Omit<VientiRivi, 'avain'>): VientiRivi {
   return { ...kentat, avain: uusiAvain() };
@@ -109,6 +114,11 @@ export function reducer(tila: TositeEditoriTila, action: EditoriAction): TositeE
           kreditSnt: action.snt,
           debetSnt: action.snt !== 0 ? ZERO : r.debetSnt,
         })),
+      };
+    case 'vaihdaPuolet':
+      return {
+        ...tila,
+        rows: tila.rows.map((r) => ({ ...r, debetSnt: r.kreditSnt, kreditSnt: r.debetSnt })),
       };
     case 'setAlvKoodi':
       return {

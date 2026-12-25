@@ -306,3 +306,19 @@ describe('reducer — kohdennus', () => {
     expect(t.rows[0]).toMatchObject({ tili: 1900, kohdennus: 1, merkkaukset: [3] });
   });
 });
+
+describe('reducer — vaihdaPuolet', () => {
+  it('vaihtaa jokaisen rivin debetin ja kreditin, muu säilyy', () => {
+    let t = alku();
+    t = reducer(t, { type: 'setTili', avain: avain1(t), tili: 7800 });
+    t = reducer(t, { type: 'setKredit', avain: avain1(t), snt: Euro.fromCents(1000) });
+    t = reducer(t, { type: 'addBalancingRow', pankkitili: 1900 });
+    const v = reducer(t, { type: 'vaihdaPuolet' });
+    expect(v.rows.map((r) => [r.tili, r.debetSnt, r.kreditSnt])).toEqual([
+      [7800, 1000, 0],
+      [1900, 0, 1000],
+    ]);
+    expect(v.rows.map((r) => r.avain)).toEqual(t.rows.map((r) => r.avain));
+    expect(reducer(v, { type: 'vaihdaPuolet' })).toEqual(t);
+  });
+});
