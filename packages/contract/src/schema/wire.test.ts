@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   WireAsetuksetPatchSchema,
   WireInitSchema,
+  WireMyyntilaskuSyoteSchema,
+  WireOstolaskuSyoteSchema,
   WireSaldotSchema,
   WireTiliSchema,
   WireTilikausiSchema,
@@ -102,5 +104,60 @@ describe('WireInitSchema / WireTilikausiSchema', () => {
         kierrot: [],
       }).success,
     ).toBe(true);
+  });
+});
+
+describe('pyyntöjen rajat', () => {
+  const vienti = { tili: 1900, pvm: '2026-03-15' };
+  const tosite = (v: object) => ({ pvm: '2026-03-15', viennit: [{ ...vienti, ...v }] });
+  const rivi = { myyntikpl: 1, ahinta: 10 };
+  const lasku = (r: object) => ({ pvm: '2026-03-15', rivit: [{ ...rivi, ...r }] });
+
+  it.each([
+    { debet: '-12.50' },
+    { debet: '', alvprosentti: '25.50' },
+    { kredit: 125.5, alvprosentti: 0 },
+    { debet: '90071992547409.91' },
+  ])('viennin syöte %j kelpaa', (v) => {
+    expect(WireTositeSyoteSchema.safeParse(tosite(v)).success).toBe(true);
+  });
+
+  it.each([
+    { debet: 'Infinity' },
+    { debet: '9'.repeat(400) },
+    { kredit: 1e308 },
+    { debet: 'abc' },
+    { alvprosentti: 1e300 },
+    { alvprosentti: '-50' },
+    { alvprosentti: 'NaN' },
+  ])('viennin syöte %j hylätään, mutta vastauksessa se saa olla', (v) => {
+    expect(WireTositeSyoteSchema.safeParse(tosite(v)).success).toBe(false);
+    expect(WireVientiSchema.safeParse({ ...vienti, ...v }).success).toBe(true);
+  });
+
+  it.each([{ myyntikpl: -2 }, { ahinta: -10 }, { aleprosentti: 100, alvprosentti: 25.5 }])(
+    'laskurivi %j kelpaa',
+    (r) => {
+      expect(WireMyyntilaskuSyoteSchema.safeParse(lasku(r)).success).toBe(true);
+    },
+  );
+
+  it.each([
+    { myyntikpl: 1e308 },
+    { ahinta: 1e308 },
+    { aleprosentti: 200 },
+    { euroalennus: 1e12 },
+    { alvprosentti: 1e300 },
+    { alvprosentti: -50 },
+  ])('laskurivi %j hylätään', (r) => {
+    expect(WireMyyntilaskuSyoteSchema.safeParse(lasku(r)).success).toBe(false);
+    expect(WireOstolaskuSyoteSchema.safeParse(lasku(r)).success).toBe(false);
+  });
+
+  it('tila ja maksutapa ovat kokonaislukuja', () => {
+    expect(WireTositeSyoteSchema.safeParse({ ...tosite({}), tila: 100.5 }).success).toBe(false);
+    expect(WireMyyntilaskuSyoteSchema.safeParse({ ...lasku({}), maksutapa: 99 }).success).toBe(
+      false,
+    );
   });
 });

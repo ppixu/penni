@@ -246,6 +246,21 @@ describe('tallennaTosite', () => {
   });
 });
 
+describe('tallennaTosite: epätarkka summa', () => {
+  it.each([Number.POSITIVE_INFINITY, 0.5, 2 ** 53])('%s hylätään luonnoksessakin', async (n) => {
+    const s = createMemoryStorage(seed);
+    const viennit = [
+      { tili: 1900, debet: c(n), kredit: c(0) },
+      { tili: 3000, debet: c(0), kredit: c(n) },
+    ].map((v) => ({ ...v, pvm: '2026-03-01', alvKoodi: 0, alvProsentti: 0 }));
+    for (const tila of [TositeTila.LUONNOS, TositeTila.KIRJANPIDOSSA])
+      await expect(
+        tallennaTosite(s, { pvm: '2026-03-01', tyyppi: 0, sarja: '', tila, viennit }, env),
+      ).rejects.toMatchObject({ code: 'EIVALMISTU' });
+    expect(await s.listTositteet({ bucket: 'luonnos' })).toEqual([]);
+  });
+});
+
 describe('muutaTositteenTila + poistaTosite', () => {
   it('finalizing a draft via PATCH assigns a tunniste', async () => {
     const s = createMemoryStorage(seed);

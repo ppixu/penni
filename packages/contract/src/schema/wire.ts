@@ -1,7 +1,36 @@
 import { z } from 'zod';
+import { wireToCents } from '../wire/euro.js';
 
 /** Money on the wire: canonical "N.NN" string, or a raw number (legacy double). */
 const Raha = z.union([z.string(), z.number()]);
+
+/*
+ * Pyyntöjen rajat. Vain pyynnöt rajataan: vastauksissa on oltava mahdollista palauttaa kaikki, mitä
+ * kirjassa (myös tuodussa) jo on. Rajat ovat väljiä; ne pysäyttävät arvot, joilla laskenta ei
+ * enää olisi tarkkaa. Negatiiviset määrät ja summat ovat sallittuja (hyvitykset, oikaisut).
+ */
+
+/** Onko rahamäärän senttimäärä tarkka kokonaisluku. */
+export function onTarkkaRaha(v: string | number): boolean {
+  try {
+    wireToCents(v);
+    return true;
+  } catch {
+    return false;
+  }
+}
+const RAHAVIRHE = 'Virheellinen tai liian suuri rahamäärä';
+const RahaSyote = Raha.refine(onTarkkaRaha, RAHAVIRHE);
+
+/** Alv-prosentti 0–100; vienneillä merkkijonona ("25.50"). */
+const AlvProsenttiSyote = z.number().min(0).max(100);
+const AlvProsenttiRahaSyote = Raha.refine((v) => {
+  const p = Number(v);
+  return p >= 0 && p <= 100;
+}, 'Alv-prosentin on oltava välillä 0–100');
+
+/** Laskurivin määrä, à-hinta ja euroalennus. */
+const RiviLukuSyote = z.number().min(-1_000_000_000).max(1_000_000_000);
 
 export const WireVientiSchema = z
   .object({
@@ -75,9 +104,35 @@ export const WireTositeSchema = z
   })
   .passthrough();
 
+/** Viennin syöte: summat ja alv-prosentti rajattuina. */
+export const WireVientiSyoteSchema = WireVientiSchema.extend({
+  debet: RahaSyote.optional(),
+  kredit: RahaSyote.optional(),
+  alvprosentti: AlvProsenttiRahaSyote.optional(),
+});
+
+/** Laskurivin syöte: luvut rajattuina. */
+export const WireRiviSyoteSchema = WireRiviSchema.extend({
+  myyntikpl: RiviLukuSyote,
+  ahinta: RiviLukuSyote,
+  alvprosentti: AlvProsenttiSyote.optional(),
+  aleprosentti: z.number().min(-100).max(100).optional(),
+  euroalennus: RiviLukuSyote.optional(),
+});
+
+const TilaSyote = z.number().int().min(0).max(999);
+const MaksutapaSyote = z.number().int().min(0).max(9);
+
 /** The write (POST/PUT) body for a voucher: like WireTositeSchema but `tila` is optional
  *  (the engine defaults it to KIRJANPIDOSSA). `.extend` preserves the .passthrough() mode. */
-export const WireTositeSyoteSchema = WireTositeSchema.extend({ tila: z.number().optional() });
+export const WireTositeSyoteSchema = WireTositeSchema.extend({
+  tila: TilaSyote.optional(),
+  viennit: z.array(WireVientiSyoteSchema),
+  rivit: z.array(WireRiviSyoteSchema).optional(),
+});
+
+/** PATCH /tositteet/:id body: vain tila. */
+export const WireTilaSyoteSchema = z.object({ tila: TilaSyote }).passthrough();
 
 /** POST /myyntilaskut body: invoice rows + metadata; viennit are generated server-side. */
 export const WireMyyntilaskuSyoteSchema = z
@@ -87,9 +142,9 @@ export const WireMyyntilaskuSyoteSchema = z
     erapvm: z.string().optional(),
     kumppani: z.object({ id: z.number() }).passthrough().optional(),
     otsikko: z.string().optional(),
-    maksutapa: z.number().optional(),
+    maksutapa: MaksutapaSyote.optional(),
     sarja: z.string().optional(),
-    rivit: z.array(WireRiviSchema),
+    rivit: z.array(WireRiviSyoteSchema),
     jakso: z.object({ alkaa: z.string(), loppuu: z.string() }).optional(),
     info: z.string().optional(),
     luonnos: z.boolean().optional(),
@@ -117,7 +172,7 @@ export const WireMaksumuistutusSyoteSchema = z
     tositteet: z.array(z.number()),
     pvm: z.string(),
     erapvm: z.string().optional(),
-    maksu: Raha.optional(),
+    maksu: RahaSyote.optional(),
     korko: z.boolean(),
     viivkorko: z.number().optional(),
   })
@@ -216,7 +271,7 @@ export const WireOstolaskuSyoteSchema = z
     otsikko: z.string().optional(),
     sarja: z.string().optional(),
     tyyppi: z.number().optional(),
-    rivit: z.array(WireRiviSchema),
+    rivit: z.array(WireRiviSyoteSchema),
   })
   .passthrough();
 
@@ -250,7 +305,7 @@ export const WireSuoritusSyoteSchema = z
   .object({
     tosite: z.number(),
     pvm: z.string(),
-    summa: Raha,
+    summa: RahaSyote,
     rahatili: z.number().optional(),
     otsikko: z.string().optional(),
   })
@@ -260,7 +315,7 @@ export const WireSuoritusSyoteSchema = z
 export const WireTilinavausSyoteSchema = z
   .object({
     pvm: z.string(),
-    saldot: z.array(z.object({ tili: z.number(), saldo: Raha }).passthrough()),
+    saldot: z.array(z.object({ tili: z.number(), saldo: RahaSyote }).passthrough()),
   })
   .passthrough();
 
@@ -335,11 +390,11 @@ export const WireTuloveroSyoteSchema = z
   .object({
     alkupvm: z.string(),
     loppupvm: z.string(),
-    aiempiTappio: Raha.optional(),
-    tulo: Raha.optional(),
-    taysivahennys: Raha.optional(),
-    puolivahennys: Raha.optional(),
-    ennakko: Raha.optional(),
+    aiempiTappio: RahaSyote.optional(),
+    tulo: RahaSyote.optional(),
+    taysivahennys: RahaSyote.optional(),
+    puolivahennys: RahaSyote.optional(),
+    ennakko: RahaSyote.optional(),
   })
   .passthrough();
 
@@ -465,6 +520,9 @@ export const WireBudjettiRiviSchema = z.object({
   tili: z.number(),
   sentit: z.string(),
 });
+export const WireBudjettiRiviSyoteSchema = WireBudjettiRiviSchema.extend({
+  sentit: z.string().refine(onTarkkaRaha, RAHAVIRHE),
+});
 /** Tuote (tuoterekisteri). aNetto on euroa numerona (ei Raha): pyöristys vasta rivisummassa. */
 export const WireTuoteSchema = z
   .object({
@@ -480,6 +538,12 @@ export const WireTuoteSchema = z
     koodi: z.string().optional(),
   })
   .passthrough();
+
+/** Tuotteen tallennus: hinta ja alv-prosentti rajattuina. */
+export const WireTuoteSyoteSchema = WireTuoteSchema.extend({
+  aNetto: RiviLukuSyote,
+  alvProsentti: AlvProsenttiSyote,
+});
 
 /** Vakioviite (vastaus). */
 export const WireVakioviiteSchema = z
@@ -528,6 +592,11 @@ export const WireToistoSchema = z
     aktiivinen: z.boolean(),
   })
   .passthrough();
+
+/** Toiston tallennus: pohjan rivit rajattuina. */
+export const WireToistoSyoteSchema = WireToistoSchema.extend({
+  pohja: WireToistoPohjaSchema.extend({ rivit: z.array(WireRiviSyoteSchema) }),
+});
 
 /** Toiston luonti kirjatusta myyntilaskusta (POST /toistot/laskusta). */
 export const WireToistoLaskustaSchema = z.object({

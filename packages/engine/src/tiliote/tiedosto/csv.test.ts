@@ -179,7 +179,7 @@ describe('lueCsvSumma', () => {
     expect(lueCsvSumma(s)).toBe(sentit);
   });
 
-  it.each(['abc', '', '-', '1,2,3x', '--5', '$5', '£5,00', '5,00 USD'])(
+  it.each(['abc', '', '-', '1,2,3x', '--5', '$5', '£5,00', '5,00 USD', '99999999999999993,00'])(
     '"%s" heittää VAARA_MUOTO',
     (s) => {
       expect(virhe(() => lueCsvSumma(s)).koodi).toBe('VAARA_MUOTO');

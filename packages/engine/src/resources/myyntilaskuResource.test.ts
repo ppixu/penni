@@ -487,6 +487,19 @@ describe('erä = tosite.id (nimiavaruuskorjaus)', () => {
   });
 });
 
+describe('liian suuri laskurivi', () => {
+  it('laskua ei kirjata suoraan eikä luonnoksesta', async () => {
+    const s = seed();
+    const lasku = { pvm: '2026-03-01', rivit: [{ ...yksiRivi, myyntiKpl: 1e308 }] };
+    await expect(tallennaMyyntilasku(s, lasku, env)).rejects.toMatchObject({ code: 'EIVALMISTU' });
+    const luonnos = await tallennaMyyntilasku(s, { ...lasku, luonnos: true }, env);
+    await expect(kirjaaLaskuluonnos(s, luonnos.id, env)).rejects.toMatchObject({
+      code: 'EIVALMISTU',
+    });
+    expect(await s.listTositteet({})).toEqual([]);
+  });
+});
+
 describe('laskunumero ei pala hylätyssä kirjauksessa', () => {
   // 2030-01-01 ei kuulu mihinkään tilikauteen -> tallennaTosite hylkää kirjauksen.
   it('hylätty kirjaus ei kuluta laskunumeroa', async () => {

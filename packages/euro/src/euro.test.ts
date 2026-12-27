@@ -201,3 +201,12 @@ describe('Euro: omat tapaukset', () => {
     expect(Euro.fromString('+1 250,00')).toBe(125000);
   });
 });
+
+describe('Euro.fromString: tarkkuuden raja', () => {
+  it('suurin tarkka summa kelpaa, sen yli heitetään EuroParseError', () => {
+    expect(Euro.fromString('90071992547409.91')).toBe(Number.MAX_SAFE_INTEGER);
+    expect(Euro.fromString('-90071992547409.91')).toBe(-Number.MAX_SAFE_INTEGER);
+    for (const s of ['90071992547409.92', '99999999999999993.00', '-1e', '9'.repeat(400)])
+      expect(() => Euro.fromString(s), s).toThrow(EuroParseError);
+  });
+});

@@ -239,7 +239,11 @@ export function lueCsvSumma(s: string): Cents {
   if (!m || !kokonaiset || !/^\d+$/.test(kokonaiset))
     throw new TiliotetiedostoVirhe('VAARA_MUOTO', `Virheellinen summa "${s.trim()}"`);
   const desimaalit = m[2] ?? '';
-  return Euro.fromString(`${etumerkki === '-' ? '-' : ''}${kokonaiset}.${desimaalit}`);
+  try {
+    return Euro.fromString(`${etumerkki === '-' ? '-' : ''}${kokonaiset}.${desimaalit}`);
+  } catch {
+    throw new TiliotetiedostoVirhe('VAARA_MUOTO', `Liian suuri summa "${s.trim()}"`);
+  }
 }
 
 /** Tuetut päivämäärämuodot. */

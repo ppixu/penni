@@ -69,6 +69,15 @@ export function kitsasAika(aika: string | null): string {
   return /(Z|[+-]\d\d:?\d\d)$/.test(iso) ? iso : `${iso}Z`;
 }
 
+/** Euros as cents; undefined if unreadable — one bad figure must not stop the whole import. */
+function eurotSentteina(arvo: unknown): number | undefined {
+  try {
+    return Euro.fromString(String(arvo));
+  } catch {
+    return undefined;
+  }
+}
+
 /** Parse a filed VAT return out of an ALVLASKELMA voucher's json; undefined if it has none. */
 function lueAlvIlmoitus(tosite: number, json: string | null): KitsasAlvIlmoitus | undefined {
   let arvo: unknown;
@@ -80,7 +89,8 @@ function lueAlvIlmoitus(tosite: number, json: string | null): KitsasAlvIlmoitus 
   const alv = (arvo as { alv?: Record<string, unknown> } | undefined)?.alv;
   if (!alv || typeof alv.kausialkaa !== 'string' || typeof alv.kausipaattyy !== 'string')
     return undefined;
-  const maksettava = Euro.fromString(String(alv.maksettava ?? '0'));
+  const maksettava = eurotSentteina(alv.maksettava ?? '0');
+  if (maksettava === undefined) return undefined;
   const raaka: [number, number][] = [];
   if (alv.koodit && typeof alv.koodit === 'object') {
     for (const [koodi, arvo] of Object.entries(alv.koodit as Record<string, unknown>)) {
@@ -101,7 +111,8 @@ function lueAlvIlmoitus(tosite: number, json: string | null): KitsasAlvIlmoitus 
       : raaka.some(([, n]) => !Number.isInteger(n));
   const koodit: Record<number, number> = {};
   for (const [koodi, n] of raaka) {
-    koodit[koodi] = euroina ? Euro.fromString(String(n)) : Math.trunc(n);
+    const sentit = euroina ? eurotSentteina(n) : Math.trunc(n);
+    if (sentit !== undefined) koodit[koodi] = sentit;
   }
   return { tosite, alkupvm: alv.kausialkaa, loppupvm: alv.kausipaattyy, maksettava, koodit };
 }

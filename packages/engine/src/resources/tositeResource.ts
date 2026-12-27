@@ -172,6 +172,10 @@ export async function tallennaTosite(
   if (rikkeet.some((r) => r.code === 'PVMLUKITTU')) {
     throw new ResourceError('PVMLUKITTU', 'Tosite osuu lukittuun tilikauteen');
   }
+  // Epätarkkaa summaa (esim. Infinity) ei voi tallentaa luonnokseenkaan: se muuttuisi kannassa.
+  if (rikkeet.some((r) => r.code === 'SUMMAVIRHE')) {
+    throw new ResourceError('EIVALMISTU', 'Tositteen summa on virheellinen: SUMMAVIRHE');
+  }
   if (onKirjanpidossa(tila) && !voiValmistua(rikkeet)) {
     const estavat = rikkeet.filter((r) => r.severity === 'block').map((r) => r.code);
     throw new ResourceError('EIVALMISTU', `Tositetta ei voi kirjata: ${estavat.join(', ')}`);

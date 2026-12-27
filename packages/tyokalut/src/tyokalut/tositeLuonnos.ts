@@ -58,6 +58,8 @@ function viesti(koodi: VirheKoodi, t: Tosite, ctx: ValidationContext): string {
         `(erotus ${muotoileEuro((debet - kredit) as Cents)}).`
       );
     }
+    case 'SUMMAVIRHE':
+      return 'Viennin summa ei ole kelvollinen: summat ovat kokonaisia senttejä, eikä summa saa olla liian suuri.';
     case 'TILIPUUTTUU':
       return `Tiliä ${puuttuvatTilit(t, ctx).join(', ')} ei ole tilikartassa — tarkista tilinumero tilikartasta.`;
     case 'PVMPUUTTUU':
