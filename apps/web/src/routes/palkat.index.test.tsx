@@ -193,6 +193,63 @@ describe('/palkat', () => {
     expect(huomautus).toHaveTextContent('Testinen Aino');
   });
 
+  /** Huhtikuun ajo ja sen OmaVero-maksu kirjattuna tiliotteelta ilman erää. */
+  async function ajoJaTiliotemaksu(client: KpClient) {
+    await huhtikuunAjo(client);
+    const v = (tili: number, debet: number, kredit: number) => ({
+      tili,
+      debet: debet as Cents,
+      kredit: kredit as Cents,
+      pvm: '2026-05-04',
+      alvKoodi: 0,
+      alvProsentti: 0,
+    });
+    await client.luoTosite({
+      pvm: '2026-05-04',
+      tyyppi: TositeTyyppi.MENO,
+      sarja: '',
+      viennit: [v(2920, 66_168, 0), v(1910, 0, 66_168)],
+    });
+  }
+
+  it('tiliotteelta kirjattu maksu: ei väitetä myöhästyneeksi, ja Maksu on jo kirjattu sulkee sen', async () => {
+    kiinnitaTanaan('2026-06-01');
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const { user, client } = await renderRoute('/palkat', {
+      seed: palkkaSiemen(),
+      arrange: ajoJaTiliotemaksu,
+    });
+    const omaVero = await screen.findByRole('region', { name: 'OmaVero 4/2026' });
+    expect(omaVero).toHaveTextContent('Kirjanpidossa on jo maksu');
+    expect(omaVero).not.toHaveTextContent('eräpäivä on mennyt');
+    expect(within(omaVero).getByRole('link', { name: /^Tosite 1, 4\.5\.2026/ })).toHaveAttribute(
+      'href',
+      '/tositteet/2',
+    );
+    await user.click(within(omaVero).getByRole('button', { name: /^Maksu on jo kirjattu/ }));
+    expect(await within(omaVero).findByText('Maksettu')).toBeInTheDocument();
+    expect(omaVero).not.toHaveTextContent('Kirjanpidossa on jo maksu');
+    expect(await client.listaaTositteet({})).toHaveLength(2);
+  });
+
+  it('Kirjaa maksetuksi pysähtyy jo kirjattuun maksuun; uuden voi silti kirjata', async () => {
+    const { user, client } = await renderRoute('/palkat', {
+      seed: palkkaSiemen(),
+      arrange: ajoJaTiliotemaksu,
+    });
+    await user.click(await screen.findByRole('button', { name: 'Kirjaa maksetuksi' }));
+    const dialogi = screen.getByRole('dialog');
+    await user.click(within(dialogi).getByRole('button', { name: 'Kirjaa maksu' }));
+    const viesti = await within(dialogi).findByRole('alert');
+    expect(viesti).toHaveTextContent('Maksua ei kirjattu');
+    expect(within(viesti).getByRole('link')).toHaveAttribute('href', '/tositteet/2');
+    expect(await client.listaaTositteet({})).toHaveLength(2);
+
+    await user.click(within(dialogi).getByRole('button', { name: 'Kirjaa silti uusi maksu' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(await client.listaaTositteet({})).toHaveLength(3);
+  });
+
   it('kesken jäänyt tallennus ei näy maksettuna, vaan ohjaa tallentamaan uudelleen', async () => {
     await renderRoute('/palkat', {
       seed: palkkaSiemen(),

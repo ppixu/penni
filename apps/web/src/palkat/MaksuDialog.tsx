@@ -19,13 +19,20 @@ import {
 import { type Cents, muotoileEuro } from '@penni/euro';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
-import { avoimetOmaVeroErat, kuukausiTekstina, maksuViennit } from './kuukausiyhteenveto.js';
+import { KirjattuMaksuLinkki } from './KirjattuMaksuLinkki.js';
+import {
+  type KirjattuMaksu,
+  avoimetOmaVeroErat,
+  kirjatutMaksut,
+  kuukausiTekstina,
+  maksuViennit,
+} from './kuukausiyhteenveto.js';
 import { PalkkaAjoVirhe } from './palkkaAjoTiedot.js';
 import { usePalkatAsetukset } from './usePalkatAsetukset.js';
 
 const KAIKKI_KIRJATUT = {};
 
-function virheTeksti(e: unknown): string {
+export function virheTeksti(e: unknown): string {
   if (e instanceof PalkkaAjoVirhe) return e.message;
   if (e instanceof ResourceError && e.code === 'PVMLUKITTU')
     return 'Tilikausi on lukittu tälle päivälle.';
@@ -40,7 +47,8 @@ function virheTeksti(e: unknown): string {
  * "Kirjaa maksetuksi": OmaVeroon maksettu summa omaksi tositteekseen. Summa voi olla palkkojen
  * osuutta suurempi, koska samalla siirrolla maksetaan usein myös alv; loppuosa kirjataan
  * OmaVero-tilille ilman erää (`maksuViennit`). Avoimet erät luetaan kirjasta kirjaushetkellä,
- * joten vanhentunut näkymä ei kirjaa maksua kahteen kertaan.
+ * joten vanhentunut näkymä ei kirjaa maksua kahteen kertaan. Jos kirjanpidossa on jo maksu, joka
+ * kattaa avoimen summan (`kirjatutMaksut`), kirjaus pysähtyy ja käyttäjä tarkistaa sen ensin.
  */
 export function MaksuDialog({
   kuukausi,
@@ -72,6 +80,7 @@ export function MaksuDialog({
   const [summaVirheellinen, setSummaVirheellinen] = useState(false);
   const [virhe, setVirhe] = useState<string | null>(null);
   const [kirjaa, setKirjaa] = useState(false);
+  const [loydetyt, setLoydetyt] = useState<readonly KirjattuMaksu[]>([]);
 
   const pankkitili = valittuTili ?? oma?.numero ?? vaihdot[0]?.numero;
   const omaVeroTili =
@@ -79,8 +88,9 @@ export function MaksuDialog({
   const omaVeroNimi = chart.find((t) => t.numero === omaVeroTili);
   const muut = (summa - avoinna) as Cents;
 
-  async function laheta() {
+  async function laheta(silti = false) {
     setVirhe(null);
+    setLoydetyt([]);
     if (!onkoPvmValidi(pvm)) return setVirhe('Anna maksupäivä.');
     if (summaVirheellinen) return setVirhe('Tarkista maksettu summa.');
     if (pankkitili === undefined) return setVirhe('Valitse maksutili.');
@@ -90,12 +100,19 @@ export function MaksuDialog({
     setKirjaa(true);
     let tosite: StoredTosite;
     try {
-      const erat = avoimetOmaVeroErat(await client.listaaTositteet({}), kuukausi);
+      const tuoreet = await client.listaaTositteet({});
+      const erat = avoimetOmaVeroErat(tuoreet, kuukausi);
       if (erat.reduce((s, e) => s + e.avoin, 0) !== avoinna) {
         throw new PalkkaAjoVirhe(
           'SYOTE',
           'Kuukauden avoin summa on muuttunut. Sulje ikkuna ja tarkista tilanne ennen kirjaamista.',
         );
+      }
+      const maksut = silti ? [] : kirjatutMaksut(tuoreet, kuukausi);
+      if (maksut.length > 0) {
+        setLoydetyt(maksut);
+        setKirjaa(false);
+        return;
       }
       tosite = await client.luoTosite({
         pvm: pvm as IsoDate,
@@ -115,8 +132,9 @@ export function MaksuDialog({
   }
 
   function sulje() {
-    // Virheen jälkeen näkymä voi olla vanhentunut: haetaan tositteet uudelleen.
-    if (virhe !== null) void qc.invalidateQueries({ queryKey: ['tositteet'] });
+    // Virheen tai löytyneen maksun jälkeen näkymä voi olla vanhentunut: haetaan tositteet uudelleen.
+    if (virhe !== null || loydetyt.length > 0)
+      void qc.invalidateQueries({ queryKey: ['tositteet'] });
     onPeruuta();
   }
 
@@ -180,6 +198,35 @@ export function MaksuDialog({
               ? ` Loput ${muotoileEuro(muut)} kirjataan tilille ${omaVeroTili}${omaVeroNimi ? ` ${tiliNimi(omaVeroNimi)}` : ''}.`
               : ''}
           </p>
+          {loydetyt.length > 0 && (
+            <div role="alert" className="flex flex-col gap-2 text-[12.5px] text-[var(--text)]">
+              <p>Maksua ei kirjattu: kirjanpidossa on jo maksu, joka kattaa avoimen summan.</p>
+              <ul className="flex flex-col gap-1">
+                {loydetyt.map((m) => (
+                  <li key={m.tosite.id}>
+                    <KirjattuMaksuLinkki maksu={m} />
+                  </li>
+                ))}
+              </ul>
+              <p>
+                {loydetyt.some((m) => m.kohdistettu)
+                  ? 'Jos se on tämä maksu, sulje ikkuna ja valitse Maksu on jo kirjattu. '
+                  : 'Jos se on tämä maksu, älä kirjaa sitä uudelleen. '}
+                Jos se on jokin muu maksu, voit kirjata uuden.
+              </p>
+              <div>
+                <Button
+                  variant="sec"
+                  size="compact"
+                  type="button"
+                  disabled={kirjaa}
+                  onClick={() => void laheta(true)}
+                >
+                  Kirjaa silti uusi maksu
+                </Button>
+              </div>
+            </div>
+          )}
           {virhe && (
             <p role="alert" className="text-[12.5px] text-[var(--danger)]">
               {virhe}

@@ -8,6 +8,7 @@ import { VanhentuneetPidatykset } from '@/palkat/VanhentuneetPidatykset';
 import {
   eraSaldot,
   ilmoituksettomatKuukaudet,
+  kirjatutMaksut,
   kuukaudenSava,
   kuukausiPaivasta,
   kuukausiTekstina,
@@ -73,6 +74,8 @@ function Palkat() {
                 (a) =>
                   kuukausiPaivasta(a.pvm) === kuukausi && paivaksi(a.palkka.laskettu) > lahetetty,
               )),
+        kirjatutMaksut:
+          yhteenveto.keskenAjot.length === 0 ? kirjatutMaksut(tositteet, kuukausi) : [],
         ilmanLaskentaa: tositteet.filter(
           (t) =>
             t.tyyppi === TositeTyyppi.PALKKA &&

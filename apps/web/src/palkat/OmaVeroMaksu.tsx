@@ -1,12 +1,21 @@
+import { useKpClient } from '@/app/KpClientProvider';
 import { Button } from '@/components/ui/button';
+import { mitatoiTallennuksenKyselyt } from '@/editori/useTositeTallennus';
 import { useKopiointi } from '@/lib/useKopiointi';
-import { type IsoDate, type StoredTosite, muotoileVeroSumma } from '@penni/engine';
+import { type IsoDate, ResourceError, type StoredTosite, muotoileVeroSumma } from '@penni/engine';
 import { type Cents, muotoileEuro, muotoilePvm } from '@penni/euro';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { ValmisMerkki } from './IlmoituksenTila.js';
-import { MaksuDialog } from './MaksuDialog.js';
-import { type KuukausiYhteenveto, kuukausiTekstina } from './kuukausiyhteenveto.js';
+import { KirjattuMaksuLinkki, maksuTekstina } from './KirjattuMaksuLinkki.js';
+import { MaksuDialog, virheTeksti } from './MaksuDialog.js';
+import {
+  type KirjattuMaksu,
+  type KuukausiYhteenveto,
+  kuukausiTekstina,
+} from './kuukausiyhteenveto.js';
+import { merkitseKirjattuMaksu } from './merkitseKirjattuMaksu.js';
 
 /** Luvut näkyvät OmaVerossa maksukuukautta seuraavan kuun 6. päivänä (sama kuu kuin eräpäivä). */
 const nakyyOmaVerossa = (erapaiva: IsoDate): IsoDate => `${erapaiva.slice(0, 7)}-06`;
@@ -20,10 +29,13 @@ const LINKKI = 'font-semibold underline';
  */
 export function OmaVeroMaksu({
   yhteenveto,
+  kirjatut,
   viite,
   tanaan,
 }: {
   yhteenveto: KuukausiYhteenveto;
+  /** Kirjanpidossa jo olevat maksut, jotka voivat olla tämän kuukauden maksu. */
+  kirjatut: readonly KirjattuMaksu[];
   viite: string | undefined;
   tanaan: IsoDate;
 }) {
@@ -36,6 +48,10 @@ export function OmaVeroMaksu({
     omaVeroEraPaiva: erapaiva,
   } = yhteenveto;
   const { kopioitu, viesti, kopioi } = useKopiointi<string>();
+  const client = useKpClient();
+  const qc = useQueryClient();
+  const [virhe, setVirhe] = useState<string | null>(null);
+  const [tyossa, setTyossa] = useState(false);
   const [dialogi, setDialogi] = useState(false);
   const [maksu, setMaksu] = useState<StoredTosite | null>(null);
   const yhteensa = (ennakonpidatys + sava) as Cents;
@@ -46,6 +62,30 @@ export function OmaVeroMaksu({
     ['Eräpäivä', muotoilePvm(erapaiva)],
     ...(viite ? ([['Viite', viite]] as [string, string][]) : []),
   ];
+
+  const myohassa = erapaiva < tanaan && kirjatut.length === 0;
+
+  async function merkitseKirjatuksi(m: KirjattuMaksu) {
+    if (
+      !window.confirm(
+        `${maksuTekstina(m)}\n\nMerkitäänkö tämä kuukauden ${kuukausiTekstina(kuukausi)} OmaVero-maksuksi? Palkkojen osuus ${muotoileEuro(avoinEra)} kohdistetaan tositteella tähän kuukauteen. Tilien saldot eivät muutu.`,
+      )
+    )
+      return;
+    setTyossa(true);
+    setVirhe(null);
+    try {
+      await merkitseKirjattuMaksu(client, kuukausi, m.tosite.id);
+    } catch (e) {
+      setVirhe(
+        e instanceof ResourceError && e.code === 'PVMLUKITTU'
+          ? 'Maksutosite on lukitulla kaudella, joten sitä ei voi muuttaa.'
+          : virheTeksti(e),
+      );
+    }
+    setTyossa(false);
+    mitatoiTallennuksenKyselyt(qc, m.tosite.id);
+  }
 
   return (
     <section
@@ -93,7 +133,9 @@ export function OmaVeroMaksu({
       )}
       <p className="text-[11.5px] text-[var(--text-subtle)]">
         Luvut näkyvät OmaVerossa {muotoilePvm(nakyyOmaVerossa(erapaiva))}, kun kuukauden ilmoitukset
-        on annettu Tulorekisteriin. OmaVeroon ei anneta palkoista omaa ilmoitusta.
+        on annettu Tulorekisteriin. OmaVeroon ei anneta palkoista omaa ilmoitusta. Eräpäivä on
+        laskettu kuukausittain maksavalle. Jos verokautesi on neljännesvuosi, eräpäivä on
+        neljännestä seuraavan toisen kuukauden 12. päivä.
       </p>
       {keskenAjot.map((a) => (
         <p key={a.tositeId} role="alert" className="text-[12.5px] text-[var(--danger)]">
@@ -113,6 +155,36 @@ export function OmaVeroMaksu({
           )}
         </p>
       ))}
+      {kirjatut.length > 0 && (
+        <div className="flex flex-col gap-2 rounded-[8px] border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3 text-[12.5px]">
+          <p>
+            Kirjanpidossa on jo maksu, joka voi olla tämän kuukauden OmaVero-maksu. Tarkista se,
+            ennen kuin kirjaat uuden.
+          </p>
+          {kirjatut.map((m) => (
+            <div key={m.tosite.id} className="flex flex-wrap items-center gap-3">
+              <KirjattuMaksuLinkki maksu={m} />
+              {m.kohdistettu && (
+                <Button
+                  variant="sec"
+                  size="compact"
+                  type="button"
+                  aria-label={`Maksu on jo kirjattu: ${maksuTekstina(m)}`}
+                  disabled={tyossa}
+                  onClick={() => void merkitseKirjatuksi(m)}
+                >
+                  Maksu on jo kirjattu
+                </Button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+      {virhe && (
+        <p role="alert" className="text-[12.5px] text-[var(--danger)]">
+          {virhe}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-3">
         {avoinEra > 0 ? (
           <>
@@ -122,10 +194,10 @@ export function OmaVeroMaksu({
               </Button>
             )}
             <span
-              className={`text-[12.5px] ${erapaiva < tanaan ? 'font-semibold text-[var(--danger)]' : 'text-[var(--text-muted)]'}`}
+              className={`text-[12.5px] ${myohassa ? 'font-semibold text-[var(--danger)]' : 'text-[var(--text-muted)]'}`}
             >
               Avoinna {muotoileEuro(avoinEra)}
-              {erapaiva < tanaan ? ', eräpäivä on mennyt' : ''}
+              {myohassa ? ', eräpäivä on mennyt' : ''}
             </span>
           </>
         ) : avoinEra < 0 ? (

@@ -244,3 +244,105 @@ export function maksuViennit(p: {
     vienti(p.pankkitili, -p.summa, 'OmaVero-maksu'),
   ];
 }
+
+/** Kirjattu tosite, joka näyttää kuukauden OmaVero-maksulta, vaikka sitä ei ole kohdistettu. */
+export interface KirjattuMaksu {
+  tosite: StoredTosite;
+  pvm: IsoDate;
+  /** Tositteen erättömät debetit OmaVero-tileillä yhteensä (voi sisältää muita veroja). */
+  summa: Cents;
+  /** Tositteen viennit erät merkittyinä (`kohdistaErat`); null, jos kohdistus ei onnistu. */
+  kohdistettu: TositeVienti[] | null;
+}
+
+/** Tositteet, joiden debet verovelkatilillä ei ole maksu. */
+const EI_MAKSUJA: ReadonlySet<number> = new Set<number>([
+  TositeTyyppi.ALVLASKELMA,
+  TositeTyyppi.MARGINAALILASKELMA,
+  TositeTyyppi.TILINAVAUS,
+  TositeTyyppi.PALKKA,
+]);
+
+const EHDOKKAITA = 3;
+
+const paivia = (a: IsoDate, b: IsoDate): number =>
+  Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
+
+/**
+ * Merkitsee avoimet erät erättömille debeteille, joiden päivä on `alkaen` tai myöhemmin. Vienti
+ * jaetaan tarvittaessa (erän osuus ja loput); tili, päivä ja muut kentät säilyvät, joten yksikään
+ * saldo ei muutu. Avoimen summan suuruinen vienti käytetään ennen muita. Null, jos jokin erä ei
+ * mahdu oman tilinsä debeteille tai vienti ei ole pelkkä maksurivi (alv-koodi tai jaksotus).
+ */
+export function kohdistaErat(
+  viennit: readonly TositeVienti[],
+  erat: readonly Required<AvoinOmaVeroEra>[],
+  alkaen: IsoDate,
+): TositeVienti[] | null {
+  if (erat.length === 0 || erat.some((e) => e.avoin <= 0)) return null;
+  const avoinna = erat.reduce((s, e) => s + e.avoin, 0);
+  const osat = new Map<TositeVienti, TositeVienti[]>();
+  const jarjestys = [...viennit].sort(
+    (a, b) => Number(b.debet === avoinna) - Number(a.debet === avoinna),
+  );
+  const jaljella = erat.map((e) => ({ ...e, avoin: e.avoin as number }));
+  for (const v of jarjestys) {
+    if (v.era || v.debet <= 0 || v.pvm < alkaen) continue;
+    const omat = jaljella.filter((e) => e.tili === v.tili && e.avoin > 0);
+    if (omat.length === 0) continue;
+    if (v.alvKoodi !== 0 || v.jaksoalkaa !== undefined) return null;
+    let vapaana: number = v.debet;
+    const jaettu: TositeVienti[] = [];
+    for (const e of omat) {
+      const osa = Math.min(vapaana, e.avoin);
+      if (osa === 0) break;
+      jaettu.push({ ...v, debet: osa as Cents, era: e.era });
+      e.avoin -= osa;
+      vapaana -= osa;
+    }
+    if (vapaana > 0) jaettu.push({ ...v, debet: vapaana as Cents });
+    osat.set(v, jaettu);
+  }
+  if (jaljella.some((e) => e.avoin > 0)) return null;
+  return viennit.flatMap((v) => osat.get(v) ?? [v]);
+}
+
+/**
+ * Kirjatut maksut, jotka voivat olla kuukauden OmaVero-maksu (esim. tiliotteelta kirjattu): palkan
+ * maksupäivästä alkaen OmaVero-tilille debet ilman erää, ja yksi tosite kattaa koko avoimen
+ * summan. Täsmälleen sama summa ensin, sitten eräpäivää lähin; enintään kolme.
+ */
+export function kirjatutMaksut(
+  tositteet: readonly StoredTosite[],
+  kuukausi: string,
+): KirjattuMaksu[] {
+  const erat = avoimetOmaVeroErat(tositteet, kuukausi);
+  const avoinna = erat.reduce((s, e) => s + e.avoin, 0);
+  if (avoinna <= 0) return [];
+  const tilit = new Set(erat.map((e) => e.tili));
+  const eraIdt = new Set(erat.map((e) => e.era));
+  const alkaen = tositteet
+    .filter((t) => eraIdt.has(t.id))
+    .map((t) => t.pvm)
+    .sort()[0];
+  if (alkaen === undefined) return [];
+  const erapaiva = omaVeroEraPaiva(kuukausi);
+  return tositteet
+    .flatMap((tosite): KirjattuMaksu[] => {
+      if (tosite.tila < TositeTila.KIRJANPIDOSSA || EI_MAKSUJA.has(tosite.tyyppi)) return [];
+      const debetit = tosite.viennit.filter(
+        (v) => !v.era && v.debet > 0 && v.pvm >= alkaen && tilit.has(v.tili),
+      );
+      const summa = debetit.reduce((s, v) => s + v.debet, 0) as Cents;
+      const pvm = debetit[0]?.pvm;
+      if (pvm === undefined || summa < avoinna) return [];
+      return [{ tosite, pvm, summa, kohdistettu: kohdistaErat(tosite.viennit, erat, alkaen) }];
+    })
+    .sort(
+      (a, b) =>
+        Number(b.summa === avoinna) - Number(a.summa === avoinna) ||
+        paivia(a.pvm, erapaiva) - paivia(b.pvm, erapaiva) ||
+        a.tosite.id - b.tosite.id,
+    )
+    .slice(0, EHDOKKAITA);
+}

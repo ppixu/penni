@@ -8,6 +8,7 @@ import { type ReactNode, useId, useState } from 'react';
 import { IlmoituksenTila, ValmisMerkki } from './IlmoituksenTila.js';
 import { OmaVeroMaksu } from './OmaVeroMaksu.js';
 import {
+  type KirjattuMaksu,
   type KuukausiYhteenveto,
   kuukaudenSava,
   kuukausiPaivasta,
@@ -31,6 +32,8 @@ export interface KuukausiTiedot {
   muuttunut: boolean;
   /** Kuukauden palkkatositteet, joilla ei ole palkkalaskentaa: niiden maksut puuttuvat luvuista. */
   ilmanLaskentaa: number;
+  /** Jo kirjatut maksut, jotka voivat olla kuukauden kohdistamaton OmaVero-maksu. */
+  kirjatutMaksut: readonly KirjattuMaksu[];
 }
 
 const savaTekstina = (sava: Cents | null): string =>
@@ -224,7 +227,12 @@ function Kuukausi({
       <div id={sisaltoId} className={auki ? 'flex flex-col gap-6 pb-2' : 'hidden'}>
         <Erillisilmoitus tiedot={tiedot} tanaan={tanaan} onMerkitse={onMerkitse} onPeru={onPeru} />
         {yhteenveto.ajot.length > 0 && (
-          <OmaVeroMaksu yhteenveto={yhteenveto} viite={viite} tanaan={tanaan} />
+          <OmaVeroMaksu
+            yhteenveto={yhteenveto}
+            kirjatut={tiedot.kirjatutMaksut}
+            viite={viite}
+            tanaan={tanaan}
+          />
         )}
       </div>
     </div>

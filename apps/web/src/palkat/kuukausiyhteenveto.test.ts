@@ -9,9 +9,11 @@ import {
   avoimetOmaVeroErat,
   eraSaldot,
   ilmoituksettomatKuukaudet,
+  kirjatutMaksut,
   kuukausiyhteenvedot,
   maksuViennit,
 } from './kuukausiyhteenveto';
+import { merkitseKirjattuMaksu } from './merkitseKirjattuMaksu';
 import { lueErillisilmoitukset } from './usePalkatAsetukset';
 
 const c = (n: number) => n as Cents;
@@ -289,6 +291,125 @@ describe('avoimetOmaVeroErat ja eraSaldot', () => {
       { era: 3, avoin: 5_768, tili: 2930 },
       { era: 3, avoin: 60_400, tili: 2920 },
     ]);
+  });
+});
+
+describe('kirjatutMaksut ja merkitseKirjattuMaksu', () => {
+  const v = (tili: number, debet: number, kredit: number, muut: Partial<TositeVienti> = {}) => ({
+    tili,
+    debet: c(debet),
+    kredit: c(kredit),
+    pvm: '2026-05-12',
+    alvKoodi: 0,
+    alvProsentti: 0,
+    ...muut,
+  });
+  /** Tiliotteelta kirjattu maksu ilman erää. */
+  const pankista = (client: InProcessClient, viennit: TositeVienti[], tyyppi: number) =>
+    client.luoTosite({ pvm: '2026-05-12', tyyppi, sarja: '', otsikko: 'Verohallinto', viennit });
+
+  const tilit = async (client: InProcessClient) => {
+    const saldot = new Map<number, number>();
+    for (const t of await client.listaaTositteet({}))
+      for (const r of t.viennit) saldot.set(r.tili, (saldot.get(r.tili) ?? 0) + r.debet - r.kredit);
+    return saldot;
+  };
+
+  it('isompi maksu: erät omille riveilleen, loput ilman erää, saldot ja kentät ennallaan', async () => {
+    const { client, storage } = await kolmeAjoa();
+    const maksu = await pankista(
+      client,
+      [
+        v(2920, 100_000, 0, { selite: 'Verot', kumppani: 7 }),
+        v(1910, 0, 100_000, { arkistotunnus: 'ABC1' }),
+      ],
+      TositeTyyppi.MENO,
+    );
+    const ennen = await tilit(client);
+    const [loytyi, ...muut] = kirjatutMaksut(await client.listaaTositteet({}), '2026-04');
+    expect(muut).toEqual([]);
+    expect(loytyi).toMatchObject({ pvm: '2026-05-12', summa: 100_000, tosite: { id: maksu.id } });
+
+    await merkitseKirjattuMaksu(client, '2026-04', maksu.id);
+    const t = await client.haeTosite(maksu.id);
+    expect(t).toMatchObject({ tunniste: maksu.tunniste, tyyppi: TositeTyyppi.MENO });
+    expect(t?.viennit).toMatchObject([
+      { tili: 2920, debet: 66_168, era: 1, selite: 'Verot', kumppani: 7 },
+      { tili: 2920, debet: 23_820, era: 2, selite: 'Verot', kumppani: 7 },
+      { tili: 2920, debet: 10_012, selite: 'Verot', kumppani: 7 },
+      { tili: 1910, kredit: 100_000, arkistotunnus: 'ABC1' },
+    ]);
+    expect(t?.viennit[2]?.era).toBeUndefined();
+    expect(await tilit(client)).toEqual(ennen);
+    expect(avoimetOmaVeroErat(await client.listaaTositteet({}), '2026-04')).toEqual([]);
+    // Lokissa on sekä alkuperäinen että muutettu tosite.
+    expect(await storage.getLoki(maksu.id)).toHaveLength(2);
+    // Jo kohdistettu maksu ei kelpaa toiselle kuukaudelle, ellei loppuosa riitä.
+    expect(kirjatutMaksut(await client.listaaTositteet({}), '2026-05')).toEqual([]);
+  });
+
+  it('täsmäävä vienti käytetään ennen muita saman tositteen maksuja', async () => {
+    const { client } = await kolmeAjoa();
+    const maksu = await pankista(
+      client,
+      [
+        v(2920, 120_000, 0, { selite: 'alv' }),
+        v(2920, 89_988, 0, { selite: 'palkat' }),
+        v(1910, 0, 209_988),
+      ],
+      TositeTyyppi.TILIOTE,
+    );
+    await merkitseKirjattuMaksu(client, '2026-04', maksu.id);
+    const t = await client.haeTosite(maksu.id);
+    expect(t?.viennit.map((r) => [r.selite ?? '', r.debet, r.era ?? null])).toEqual([
+      ['alv', 120_000, null],
+      ['palkat', 66_168, 1],
+      ['palkat', 23_820, 2],
+      ['', 0, null],
+    ]);
+  });
+
+  it('ehdokkaita eivät ole liian pieni, palkkaa edeltävä, luonnos eikä alv-laskelma', async () => {
+    const { client } = await kolmeAjoa();
+    await pankista(client, [v(2920, 89_987, 0), v(1910, 0, 89_987)], TositeTyyppi.MENO);
+    const aiemmin = { pvm: '2026-03-12' };
+    await client.luoTosite({
+      ...aiemmin,
+      tyyppi: TositeTyyppi.MENO,
+      sarja: '',
+      viennit: [v(2920, 200_000, 0, aiemmin), v(1910, 0, 200_000, aiemmin)],
+    });
+    await client.luoTosite({
+      pvm: '2026-05-12',
+      tyyppi: TositeTyyppi.MENO,
+      tila: TositeTila.LUONNOS,
+      sarja: '',
+      viennit: [v(2920, 200_000, 0), v(1910, 0, 200_000)],
+    });
+    await pankista(client, [v(2920, 200_000, 0), v(8380, 0, 200_000)], TositeTyyppi.ALVLASKELMA);
+    expect(
+      kirjatutMaksut(
+        [
+          ...(await client.listaaTositteet({})),
+          ...(await client.listaaTositteet({ bucket: 'luonnos' })),
+        ],
+        '2026-04',
+      ),
+    ).toEqual([]);
+  });
+
+  it('lukitulla kaudella maksutositetta ei muuteta', async () => {
+    const { client } = await kolmeAjoa();
+    const maksu = await pankista(
+      client,
+      [v(2920, 89_988, 0), v(1910, 0, 89_988)],
+      TositeTyyppi.MENO,
+    );
+    await client.paivitaAsetukset({ TilitPaatetty: '2026-05-31' });
+    await expect(merkitseKirjattuMaksu(client, '2026-04', maksu.id)).rejects.toMatchObject({
+      code: 'PVMLUKITTU',
+    });
+    expect((await client.haeTosite(maksu.id))?.viennit).toEqual(maksu.viennit);
   });
 });
 
