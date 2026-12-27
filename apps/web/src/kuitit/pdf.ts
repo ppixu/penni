@@ -1,5 +1,5 @@
-// Legacy-build: työpöytäsovelluksen Electron 33 (Chrome 130) ei tue rajapintoja, joita pdf.js 6:n
-// moderni build kutsuu ilman polyfillejä (esim. Map.prototype.getOrInsertComputed).
+// Legacy-build: vanhemmat selaimet eivät tue rajapintoja, joita pdf.js 6:n moderni build kutsuu
+// ilman polyfillejä (esim. Map.prototype.getOrInsertComputed).
 import { GlobalWorkerOptions, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
 // Vite paketoi pdf.js:n työntekijän moduulityöntekijäksi (?worker) ja annamme sen workerPortina.
 // Luotettavampi Vitessä kuin workerSrc-merkkijono, joka kaatui "readableStream"-virheeseen

@@ -17,6 +17,7 @@ import { rekisteroiKirjat } from './kirjatSilta.js';
 import { peruutaKaikkiKysyt, rekisteroiKysy } from './kysySilta.js';
 import { kasitteleMallipyynto } from './malliProtokolla.js';
 import { rekisteroiMalli } from './malliSilta.js';
+import { muistavaDialogi } from './muistavaDialogi.js';
 import { NAVIGOINTI_KANAVA, appKomentoKuuntelija, navigointiPaatos } from './navigointi.js';
 import { rekisteroiSuodattimet } from './suodatinSilta.js';
 import { rekisteroiTasmays } from './tasmaysSilta.js';
@@ -332,7 +333,7 @@ async function uusiKirja(): Promise<void> {
 }
 
 async function valitseJaAvaa(): Promise<void> {
-  const valinta = await dialog.showOpenDialog({
+  const valinta = await muistavaDialogi(dialog).showOpenDialog({
     title: 'Avaa kirjanpito',
     filters: [{ name: 'Penni-kirjanpito', extensions: ['penni'] }],
     properties: ['openFile'],
@@ -480,7 +481,7 @@ async function kaynnista(): Promise<void> {
       ).vastaus,
   );
   app.setName('Penni');
-  if (process.platform === 'darwin') app.dock.setIcon(kuvakePolku());
+  if (process.platform === 'darwin') app.dock?.setIcon(kuvakePolku());
   const paaikkuna = luoIkkuna();
   // Samassa synkronisessa lohkossa kuin avattavaKaynnistyksessa-luku: tästä eteenpäin open-file
   // avaa kirjan suoraan, eikä yksikään polku jää lukematta.

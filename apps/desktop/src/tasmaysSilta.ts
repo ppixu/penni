@@ -11,6 +11,7 @@ import {
 } from '@penni/luku';
 import { dialog, ipcMain } from 'electron';
 import { type IpcLahettaja, ValitutPolut, tarkistaLahettaja } from './ipcRajaus.js';
+import { muistavaDialogi } from './muistavaDialogi.js';
 
 /** Se osa Electronin dialog-moduulista jota tarvitaan — injektoitavissa testiä varten. */
 export interface Valitsin {
@@ -178,7 +179,7 @@ export function tasmaysKasittelijat(
 
 /** Rekisteröi täsmäytyksen IPC-kanavat. Kutsutaan kerran käynnistyksessä. */
 export function rekisteroiTasmays(annaOsoite: () => string | null | undefined): void {
-  const kasittelijat = tasmaysKasittelijat(dialog, annaOsoite);
+  const kasittelijat = tasmaysKasittelijat(muistavaDialogi(dialog), annaOsoite);
   ipcMain.handle('tasmays:valitseTiliote', (tapahtuma) => kasittelijat.valitseTiliote(tapahtuma));
   ipcMain.handle('tasmays:valitseKansio', (tapahtuma) =>
     kasittelijat.valitseKuittikansio(tapahtuma),
