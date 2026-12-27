@@ -51,16 +51,19 @@ export async function haeAvoimetEnnakot(
 
   const idlla = new Map(laskut.map((t) => [t.id, t]));
   const vahennetty = new Map<string, number>();
+  /** Vanhat vähennykset, joiden koodia ei ole ennakolla: avaimena `${ennakko}/${kanta}`. */
+  const koodittomat = new Map<string, number>();
+  const lisaa = (summat: Map<string, number>, k: string, summa: number) =>
+    summat.set(k, (summat.get(k) ?? 0) + summa);
   for (const t of laskut) {
     if (t.maksutapa === Maksutapa.ENNAKKOLASKU || hyvitetyt.has(t.id)) continue;
     for (const r of t.rivit ?? []) {
       if (r.ennakkoTosite == null) continue;
-      // Ennakosta poikkeava koodi (vanha tallennus) kuluttaa kannan ensimmäistä ryhmää.
+      const summa = -nettoYhteensaCents(r);
       const ennakko = idlla.get(r.ennakkoTosite);
-      const koodit = ennakko ? ennakonKoodit(ennakko, r.alvProsentti) : [];
-      const koodi = koodit.includes(r.alvKoodi) ? r.alvKoodi : (koodit[0] ?? r.alvKoodi);
-      const k = avain(r.ennakkoTosite, koodi, r.alvProsentti);
-      vahennetty.set(k, (vahennetty.get(k) ?? 0) - nettoYhteensaCents(r));
+      if (ennakko && ennakonKoodit(ennakko, r.alvProsentti).includes(r.alvKoodi))
+        lisaa(vahennetty, avain(r.ennakkoTosite, r.alvKoodi, r.alvProsentti), summa);
+      else lisaa(koodittomat, `${r.ennakkoTosite}/${r.alvProsentti}`, summa);
     }
   }
 
@@ -77,8 +80,18 @@ export async function haeAvoimetEnnakot(
       ryhmat.set(k, ryhma);
     }
     for (const [k, { alvKoodi, alvProsentti, netto }] of ryhmat) {
-      const avoin = netto - (vahennetty.get(k) ?? 0);
+      let avoin = netto - (vahennetty.get(k) ?? 0);
       if (avoin <= 0) continue;
+      // Ennakosta poikkeavan koodin vähennys jaetaan kannan ryhmille rivijärjestyksessä,
+      // kullekin enintään sen avoin osuus.
+      const kanta = `${t.id}/${alvProsentti}`;
+      const jaettava = koodittomat.get(kanta) ?? 0;
+      if (jaettava > 0) {
+        const osuus = Math.min(jaettava, avoin);
+        koodittomat.set(kanta, jaettava - osuus);
+        avoin -= osuus;
+        if (avoin === 0) continue;
+      }
       tulos.push({
         tosite: t.id,
         ...(t.numero !== undefined ? { numero: t.numero } : {}),
