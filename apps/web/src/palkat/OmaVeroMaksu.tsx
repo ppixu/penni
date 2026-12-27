@@ -2,7 +2,7 @@ import { useKpClient } from '@/app/KpClientProvider';
 import { Button } from '@/components/ui/button';
 import { mitatoiTallennuksenKyselyt } from '@/editori/useTositeTallennus';
 import { useKopiointi } from '@/lib/useKopiointi';
-import { type IsoDate, ResourceError, type StoredTosite, muotoileVeroSumma } from '@penni/engine';
+import { type IsoDate, ResourceError, muotoileVeroSumma } from '@penni/engine';
 import { type Cents, muotoileEuro, muotoilePvm } from '@penni/euro';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -12,10 +12,11 @@ import { KirjattuMaksuLinkki, maksuTekstina } from './KirjattuMaksuLinkki.js';
 import { MaksuDialog, virheTeksti } from './MaksuDialog.js';
 import {
   type KirjattuMaksu,
+  type KohdistettuMaksu,
   type KuukausiYhteenveto,
   kuukausiTekstina,
 } from './kuukausiyhteenveto.js';
-import { merkitseKirjattuMaksu } from './merkitseKirjattuMaksu.js';
+import { merkitseKirjattuMaksu, peruMaksumerkinta } from './merkitseKirjattuMaksu.js';
 
 /** Luvut näkyvät OmaVerossa maksukuukautta seuraavan kuun 6. päivänä (sama kuu kuin eräpäivä). */
 const nakyyOmaVerossa = (erapaiva: IsoDate): IsoDate => `${erapaiva.slice(0, 7)}-06`;
@@ -30,12 +31,15 @@ const LINKKI = 'font-semibold underline';
 export function OmaVeroMaksu({
   yhteenveto,
   kirjatut,
+  kohdistetut,
   viite,
   tanaan,
 }: {
   yhteenveto: KuukausiYhteenveto;
   /** Kirjanpidossa jo olevat maksut, jotka voivat olla tämän kuukauden maksu. */
   kirjatut: readonly KirjattuMaksu[];
+  /** Tämän kuukauden maksuksi merkityt tositteet. */
+  kohdistetut: readonly KohdistettuMaksu[];
   viite: string | undefined;
   tanaan: IsoDate;
 }) {
@@ -53,7 +57,6 @@ export function OmaVeroMaksu({
   const [virhe, setVirhe] = useState<string | null>(null);
   const [tyossa, setTyossa] = useState(false);
   const [dialogi, setDialogi] = useState(false);
-  const [maksu, setMaksu] = useState<StoredTosite | null>(null);
   const yhteensa = (ennakonpidatys + sava) as Cents;
   const rivit: [nimi: string, arvo: string][] = [
     ['Ennakonpidätykset', muotoileVeroSumma(ennakonpidatys)],
@@ -63,19 +66,15 @@ export function OmaVeroMaksu({
     ...(viite ? ([['Viite', viite]] as [string, string][]) : []),
   ];
 
-  const myohassa = erapaiva < tanaan && kirjatut.length === 0;
+  // Vain täsmäävä maksu viittaa siihen, että kuukausi on jo maksettu; isompi voi olla pelkkä alv.
+  const myohassa = erapaiva < tanaan && !kirjatut.some((m) => m.tasmaa);
 
-  async function merkitseKirjatuksi(m: KirjattuMaksu) {
-    if (
-      !window.confirm(
-        `${maksuTekstina(m)}\n\nMerkitäänkö tämä kuukauden ${kuukausiTekstina(kuukausi)} OmaVero-maksuksi? Palkkojen osuus ${muotoileEuro(avoinEra)} kohdistetaan tositteella tähän kuukauteen. Tilien saldot eivät muutu.`,
-      )
-    )
-      return;
+  async function muutaMaksua(tositeId: number, kysymys: string, muutos: () => Promise<void>) {
+    if (!window.confirm(kysymys)) return;
     setTyossa(true);
     setVirhe(null);
     try {
-      await merkitseKirjattuMaksu(client, kuukausi, m.tosite.id);
+      await muutos();
     } catch (e) {
       setVirhe(
         e instanceof ResourceError && e.code === 'PVMLUKITTU'
@@ -84,8 +83,22 @@ export function OmaVeroMaksu({
       );
     }
     setTyossa(false);
-    mitatoiTallennuksenKyselyt(qc, m.tosite.id);
+    mitatoiTallennuksenKyselyt(qc, tositeId);
   }
+
+  const merkitseKirjatuksi = (m: KirjattuMaksu) =>
+    muutaMaksua(
+      m.tosite.id,
+      `${maksuTekstina(m)}\n\nMerkitäänkö tämä kuukauden ${kuukausiTekstina(kuukausi)} OmaVero-maksuksi? Palkkojen osuus ${muotoileEuro(avoinEra)} kohdistetaan tositteella tähän kuukauteen. Tilien saldot eivät muutu. Voit perua valinnan myöhemmin tästä samasta kohdasta.`,
+      () => merkitseKirjattuMaksu(client, kuukausi, m.tosite.id),
+    );
+
+  const peruMerkinta = (m: KohdistettuMaksu) =>
+    muutaMaksua(
+      m.tosite.id,
+      `${maksuTekstina(m)}\n\nPerutaanko merkintä kuukauden ${kuukausiTekstina(kuukausi)} OmaVero-maksuksi? Maksu jää kirjanpitoon, mutta kuukausi näkyy taas maksamattomana. Tilien saldot eivät muutu.`,
+      () => peruMaksumerkinta(client, kuukausi, m.tosite.id),
+    );
 
   return (
     <section
@@ -158,12 +171,17 @@ export function OmaVeroMaksu({
       {kirjatut.length > 0 && (
         <div className="flex flex-col gap-2 rounded-[8px] border border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3 text-[12.5px]">
           <p>
-            Kirjanpidossa on jo maksu, joka voi olla tämän kuukauden OmaVero-maksu. Tarkista se,
-            ennen kuin kirjaat uuden.
+            {kirjatut.every((m) => m.luonnos) ? 'Luonnoksissa' : 'Kirjanpidossa'} on jo maksu, joka
+            voi olla tämän kuukauden OmaVero-maksu. Tarkista se, ennen kuin kirjaat uuden.
           </p>
           {kirjatut.map((m) => (
             <div key={m.tosite.id} className="flex flex-wrap items-center gap-3">
               <KirjattuMaksuLinkki maksu={m} />
+              {m.luonnos && (
+                <span className="text-[var(--text-muted)]">
+                  Kirjaa luonnos ensin, niin voit merkitä sen kuukauden maksuksi.
+                </span>
+              )}
               {m.kohdistettu && (
                 <Button
                   variant="sec"
@@ -210,16 +228,22 @@ export function OmaVeroMaksu({
         ) : (
           <span className="text-[12.5px] text-[var(--text-muted)]">Ei maksettavaa.</span>
         )}
-        {maksu && (
-          <Link
-            to="/tositteet/$id"
-            params={{ id: String(maksu.id) }}
-            className="text-[12.5px] underline"
-          >
-            Avaa maksutosite
-          </Link>
-        )}
       </div>
+      {kohdistetut.map((m) => (
+        <div key={m.tosite.id} className="flex flex-wrap items-center gap-3 text-[12.5px]">
+          <KirjattuMaksuLinkki maksu={m} />
+          <Button
+            variant="ghost"
+            size="compact"
+            type="button"
+            aria-label={`Peru maksun merkintä: ${maksuTekstina(m)}`}
+            disabled={tyossa}
+            onClick={() => void peruMerkinta(m)}
+          >
+            Peru maksun merkintä
+          </Button>
+        </div>
+      ))}
       <output aria-live="polite" className="text-[12px] text-[var(--text-muted)]">
         {viesti}
       </output>
@@ -228,10 +252,7 @@ export function OmaVeroMaksu({
           kuukausi={kuukausi}
           avoinna={avoinEra}
           onPeruuta={() => setDialogi(false)}
-          onValmis={(tosite) => {
-            setMaksu(tosite);
-            setDialogi(false);
-          }}
+          onValmis={() => setDialogi(false)}
         />
       )}
     </section>

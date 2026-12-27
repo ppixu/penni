@@ -9,6 +9,7 @@ import { IlmoituksenTila, ValmisMerkki } from './IlmoituksenTila.js';
 import { OmaVeroMaksu } from './OmaVeroMaksu.js';
 import {
   type KirjattuMaksu,
+  type KohdistettuMaksu,
   type KuukausiYhteenveto,
   kuukaudenSava,
   kuukausiPaivasta,
@@ -34,6 +35,8 @@ export interface KuukausiTiedot {
   ilmanLaskentaa: number;
   /** Jo kirjatut maksut, jotka voivat olla kuukauden kohdistamaton OmaVero-maksu. */
   kirjatutMaksut: readonly KirjattuMaksu[];
+  /** Kuukauden OmaVero-maksuksi merkityt tositteet. */
+  kohdistetutMaksut: readonly KohdistettuMaksu[];
 }
 
 const savaTekstina = (sava: Cents | null): string =>
@@ -233,6 +236,7 @@ function Kuukausi({
           <OmaVeroMaksu
             yhteenveto={yhteenveto}
             kirjatut={tiedot.kirjatutMaksut}
+            kohdistetut={tiedot.kohdistetutMaksut}
             viite={viite}
             tanaan={tanaan}
           />

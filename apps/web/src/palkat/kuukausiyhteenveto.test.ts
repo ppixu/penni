@@ -1,4 +1,4 @@
-import { tallennaPalkkaAjo } from '@/palkat/tallennaPalkkaAjo';
+import { poistaPalkkaAjo, tallennaPalkkaAjo } from '@/palkat/tallennaPalkkaAjo';
 import { TYONTEKIJA_B, luonnosA, palkkaSiemen } from '@/test/palkkaFikstuuri';
 import { InProcessClient } from '@penni/asiakas';
 import { type StoredTosite, TositeTila, TositeTyyppi, type TositeVienti } from '@penni/engine';
@@ -10,10 +10,11 @@ import {
   eraSaldot,
   ilmoituksettomatKuukaudet,
   kirjatutMaksut,
+  kohdistetutMaksut,
   kuukausiyhteenvedot,
   maksuViennit,
 } from './kuukausiyhteenveto';
-import { merkitseKirjattuMaksu } from './merkitseKirjattuMaksu';
+import { merkitseKirjattuMaksu, peruMaksumerkinta } from './merkitseKirjattuMaksu';
 import { lueErillisilmoitukset } from './usePalkatAsetukset';
 
 const c = (n: number) => n as Cents;
@@ -396,6 +397,151 @@ describe('kirjatutMaksut ja merkitseKirjattuMaksu', () => {
         '2026-04',
       ),
     ).toEqual([]);
+  });
+
+  /** Kaksi samansuuruista kuukautta (661,68 €): palkat 10.4. ja 8.5. */
+  async function huhtiJaTouko() {
+    const { storage, client } = kirja();
+    await tallennaPalkkaAjo(client, luonnosA('2026-04-10'), undefined, () => NYT);
+    await tallennaPalkkaAjo(client, luonnosA('2026-05-08'), undefined, () => NYT);
+    return { storage, client };
+  }
+  const maksa = (client: InProcessClient, pvm: string, summa: number, tila?: number) =>
+    client.luoTosite({
+      pvm,
+      tyyppi: TositeTyyppi.MENO,
+      sarja: '',
+      ...(tila !== undefined ? { tila } : {}),
+      viennit: [v(2920, summa, 0, { pvm }), v(1910, 0, summa, { pvm })],
+    });
+  /** Kuukauden ehdokkaiden id:t tuoreesta kirjasta. */
+  const ehdokkaat = async (client: InProcessClient, kuukausi: string) =>
+    kirjatutMaksut(
+      await client.listaaTositteet({}),
+      kuukausi,
+      await client.listaaTositteet({ bucket: 'luonnos' }),
+    ).map((m) => m.tosite.id);
+
+  it('maksu kuuluu vanhimmalle avoimelle kuukaudelle, jonka se kattaa', async () => {
+    const { client } = await huhtiJaTouko();
+    const eka = await maksa(client, '2026-05-12', 66_168);
+    expect(await ehdokkaat(client, '2026-04')).toEqual([eka.id]);
+    expect(await ehdokkaat(client, '2026-05')).toEqual([]);
+    await expect(merkitseKirjattuMaksu(client, '2026-05', eka.id)).rejects.toMatchObject({
+      koodi: 'SYOTE',
+    });
+    await merkitseKirjattuMaksu(client, '2026-04', eka.id);
+    const toka = await maksa(client, '2026-06-12', 66_168);
+    expect(await ehdokkaat(client, '2026-05')).toEqual([toka.id]);
+  });
+
+  it('kaksi maksua ja kaksi kuukautta: kummallekin omansa, eikä toukokuuta kirjata kahdesti', async () => {
+    const { client } = await huhtiJaTouko();
+    const kesa = await maksa(client, '2026-06-12', 66_168);
+    const touko = await maksa(client, '2026-05-12', 66_168);
+    expect(await ehdokkaat(client, '2026-04')).toEqual([touko.id]);
+    expect(await ehdokkaat(client, '2026-05')).toEqual([kesa.id]);
+  });
+
+  it('kesken jäänyt vanhempi kuukausi varaa maksunsa, vaikka sitä ei voi vielä kohdistaa', async () => {
+    const { client } = await huhtiJaTouko();
+    const maksu = await maksa(client, '2026-05-12', 66_168);
+    const tositteet = (await client.listaaTositteet({})).map((t) =>
+      t.id === 1 ? { ...t, viennit: t.viennit.map(({ era: _era, ...r }) => r) } : t,
+    );
+    expect(kirjatutMaksut(tositteet, '2026-05')).toEqual([]);
+    expect(kirjatutMaksut(tositteet, '2026-04')).toEqual([]);
+    expect(maksu.id).toBe(3);
+  });
+
+  it('merkinnän voi perua: erä poistuu, saldot säilyvät ja loki pitää vanhan', async () => {
+    const { client, storage } = await huhtiJaTouko();
+    const maksu = await maksa(client, '2026-05-12', 100_000);
+    const ennen = await tilit(client);
+    await merkitseKirjattuMaksu(client, '2026-04', maksu.id);
+    const maksut = kohdistetutMaksut(await client.listaaTositteet({}), '2026-04');
+    expect(maksut).toMatchObject([{ tosite: { id: maksu.id }, pvm: '2026-05-12', summa: 66_168 }]);
+    expect(kohdistetutMaksut(await client.listaaTositteet({}), '2026-05')).toEqual([]);
+
+    await peruMaksumerkinta(client, '2026-04', maksu.id);
+    const t = await client.haeTosite(maksu.id);
+    expect(t?.viennit.some((r) => r.era != null)).toBe(false);
+    expect(t).toMatchObject({ tunniste: maksu.tunniste, tyyppi: TositeTyyppi.MENO });
+    expect(await tilit(client)).toEqual(ennen);
+    expect(await storage.getLoki(maksu.id)).toHaveLength(3);
+    // Kahteen vientiin jaettu maksu kelpaa taas samalle kuukaudelle.
+    expect(await ehdokkaat(client, '2026-04')).toEqual([maksu.id]);
+    await merkitseKirjattuMaksu(client, '2026-04', maksu.id);
+    expect(avoimetOmaVeroErat(await client.listaaTositteet({}), '2026-04')).toEqual([]);
+  });
+
+  it('peruminen ei koske muiden kuukausien eriä eikä lukittua kautta', async () => {
+    const { client } = await huhtiJaTouko();
+    const maksu = await maksa(client, '2026-06-12', 132_336);
+    await merkitseKirjattuMaksu(client, '2026-04', maksu.id);
+    await merkitseKirjattuMaksu(client, '2026-05', maksu.id);
+    await peruMaksumerkinta(client, '2026-04', maksu.id);
+    const erat = async () =>
+      (await client.haeTosite(maksu.id))?.viennit.flatMap((r) => (r.era ? [r.era] : []));
+    expect(await erat()).toEqual([2]);
+    await client.paivitaAsetukset({ TilitPaatetty: '2026-06-30' });
+    await expect(peruMaksumerkinta(client, '2026-05', maksu.id)).rejects.toMatchObject({
+      code: 'PVMLUKITTU',
+    });
+    expect(await erat()).toEqual([2]);
+  });
+
+  it('poistetun ajon erä on vapaa: uudelleen tehty ajo löytää maksunsa', async () => {
+    const { client } = kirja();
+    const eka = await tallennaPalkkaAjo(client, luonnosA('2026-04-10'), undefined, () => NYT);
+    const maksu = await maksa(client, '2026-05-12', 100_000);
+    await merkitseKirjattuMaksu(client, '2026-04', maksu.id);
+    await poistaPalkkaAjo(client, eka.id, () => true);
+    const uusi = await tallennaPalkkaAjo(client, luonnosA('2026-04-10'), undefined, () => NYT);
+    expect(await ehdokkaat(client, '2026-04')).toEqual([maksu.id]);
+
+    await merkitseKirjattuMaksu(client, '2026-04', maksu.id);
+    const t = await client.haeTosite(maksu.id);
+    expect(t?.viennit.map((r) => [r.debet, r.era ?? null])).toEqual([
+      [66_168, uusi.id],
+      [33_832, null],
+      [0, null],
+    ]);
+  });
+
+  it('elävän tositteen erä ei ole vapaa', async () => {
+    const { client } = await huhtiJaTouko();
+    const maksu = await maksa(client, '2026-05-12', 66_168);
+    await merkitseKirjattuMaksu(client, '2026-04', maksu.id);
+    expect(await ehdokkaat(client, '2026-05')).toEqual([]);
+  });
+
+  it('luonnosmaksu löytyy varoitusta varten, mutta sitä ei voi merkitä', async () => {
+    const { client } = await huhtiJaTouko();
+    const luonnos = await maksa(client, '2026-05-12', 66_168, TositeTila.LUONNOS);
+    const [m] = kirjatutMaksut(
+      await client.listaaTositteet({}),
+      '2026-04',
+      await client.listaaTositteet({ bucket: 'luonnos' }),
+    );
+    expect(m).toMatchObject({ tosite: { id: luonnos.id }, luonnos: true, kohdistettu: null });
+    await expect(merkitseKirjattuMaksu(client, '2026-04', luonnos.id)).rejects.toMatchObject({
+      koodi: 'SYOTE',
+    });
+  });
+
+  it('täsmäävä summa tunnistetaan myös yksittäisestä viennistä', async () => {
+    const { client } = await huhtiJaTouko();
+    await maksa(client, '2026-05-12', 100_000);
+    const tasmaa = async () =>
+      kirjatutMaksut(await client.listaaTositteet({}), '2026-04').map((m) => m.tasmaa);
+    expect(await tasmaa()).toEqual([false]);
+    await pankista(
+      client,
+      [v(2920, 50_000, 0), v(2920, 66_168, 0), v(1910, 0, 116_168)],
+      TositeTyyppi.TILIOTE,
+    );
+    expect(await tasmaa()).toEqual([true]);
   });
 
   it('lukitulla kaudella maksutositetta ei muuteta', async () => {
