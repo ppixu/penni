@@ -63,12 +63,7 @@ const NAV_ALKU: NavKohta[] = [
   { to: '/myyntilaskut', label: 'Laskut', icon: FileSpreadsheet, myos: onLaskuissa },
 ];
 
-const PALKAT: NavKohta = {
-  to: '/palkat/uusi',
-  label: 'Palkat',
-  icon: UserRound,
-  myos: ({ polku }) => alla(polku, ['/palkat']),
-};
+const PALKAT: NavKohta = { to: '/palkat', label: 'Palkat', icon: UserRound };
 
 const NAV_LOPPU: NavKohta[] = [
   { to: '/kumppanit', label: 'Kumppanit', icon: Users },

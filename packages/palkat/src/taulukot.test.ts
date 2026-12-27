@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { PalkatVirhe, type TaulukkoKentta, haeTaulukko, taulukonLahteet } from './taulukot.js';
+import {
+  PalkatVirhe,
+  type Taulukko,
+  type TaulukkoKentta,
+  haeTaulukko,
+  taulukonLahteet,
+} from './taulukot.js';
 
 describe('haeTaulukko', () => {
   it('2026: bundlatut arvot', () => {
@@ -24,40 +30,50 @@ describe('haeTaulukko', () => {
     if (h.ok) expect(h.taulukko.tyelTyontekija53_62Bp).toBe(865);
   });
 
-  it('2027: pelkät matkakorvaukset, loput puuttuvat', () => {
-    const h = haeTaulukko(2027);
-    expect(h.ok).toBe(false);
-    if (h.ok) return;
-    expect(h.vuosi).toBe(2027);
-    expect(h.puuttuvat).toContain('savaBp');
-    expect(h.puuttuvat).toContain('tyelTyontekijaBp');
-    expect(h.puuttuvat).not.toContain('kmKorvaus');
-    expect(h.puuttuvat).not.toContain('tyelTyontekija53_62Bp'); // valinnainen
-  });
-
-  it('2027: ohitus täydentää puuttuvat kentät', () => {
-    const ohitus = {
-      '2027': {
+  it('2027: bundlatut arvot', () => {
+    expect(haeTaulukko(2027)).toEqual({
+      ok: true,
+      taulukko: {
+        vuosi: 2027,
         tyelTyontekijaBp: 730,
-        tyelOletusKokonaisBp: 2485,
-        tyelTilapainenKokonaisBp: 2585,
-        tyelAlarajaKk: 7300,
+        tyelOletusKokonaisBp: 2496,
+        tyelTilapainenKokonaisBp: 2596,
+        tyelAlarajaKk: 7427,
         tvrTyontekijaBp: 74,
         tvrTyonantajaBp: 26,
         tvrOsaomistajaTyontekijaBp: 35,
         tvrOsaomistajaTyonantajaBp: 26,
-        savaBp: 184,
+        savaBp: 187,
+        kmKorvaus: 58,
+        kokopaivaraha: 5500,
+        osapaivaraha: 2500,
+        ateriakorvaus: 1375,
         puhelinetuKk: 2000,
         ravintoetu: 900,
-        ravintoetuYlaraja: 1420,
+        ravintoetuYlaraja: 1440,
         eiVerokorttiaBp: 6000,
       },
-    };
-    const h = haeTaulukko(2027, ohitus);
+    });
+  });
+
+  it('2028: kaikki vaaditut kentät puuttuvat, valinnaista ei vaadita', () => {
+    const h = haeTaulukko(2028);
+    expect(h.ok).toBe(false);
+    if (h.ok) return;
+    expect(h.vuosi).toBe(2028);
+    expect(h.puuttuvat).toContain('savaBp');
+    expect(h.puuttuvat).toContain('kmKorvaus');
+    expect(h.puuttuvat).not.toContain('tyelTyontekija53_62Bp'); // valinnainen
+  });
+
+  it('2028: ohitus täydentää puuttuvat kentät', () => {
+    const { vuosi: _vuosi, ...arvot } = (haeTaulukko(2027) as { taulukko: Taulukko }).taulukko;
+    const h = haeTaulukko(2028, { '2028': { ...arvot, savaBp: 184 } });
     expect(h.ok).toBe(true);
     if (!h.ok) return;
+    expect(h.taulukko.vuosi).toBe(2028);
     expect(h.taulukko.savaBp).toBe(184);
-    expect(h.taulukko.kmKorvaus).toBe(58); // bundlattu arvo säilyy
+    expect(h.taulukko.kmKorvaus).toBe(58);
   });
 
   it('ohitus voittaa bundlatun arvon', () => {
@@ -70,8 +86,9 @@ describe('haeTaulukko', () => {
   });
 
   it('vain pyydetyt kentät vaaditaan', () => {
-    expect(haeTaulukko(2027, undefined, ['kmKorvaus']).ok).toBe(true);
-    const h = haeTaulukko(2027, undefined, ['kmKorvaus', 'savaBp']);
+    const ohitus = { '2028': { kmKorvaus: 60 } };
+    expect(haeTaulukko(2028, ohitus, ['kmKorvaus']).ok).toBe(true);
+    const h = haeTaulukko(2028, ohitus, ['kmKorvaus', 'savaBp']);
     expect(h.ok).toBe(false);
     if (!h.ok) expect(h.puuttuvat).toEqual(['savaBp']);
   });
@@ -91,7 +108,7 @@ describe('haeTaulukko', () => {
 });
 
 describe('taulukonLahteet', () => {
-  it.each([2025, 2026])('vuoden %i jokaisella kentällä on https-lähde', (vuosi) => {
+  it.each([2025, 2026, 2027])('vuoden %i jokaisella kentällä on https-lähde', (vuosi) => {
     const lahteet = taulukonLahteet(vuosi);
     const h = haeTaulukko(vuosi);
     expect(h.ok).toBe(true);
@@ -99,13 +116,6 @@ describe('taulukonLahteet', () => {
     const kentat = Object.keys(h.taulukko).filter((k) => k !== 'vuosi') as TaulukkoKentta[];
     expect(kentat.length).toBeGreaterThanOrEqual(17);
     for (const k of kentat) expect(lahteet[k], `${vuosi} ${k}`).toMatch(/^https:\/\//);
-  });
-
-  it('2027: lähde jokaiselle matkakorvaukselle', () => {
-    const l = taulukonLahteet(2027);
-    expect(Object.keys(l).sort()).toEqual(
-      ['ateriakorvaus', 'kmKorvaus', 'kokopaivaraha', 'osapaivaraha'].sort(),
-    );
   });
 
   it('tuntematon vuosi: tyhjä', () => {

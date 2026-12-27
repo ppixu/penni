@@ -313,4 +313,31 @@ describe('rakennaVienti', () => {
       }
     }
   });
+
+  it('työntekijärekisteri jää pois oletuksena, ja LUEMINUT kertoo kummankin tilanteen', async () => {
+    const { client } = await luoKirja();
+    const lue = async (tyontekijatMukaan?: boolean) => {
+      const { tiedostonimi, zip } = await rakennaVienti({ client, nyt: NYT, tyontekijatMukaan });
+      const juuri = tiedostonimi.replace(/\.zip$/, '');
+      const teksti = (nimi: string) =>
+        new TextDecoder().decode(pura(zip).get(`${juuri}/${nimi}`) as Uint8Array);
+      return {
+        asetukset: JSON.parse(teksti('kirjanpito.json')).asetukset,
+        ohje: teksti('LUEMINUT.txt'),
+      };
+    };
+    expect((await lue()).ohje).not.toContain('Työntekijöiden tiedot');
+
+    const rekisteri = '[{"id":"t1","hetu":"010190-900X"}]';
+    await client.paivitaAsetukset({ PalkatTyontekijat: rekisteri });
+    const ilman = await lue();
+    expect(ilman.asetukset).not.toHaveProperty('PalkatTyontekijat');
+    expect(ilman.asetukset.Nimi).toBe('Demo Oy / Ääkköset');
+    expect(JSON.stringify(ilman)).not.toContain('010190');
+    expect(ilman.ohje).toContain('jätetty pois');
+
+    const mukana = await lue(true);
+    expect(mukana.asetukset.PalkatTyontekijat).toBe(rekisteri);
+    expect(mukana.ohje).toContain('HUOMIO');
+  });
 });

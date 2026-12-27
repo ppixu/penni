@@ -330,6 +330,11 @@ export function laskePalkka(s: PalkkaSyote, y: LaskentaYmparisto): PalkkaHenkilo
       const lisaOsa = pidatysperuste - perusOsa;
       if (perusOsa > 0) pidatysOsat.push({ bp: k.perusBp, peruste: perusOsa as Cents });
       if (lisaOsa > 0) pidatysOsat.push({ bp: k.lisaBp, peruste: lisaOsa as Cents });
+      if (k.tuloraja === 0) {
+        varoitukset.push(
+          `Verokortilta puuttuu tuloraja, joten koko palkasta pidätetään lisäprosentti ${prosenttiTeksti(k.lisaBp)} %. Tarkista verokortti työntekijän tiedoista.`,
+        );
+      }
       if (valinta.tammikuuSaanto) {
         varoitukset.push(
           'Maksupäivälle ei ole syötetty uutta verokorttia: tammikuussa käytetään edellisen vuoden verokortin prosentteja. Syötä uusi verokortti, kun se on saatavilla.',

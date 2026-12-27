@@ -2,7 +2,7 @@ import { TYONTEKIJA_A, TYONTEKIJA_B, palkkaSiemen } from '@/test/palkkaFikstuuri
 import { renderRoute } from '@/test/renderRoute';
 import type { Cents } from '@penni/euro';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /** Vain tapauksen A henkilö rekisterissä (B ei häiritse summia). */
 const VAIN_A = { PalkatTyontekijat: JSON.stringify([TYONTEKIJA_A]) };
@@ -12,6 +12,8 @@ function asetaPaivat(maksupaiva: string, alkaa: string, loppuu: string) {
   fireEvent.change(screen.getByLabelText('Kausi alkaa'), { target: { value: alkaa } });
   fireEvent.change(screen.getByLabelText('Kausi päättyy'), { target: { value: loppuu } });
 }
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('/palkat/uusi', () => {
   it('tapaus A: oletusrivit + 100 km -> esikatselun nettopalkka 2 203,66 €', async () => {
@@ -49,10 +51,10 @@ describe('/palkat/uusi', () => {
   it('puuttuvat taulukkoarvot: viesti ja linkki palkka-asetuksiin esikatselun sijaan', async () => {
     await renderRoute('/palkat/uusi', { seed: palkkaSiemen(VAIN_A) });
     await screen.findByLabelText('Maksupäivä');
-    asetaPaivat('2027-01-31', '2027-01-01', '2027-01-31');
+    asetaPaivat('2028-01-31', '2028-01-01', '2028-01-31');
 
     const viesti = await screen.findByRole('alert', { name: 'Palkkataulukko puuttuu' });
-    expect(viesti).toHaveTextContent('Vuoden 2027 palkkataulukosta puuttuu arvoja');
+    expect(viesti).toHaveTextContent('Vuoden 2028 palkkataulukosta puuttuu arvoja');
     expect(viesti).toHaveTextContent('savaBp');
     expect(within(viesti).getByRole('link', { name: /palkka-asetuksiin/ })).toHaveAttribute(
       'href',
@@ -112,6 +114,31 @@ describe('/palkat/uusi', () => {
     expect(screen.getByRole('button', { name: 'Tallenna' })).toBeDisabled();
   });
 
+  it('virheellinen eurosumma estää tallennuksen eikä vanhalla summalla lasketa', async () => {
+    const { user, client } = await renderRoute('/palkat/uusi', { seed: palkkaSiemen(VAIN_A) });
+    await screen.findByLabelText('Maksupäivä');
+    asetaPaivat('2026-10-31', '2026-10-01', '2026-10-31');
+    const osio = screen.getByRole('region', { name: 'Testinen Aino' });
+    const summa = within(osio).getByLabelText('Kuukausipalkka: summa');
+    const tallenna = screen.getByRole('button', { name: 'Tallenna' });
+    expect(tallenna).toBeEnabled();
+    await user.clear(summa);
+    await user.type(summa, '3500e');
+    await user.click(tallenna);
+    expect(within(osio).getByText(/Tarkista summa/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Laskelma')).not.toBeInTheDocument();
+    expect(tallenna).toBeDisabled();
+    expect(await client.listaaTositteet({})).toHaveLength(0);
+
+    // Rivin poisto poistaa myös virheen.
+    await user.click(within(osio).getByRole('button', { name: 'Poista rivi Kuukausipalkka' }));
+    await user.selectOptions(within(osio).getByLabelText('Lisää rivi'), 'kuukausipalkka');
+    await user.type(within(osio).getByLabelText('Kuukausipalkka: summa'), '3500');
+    await user.tab();
+    expect(within(osio).queryByText(/Tarkista summa/)).not.toBeInTheDocument();
+    expect(tallenna).toBeEnabled();
+  });
+
   it('kauden alku lopun jälkeen estää tallennuksen', async () => {
     await renderRoute('/palkat/uusi', { seed: palkkaSiemen(VAIN_A) });
     await screen.findByLabelText('Maksupäivä');
@@ -155,5 +182,35 @@ describe('/palkat/uusi — virhetilanteet', () => {
     );
     expect(screen.getByRole('button', { name: 'Tallenna' })).toBeDisabled();
     expect(await client.listaaTositteet({})).toHaveLength(1);
+  });
+
+  it('sama henkilö ja kausi uudestaan: vahvistus, peruutus ei tallenna', async () => {
+    const vahvistus = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const { user, client, router } = await renderRoute('/palkat/uusi', {
+      seed: palkkaSiemen(VAIN_A),
+    });
+    await screen.findByLabelText('Maksupäivä');
+    asetaPaivat('2026-10-31', '2026-10-01', '2026-10-31');
+    // Tallennus onnistuu palvelimella, mutta vastaus katoaa.
+    const luo = client.luoTosite.bind(client);
+    client.luoTosite = async (t) => {
+      await luo(t);
+      throw new Error('yhteys katkesi');
+    };
+    await user.click(screen.getByRole('button', { name: 'Tallenna' }));
+    expect(await screen.findByText(/yhteys katkesi/)).toBeInTheDocument();
+    expect(vahvistus).not.toHaveBeenCalled();
+    client.luoTosite = luo;
+
+    await user.click(screen.getByRole('button', { name: 'Tallenna' }));
+    await waitFor(() => expect(vahvistus).toHaveBeenCalledTimes(1));
+    expect(vahvistus.mock.calls[0]?.[0]).toContain('Palkanmaksu 31.10.2026: Testinen Aino');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Tallenna' })).toBeEnabled());
+    expect(await client.listaaTositteet({})).toHaveLength(1);
+
+    vahvistus.mockReturnValue(true);
+    await user.click(screen.getByRole('button', { name: 'Tallenna' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/palkat/2'));
+    expect(await client.listaaTositteet({})).toHaveLength(2);
   });
 });

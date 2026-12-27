@@ -1,5 +1,6 @@
 import { TaittuvaOtsikko } from '@/components/TaittuvaOtsikko';
 import { Button } from '@/components/ui/button';
+import { useKopiointi } from '@/lib/useKopiointi';
 import {
   type AlvLaskelmaTulos,
   type IsoDate,
@@ -9,7 +10,7 @@ import {
 } from '@penni/engine';
 import { muotoilePvm } from '@penni/euro';
 import { tarkistaYtunnus } from '@penni/validator';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId } from 'react';
 import type { AlvKausi, KausiKk } from './alvKaudet.js';
 
 const KAUSITYYPPI: Record<KausiKk, Kausityyppi> = { 1: 'K', 3: 'Q', 12: 'V' };
@@ -69,28 +70,7 @@ export function OmaVeroTayttoapu({
 }) {
   const sisaltoId = useId();
   const apu = omaVeroTayttoapu(laskelma);
-  const [kopioitu, setKopioitu] = useState<number | null>(null);
-  const [viesti, setViesti] = useState('');
-  const ajastin = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (ajastin.current) clearTimeout(ajastin.current);
-    },
-    [],
-  );
-
-  async function kopioi(koodi: number, nimi: string, syote: string) {
-    try {
-      await navigator.clipboard.writeText(syote);
-      setKopioitu(koodi);
-      setViesti(`Kopioitu: ${nimi} ${syote}`);
-      if (ajastin.current) clearTimeout(ajastin.current);
-      ajastin.current = setTimeout(() => setKopioitu(null), 2000);
-    } catch {
-      setKopioitu(null);
-      setViesti('Kopiointi ei onnistunut — valitse luku ja kopioi käsin.');
-    }
-  }
+  const { kopioitu, viesti, setViesti, kopioi } = useKopiointi<number>();
 
   const ytunnusOk = ytunnus !== undefined && tarkistaYtunnus(ytunnus.trim());
   function lataaIlmoitin() {

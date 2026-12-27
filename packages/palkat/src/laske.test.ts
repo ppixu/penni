@@ -250,6 +250,15 @@ describe('laskePalkka: ennakonpidätys', () => {
     expect(h.tulos.ennakonpidatys).toBe(31);
   });
 
+  it('verokortti ilman tulorajaa: koko palkka lisäprosentilla ja varoitus', () => {
+    const t2 = tyontekija({ verokortit: [kortti(2000, 0, 0)] });
+    const h = laskePalkka(syote(t2, [palkka(300_000)]), ymp(0));
+    expect(h.tulos.ennakonpidatys).toBe(0);
+    expect(h.tulos.varoitukset).toHaveLength(1);
+    expect(h.tulos.varoitukset[0]).toContain('puuttuu tuloraja');
+    expect(h.tulos.varoitukset[0]).toContain('lisäprosentti 0 %');
+  });
+
   it('ilman verokorttia 60 % ja varoitus (VH/7526 §6.1.1)', () => {
     // 3 000,00 × 60 % = 1 800,00
     const h = laskePalkka(syote(tyontekija(), [palkka(300_000)]), ymp(0));
@@ -501,36 +510,62 @@ describe('laskePalkka: maksut ja ikärajat', () => {
 describe('laskePalkka: taulukot', () => {
   const t = tyontekija();
 
-  it('2027 km-rivi toimii, vaikka maksuprosentit puuttuvat', () => {
-    // 100 km × 0,58 € (2027)
+  it('2027: maksut vuoden 2027 prosenteilla', () => {
+    // 3 000,00: pidätys 20 % = 600,00; TyEL 7,30 % = 219,00 ja 24,96 − 7,30 = 17,66 % = 529,80;
+    // TVR 0,74 % = 22,20 ja 0,26 % = 7,80; sava 1,87 % = 56,10; netto 2 158,80
     const h = laskePalkka(
-      syote(t, [{ laji: 'km', selite: 'Kuopio', maara: 10_000 }], '2027-01-15'),
+      syote(
+        tyontekija({ verokortit: [kortti(2000, 4000, 3_000_000, '2027-01-01', '2027-12-31')] }),
+        [palkka(300_000)],
+        '2027-01-15',
+      ),
       ymp(0),
     );
-    expect(h.tulos.verovapaat).toBe(5800);
-    expect(h.tulos.nettopalkka).toBe(5800);
+    expect(h.tulos).toMatchObject({
+      ennakonpidatys: 60_000,
+      tyelTyontekija: 21_900,
+      tyelTyonantaja: 52_980,
+      tvrTyontekija: 2_220,
+      tvrTyonantaja: 780,
+      sava: 5_610,
+      nettopalkka: 215_880,
+      varoitukset: [],
+    });
+  });
+
+  it('km-rivi toimii, vaikka vuoden maksuprosentit puuttuvat', () => {
+    // 100 km × 0,60 € (oma arvo vuodelle, jolla ei ole taulukkoa)
+    const h = laskePalkka(
+      syote(t, [{ laji: 'km', selite: 'Kuopio', maara: 10_000 }], '2028-01-14'),
+      {
+        ...ymp(0),
+        taulukko: taulukkoHaku({ '2028': { kmKorvaus: 60 } }),
+      },
+    );
+    expect(h.tulos.verovapaat).toBe(6000);
+    expect(h.tulos.nettopalkka).toBe(6000);
     expect(h.tulos.ennakonpidatys).toBe(0);
     expect(h.tulos.varoitukset).toEqual([]);
   });
 
-  it('2027 palkanmaksu heittää TAULUKKO_PUUTTUU', () => {
+  it('palkanmaksu vuodelle ilman taulukkoa heittää TAULUKKO_PUUTTUU', () => {
     try {
-      laskePalkka(syote(t, [palkka(300_000)], '2027-01-15'), ymp(0));
+      laskePalkka(syote(t, [palkka(300_000)], '2028-01-14'), ymp(0));
       expect.unreachable();
     } catch (e) {
       expect(e).toBeInstanceOf(PalkatVirhe);
       const v = e as PalkatVirhe;
       expect(v.koodi).toBe('TAULUKKO_PUUTTUU');
       const tiedot = v.tiedot as { vuosi: number; puuttuvat: string[] };
-      expect(tiedot.vuosi).toBe(2027);
+      expect(tiedot.vuosi).toBe(2028);
       expect(tiedot.puuttuvat).toContain('savaBp');
     }
   });
 
   it('taulukkoHaku käyttää kirjan ohitusta', () => {
-    const haku = taulukkoHaku({ '2027': { savaBp: 200 } });
-    expect(haku(2027, ['savaBp']).savaBp).toBe(200);
-    expect(() => haku(2027, ['tyelTyontekijaBp'])).toThrow(PalkatVirhe);
+    const haku = taulukkoHaku({ '2028': { savaBp: 200 } });
+    expect(haku(2028, ['savaBp']).savaBp).toBe(200);
+    expect(() => haku(2028, ['tyelTyontekijaBp'])).toThrow(PalkatVirhe);
     expect(haku(2026).savaBp).toBe(191);
   });
 });
