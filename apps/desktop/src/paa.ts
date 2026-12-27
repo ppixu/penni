@@ -12,6 +12,7 @@ import {
   tuoBeetakirja,
 } from './beetatuonti.js';
 import { Kansioluvat } from './kansioluvat.js';
+import { rajaaKayttoluvat } from './kayttoluvat.js';
 import { asetaSovelluksenKieli } from './kieli.js';
 import { IstuntoHallinta, asetaWebJuuri } from './kirjaIstunto.js';
 import { rekisteroiKirjat } from './kirjatSilta.js';
@@ -469,6 +470,7 @@ async function kaynnista(): Promise<void> {
     (alkupera) => hallinta.tunnisteOsoitteelle(alkupera),
     () => ikkuna?.webContents.id,
   );
+  rajaaKayttoluvat(session.defaultSession, () => hallinta.nykyinen()?.osoite);
   const mallit = join(app.getPath('userData'), 'mallit');
   protocol.handle(
     MALLI_SKEEMA,

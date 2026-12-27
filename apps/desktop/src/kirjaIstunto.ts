@@ -3,6 +3,7 @@ import { luoPalvelin } from '@penni/server';
 import { createSqliteStorage } from '@penni/storage-sqlite';
 import type { SqliteStorage } from '@penni/storage-sqlite';
 import type { FastifyInstance } from 'fastify';
+import { SUOJAOTSAKKEET } from './suojaotsakkeet.js';
 
 /** Polku, jonka alla kirjan API on; muut polut ovat sovelluksen omia tiedostoja. */
 export const API_ETULIITE = '/api';
@@ -42,7 +43,7 @@ export class KirjaIstunto {
     try {
       const palvelin = luoPalvelin(storage, {
         apiEtuliite: API_ETULIITE,
-        paikallinenSuoja: { tunniste },
+        paikallinenSuoja: { tunniste, otsakkeet: SUOJAOTSAKKEET },
         ...(webJuuri ? { staattinenHakemisto: webJuuri } : {}),
       });
       // Portti 0 => käyttöjärjestelmä antaa vapaan portin; sidotaan vain silmukkaosoitteeseen.
