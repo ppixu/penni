@@ -229,6 +229,16 @@ function Lomake({
   const [virhe, setVirhe] = useState<string | null>(null);
   /** Tosite luotiin, mutta tallennus jäi kesken: ei uutta tallennusta (kaksoiskappale). */
   const [kesken, setKesken] = useState<{ id: number; viesti: string } | null>(null);
+  /** Rivit (`LomakeRivi.avain`), joiden eurokentän teksti on virheellinen eikä siksi ole arvona. */
+  const [euroVirheet, setEuroVirheet] = useState<ReadonlySet<number>>(new Set());
+  const euroVirhe = (avain: number, virheellinen: boolean) =>
+    setEuroVirheet((nyt) => {
+      if (nyt.has(avain) === virheellinen) return nyt;
+      const uusi = new Set(nyt);
+      if (virheellinen) uusi.add(avain);
+      else uusi.delete(avain);
+      return uusi;
+    });
   const oletusKulutili = useMemo(() => viimeisinKulutili(ajot), [ajot]);
 
   // Valittavissa: aktiiviset + ajossa jo olevat (muokattaessa myös käytöstä poistetut).
@@ -261,7 +271,11 @@ function Lomake({
     let puuttuva: PuuttuvaTaulukko | null = null;
     const tulokset: HenkilonTulos[] = valitut.map((id) => {
       const tyontekija = tiedot.tyontekijat.get(id);
-      const muunnokset = (tila.rivit[id] ?? []).map(lomakkeestaSyotteeksi);
+      const muunnokset = (tila.rivit[id] ?? []).map((r) =>
+        euroVirheet.has(r.avain)
+          ? { virhe: 'Tarkista summa: kirjoita euromäärä muodossa 3500,00.' }
+          : lomakkeestaSyotteeksi(r),
+      );
       const rivivirheet = muunnokset.map((m) => ('virhe' in m ? m.virhe : null));
       const tulos: HenkilonTulos = { id, tyontekija, rivivirheet };
       if (!tyontekija) {
@@ -303,7 +317,7 @@ function Lomake({
         for (const k of kaikki.puuttuvat) if (!p.puuttuvat.includes(k)) p.puuttuvat.push(k);
     }
     return { tulokset, puuttuva: p };
-  }, [valitut, tila, tiedot, edeltavat, paivaVirhe]);
+  }, [valitut, tila, tiedot, edeltavat, paivaVirhe, euroVirheet]);
 
   const lasketut = tulokset.flatMap((t) => (t.henkilo ? [t.henkilo] : []));
   const kaikkiLaskettu = tulokset.length > 0 && lasketut.length === tulokset.length;
@@ -490,6 +504,7 @@ function Lomake({
               lasketut={t.henkilo?.rivit}
               tilit={tilit}
               oletusKulutili={oletusKulutili}
+              onEuroVirhe={euroVirhe}
               onMuutos={(rivit) => setTila((s) => ({ ...s, rivit: { ...s.rivit, [t.id]: rivit } }))}
             />
             {t.henkilo && !puuttuva && !ajotVirhe ? <HenkilonLaskelma henkilo={t.henkilo} /> : null}

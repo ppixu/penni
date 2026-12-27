@@ -112,6 +112,31 @@ describe('/palkat/uusi', () => {
     expect(screen.getByRole('button', { name: 'Tallenna' })).toBeDisabled();
   });
 
+  it('virheellinen eurosumma estää tallennuksen eikä vanhalla summalla lasketa', async () => {
+    const { user, client } = await renderRoute('/palkat/uusi', { seed: palkkaSiemen(VAIN_A) });
+    await screen.findByLabelText('Maksupäivä');
+    asetaPaivat('2026-10-31', '2026-10-01', '2026-10-31');
+    const osio = screen.getByRole('region', { name: 'Testinen Aino' });
+    const summa = within(osio).getByLabelText('Kuukausipalkka: summa');
+    const tallenna = screen.getByRole('button', { name: 'Tallenna' });
+    expect(tallenna).toBeEnabled();
+    await user.clear(summa);
+    await user.type(summa, '3500e');
+    await user.click(tallenna);
+    expect(within(osio).getByText(/Tarkista summa/)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Laskelma')).not.toBeInTheDocument();
+    expect(tallenna).toBeDisabled();
+    expect(await client.listaaTositteet({})).toHaveLength(0);
+
+    // Rivin poisto poistaa myös virheen.
+    await user.click(within(osio).getByRole('button', { name: 'Poista rivi Kuukausipalkka' }));
+    await user.selectOptions(within(osio).getByLabelText('Lisää rivi'), 'kuukausipalkka');
+    await user.type(within(osio).getByLabelText('Kuukausipalkka: summa'), '3500');
+    await user.tab();
+    expect(within(osio).queryByText(/Tarkista summa/)).not.toBeInTheDocument();
+    expect(tallenna).toBeEnabled();
+  });
+
   it('kauden alku lopun jälkeen estää tallennuksen', async () => {
     await renderRoute('/palkat/uusi', { seed: palkkaSiemen(VAIN_A) });
     await screen.findByLabelText('Maksupäivä');
