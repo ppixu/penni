@@ -74,6 +74,7 @@ export function AsetuksetSivu() {
       >
         <OrganisaatioLomake asetukset={init.asetukset} />
         <TilikausiOsio tilikaudet={init.tilikaudet} />
+        <PalkatOsio />
         <div className="flex max-w-md flex-col gap-4">
           <h2 className="text-[15px] font-[650]">Vie kirjanpito</h2>
           <VieKirjanpito />
@@ -448,6 +449,23 @@ function TilikausiOsio({ tilikaudet }: { tilikaudet: readonly Tilikausi[] }) {
           onClick={lisaaSeuraava}
         >
           Uusi tilikausi
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Aina näkyvissä: sivupalkin Palkat-kohta ilmestyy vasta, kun palkanmaksua käytetään. */
+function PalkatOsio() {
+  return (
+    <div className="flex max-w-md flex-col gap-4">
+      <h2 className="text-[15px] font-[650]">Palkat</h2>
+      <p className="text-[12.5px] text-[var(--text-muted)]">
+        Laske palkat, tee palkkalaskelmat ja Tulorekisterin ilmoitukset.
+      </p>
+      <div>
+        <Button asChild variant="sec">
+          <Link to="/palkat">Avaa palkat</Link>
         </Button>
       </div>
     </div>
