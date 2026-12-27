@@ -143,6 +143,70 @@ describe('useAutomaattinenTallennus', () => {
     expect(result.current.onkoMenossaHukkaan()).toBe(false);
   });
 
+  describe('lopullinen virhe (tosite muuttui muualla)', () => {
+    const hylkaava = () =>
+      vi.fn(async (_t: Lomake): Promise<unknown> => {
+        throw new Error('kirjattu muualla');
+      });
+
+    it('ei yritä uudelleen ajastimella, muutoksesta eikä poistuttaessa', async () => {
+      const tallenna = hylkaava();
+      const { result, unmount } = kaynnista({ tallenna, onLopullinen: () => true });
+      act(() => result.current.muuttui(lomake('a')));
+      await kulu(1_000);
+      expect(tallenna).toHaveBeenCalledTimes(1);
+      expect(result.current.tila).toBe('eiKelpaa');
+      expect(result.current.syy).toBe('kirjattu muualla');
+      expect(result.current.onkoMenossaHukkaan()).toBe(true);
+
+      await kulu(60_000);
+      act(() => result.current.muuttui(lomake('ab')));
+      act(() => result.current.kenttaPoistui());
+      await kulu(60_000);
+      expect(result.current.tila).toBe('eiKelpaa');
+      expect(result.current.syy).toBe('kirjattu muualla');
+      await act(async () => {
+        expect(await result.current.pakotaTallennus()).toBe(false);
+      });
+      expect(result.current.tila).toBe('eiKelpaa');
+      expect(result.current.onkoMenossaHukkaan()).toBe(true);
+      unmount();
+      await kulu(10_000);
+      expect(tallenna).toHaveBeenCalledTimes(1);
+    });
+
+    it('epäonnistunut poisto (jatka) ei herätä pysähtynyttä tallennusta, uusi lomake herättää', async () => {
+      const tallenna = hylkaava();
+      const { result } = kaynnista({ tallenna, onLopullinen: () => true });
+      act(() => result.current.muuttui(lomake('a')));
+      await kulu(1_000);
+      await act(async () => {
+        await result.current.lopeta();
+        result.current.jatka();
+      });
+      await kulu(10_000);
+      expect(tallenna).toHaveBeenCalledTimes(1);
+      expect(result.current.tila).toBe('eiKelpaa');
+
+      tallenna.mockResolvedValue(undefined);
+      act(() => result.current.nollaa(lomake('')));
+      expect(result.current.tila).toBe('tallennettu');
+      act(() => result.current.muuttui(lomake('b')));
+      await kulu(1_000);
+      expect(tallenna).toHaveBeenCalledTimes(2);
+      expect(result.current.tila).toBe('tallennettu');
+    });
+
+    it('muu virhe yritetään yhä uudelleen', async () => {
+      const tallenna = hylkaava();
+      const { result } = kaynnista({ tallenna, onLopullinen: () => false });
+      act(() => result.current.muuttui(lomake('a')));
+      await kulu(6_000);
+      expect(tallenna).toHaveBeenCalledTimes(2);
+      expect(result.current.tila).toBe('virhe');
+    });
+  });
+
   it('virheen jälkeen seuraava muutos yrittää tauon jälkeen', async () => {
     const tallenna = vi
       .fn(async (_t: Lomake): Promise<unknown> => undefined)

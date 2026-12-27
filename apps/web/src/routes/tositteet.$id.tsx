@@ -18,6 +18,7 @@ import { tositeEditorille } from '@/editori/tositeEditorille';
 import type { TositeEditoriTila } from '@/editori/types';
 import {
   mitatoiTallennuksenKyselyt,
+  onMuuttunutMuualla,
   tallennusVirhe,
   tyypinVaihtoSyote,
   useTositeTallennus,
@@ -144,6 +145,7 @@ function TositeMuokkaus({
     vertailuun: tositeVertailuun,
     este: tallennus.este,
     kuvaaVirhe: tallennusVirhe,
+    onLopullinen: onMuuttunutMuualla,
   });
   const varoitus = useTallentamatonVaroitus(auto.onkoMenossaHukkaan);
   const kirjattu = onKirjanpidossa(tosite.tila);

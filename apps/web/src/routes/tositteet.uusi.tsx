@@ -13,7 +13,11 @@ import { oletusPankkitili } from '@/editori/oletusPankkitili';
 import { onTyhjaRivi } from '@/editori/reducer';
 import { tositeEditorille } from '@/editori/tositeEditorille';
 import type { TositeEditoriTila } from '@/editori/types';
-import { tallennusVirhe, useTositeTallennus } from '@/editori/useTositeTallennus';
+import {
+  onMuuttunutMuualla,
+  tallennusVirhe,
+  useTositeTallennus,
+} from '@/editori/useTositeTallennus';
 import { KuitinLukuIlmoitus } from '@/kuitit/KuitinLukuIlmoitus';
 import { kuittiTaytto } from '@/kuitit/kuittiTaytto';
 import { useKuitinLuku } from '@/kuitit/useKuitinLuku';
@@ -189,6 +193,7 @@ function UusiTositeLomake({
     vertailuun: tositeVertailuun,
     este: tallennus.este,
     kuvaaVirhe: tallennusVirhe,
+    onLopullinen: onMuuttunutMuualla,
   });
   const varoitus = useTallentamatonVaroitus(auto.onkoMenossaHukkaan);
 

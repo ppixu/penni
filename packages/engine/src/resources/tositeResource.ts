@@ -44,6 +44,22 @@ function tarkistaEiLukittu(vanha: StoredTosite | null, lukitusraja: IsoDate | nu
   }
 }
 
+/**
+ * Tallennus ei ota kirjattua tositetta pois kirjanpidosta eikä palauta poistettua. Sellainen syöte
+ * tulee vanhentuneesta näkymästä (toinen ikkuna ehti kirjata tai poistaa), ja se jättäisi
+ * numerosarjaan aukon. Tila vaihdetaan muutaTositteenTila-kutsulla.
+ */
+function tarkistaEiVanhentunut(vanha: StoredTosite | null, tila: number): void {
+  if (vanha === null) return;
+  if (vanha.tila === TositeTila.POISTETTU && tila !== TositeTila.POISTETTU)
+    throw new ResourceError('MUUTTUNUT', 'Tosite on poistettu, joten muutoksia ei voi tallentaa.');
+  if (onKirjanpidossa(vanha.tila) && !onKirjanpidossa(tila))
+    throw new ResourceError(
+      'MUUTTUNUT',
+      'Tosite on jo kirjattu, joten sitä ei voi tallentaa luonnoksena. Avaa tosite uudelleen.',
+    );
+}
+
 /** Numeroinnin ja lukituksen kannalta olennaiset kentät — näitä verrataan kirjoitettaessa. */
 function lokero(t: StoredTosite | null): TositteenLokero | null {
   return t && { tila: t.tila, tunniste: t.tunniste, pvm: t.pvm, sarja: t.sarja };
@@ -130,6 +146,7 @@ export async function tallennaTosite(
   const vanha = syote.id !== undefined ? await storage.getTosite(syote.id) : null;
   const lukitusraja = await haeLukitusraja(storage);
   tarkistaEiLukittu(vanha, lukitusraja);
+  tarkistaEiVanhentunut(vanha, tila);
 
   // Numerointi (tositeroute.cpp:212-234): kirjattu tosite pitää numeronsa samassa lokerossa, muuten
   // numero varataan vasta tallennuksen transaktiossa. Syötteen numeroa ei koskaan käytetä.

@@ -175,6 +175,42 @@ export function runResourceConformance(
       expect((await muutaTositteenTila(s, b.id, 100, env)).tunniste).toBe(3);
     });
 
+    it('vanhentunut luonnostallennus ei palauta kirjattua tositetta luonnokseksi eikä jätä numeroaukkoa', async () => {
+      const s = await fresh();
+      const posti = { pvm: '2026-06-01', tyyppi: 0, sarja: '' };
+      const a = await tallennaTosite(s, { ...posti, tila: 50, ...bal(100) }, env);
+      const kirjattu = await muutaTositteenTila(s, a.id, 100, env);
+      expect(kirjattu.tunniste).toBe(1);
+      const loki = await s.getLoki(a.id);
+
+      await expect(
+        tallennaTosite(s, { ...posti, id: a.id, tila: 50, ...bal(200) }, env),
+      ).rejects.toMatchObject({ code: 'MUUTTUNUT', message: expect.stringMatching(/kirjattu/) });
+      expect(await s.getTosite(a.id)).toEqual(kirjattu);
+      expect(await s.getLoki(a.id)).toEqual(loki);
+      const b = await tallennaTosite(s, { ...posti, ...bal(100) }, env);
+      expect(b.tunniste).toBe(2);
+
+      // Kirjatun muokkaus kirjattuna onnistuu, ja tilan voi yhä vaihtaa erikseen.
+      const muokattu = await tallennaTosite(s, { ...posti, id: a.id, ...bal(300) }, env);
+      expect(muokattu).toMatchObject({ tila: 100, tunniste: 1 });
+      expect((await muutaTositteenTila(s, a.id, 50, env)).tila).toBe(50);
+    });
+
+    it('vanhentunut tallennus ei palauta poistettua tositetta luonnoksena eikä kirjattuna', async () => {
+      const s = await fresh();
+      const posti = { pvm: '2026-06-01', tyyppi: 0, sarja: '' };
+      const a = await tallennaTosite(s, { ...posti, tila: 50, ...bal(100) }, env);
+      await poistaTosite(s, a.id, env);
+      const loki = await s.getLoki(a.id);
+      for (const tila of [50, 100])
+        await expect(
+          tallennaTosite(s, { ...posti, id: a.id, tila, ...bal(200) }, env),
+        ).rejects.toMatchObject({ code: 'MUUTTUNUT', message: expect.stringMatching(/poistettu/) });
+      expect(await s.getLoki(a.id)).toEqual(loki);
+      expect(await s.listTositteet({})).toHaveLength(0);
+    });
+
     describe('toinen kirjoittaja ehtii tarkistusten ja tallennuksen väliin', () => {
       const POSTI = { pvm: '2026-06-01', tyyppi: 0, sarja: '' };
       /** Storage, jossa `vali` ajetaan kerran heti lukitusrajan lukemisen jälkeen. */
