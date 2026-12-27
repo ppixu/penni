@@ -3,7 +3,7 @@ import { type StoredTosite, TositeTyyppi } from '@penni/engine';
 import type { Cents } from '@penni/euro';
 import { erillisilmoitusXml, palkkatietoilmoitusXml } from '@penni/palkat';
 import { palkkalaskelmaMalli, palkkalaskelmanNimi } from '@penni/palkka-pdf';
-import { kuukausiPaivasta } from './kuukausiyhteenveto';
+import { kuukaudenSava } from './kuukausiyhteenveto';
 import {
   PalkkaAjoVirhe,
   haePalkkaAjot,
@@ -51,28 +51,25 @@ export async function palkkatietoilmoitus(
  * Työnantajan erillisilmoitus (DeliveryDataType 101) maksukuukaudelta tiedostona
  * `erillisilmoitus-<VVVV-KK>.xml`: kuukauden palkka-ajojen sairausvakuutusmaksu yhteensä, tai
  * "ei palkanmaksua", kun kuukaudella ei ole palkka-ajoja. Summa luetaan kirjasta latauksen
- * hetkellä. Raportin tunniste on kuukaudella aina sama (ES-VVVV-KK).
+ * hetkellä ja palautetaan lähetysmerkintää varten. Raportin tunniste on kuukaudella aina sama (ES-VVVV-KK).
  */
 export async function erillisilmoitus(
   client: KpClient,
   kuukausi: string,
   nyt: () => string = () => new Date().toISOString(),
-): Promise<{ nimi: string; xml: string }> {
+): Promise<{ nimi: string; xml: string; sava: Cents | null }> {
   const tiedot = luePalkkatiedot(await client.haeAsetukset());
-  const ajot = (await haePalkkaAjot(client)).filter((a) => kuukausiPaivasta(a.pvm) === kuukausi);
-  const sava = ajot
-    .flatMap((a) => a.palkka.henkilot)
-    .reduce((s, h) => s + h.tulos.sava, 0) as Cents;
+  const sava = kuukaudenSava(await haePalkkaAjot(client), kuukausi);
   const xml = erillisilmoitusXml({
     kuukausi,
-    sava: ajot.length > 0 ? sava : null,
+    sava,
     maksaja: maksajaAsetuksista(tiedot.asetukset, tiedot.palkatAsetukset),
     aikaleima: nyt(),
     // Tiedosto ladataan tuotannon lataus- ja tallennuspalveluun.
     tuotanto: true,
     asetukset: tiedot.palkatAsetukset,
   });
-  return { nimi: `erillisilmoitus-${kuukausi}.xml`, xml };
+  return { nimi: `erillisilmoitus-${kuukausi}.xml`, xml, sava };
 }
 
 /** Palkkalaskelmat, yksi PDF per henkilö (`palkkalaskelma-<sukunimi>-<maksupäivä>.pdf`). */

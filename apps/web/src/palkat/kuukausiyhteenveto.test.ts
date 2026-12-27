@@ -12,6 +12,7 @@ import {
   kuukausiyhteenvedot,
   maksuViennit,
 } from './kuukausiyhteenveto';
+import { lueErillisilmoitukset } from './usePalkatAsetukset';
 
 const c = (n: number) => n as Cents;
 const NYT = '2026-04-01T08:00:00.000Z';
@@ -127,7 +128,7 @@ describe('kuukausiyhteenvedot', () => {
     const kuukaudet = kuukausiyhteenvedot(
       tositteet,
       eraSaldot(tositteet),
-      { '2026-04': '2026-05-04' },
+      { '2026-04': { pvm: '2026-05-04', sava: c(9_588) } },
       { tyel: c(111), tvr: c(222) },
     );
     expect(kuukaudet.map((k) => k.kuukausi)).toEqual(['2026-05', '2026-04']);
@@ -138,6 +139,7 @@ describe('kuukausiyhteenvedot', () => {
       sava: 9_588,
       avoinEra: 89_988,
       erillisilmoitusLahetetty: '2026-05-04',
+      erillisilmoitusSava: 9_588,
       erillisilmoitusMaarapaiva: '2026-05-05',
       omaVeroEraPaiva: '2026-05-12',
       tyelVelka: 111,
@@ -152,9 +154,13 @@ describe('kuukausiyhteenvedot', () => {
   });
 
   it('merkitty tai pyydetty kuukausi ilman palkka-ajoja on mukana nollina', () => {
-    const kuukaudet = kuukausiyhteenvedot([], new Map(), { '2026-02': '2026-03-02' }, EI_SALDOJA, [
-      '2026-03',
-    ]);
+    const kuukaudet = kuukausiyhteenvedot(
+      [],
+      new Map(),
+      { '2026-02': { pvm: '2026-03-02' } },
+      EI_SALDOJA,
+      ['2026-03'],
+    );
     expect(kuukaudet.map((k) => [k.kuukausi, k.ajot, k.sava, k.avoinEra])).toEqual([
       ['2026-03', [], 0, 0],
       ['2026-02', [], 0, 0],
@@ -286,12 +292,41 @@ describe('avoimetOmaVeroErat ja eraSaldot', () => {
   });
 });
 
+describe('lueErillisilmoitukset', () => {
+  const lue = (arvo: unknown) =>
+    lueErillisilmoitukset({ PalkatErillisilmoitukset: JSON.stringify(arvo) });
+
+  it('lukee uuden ja vanhan muodon', () => {
+    expect(
+      lue({
+        '2026-01': '2026-02-03',
+        '2026-02': { pvm: '2026-03-03', sava: null },
+        '2026-03': { pvm: '2026-04-03', sava: 5768 },
+      }),
+    ).toEqual({
+      '2026-01': { pvm: '2026-02-03' },
+      '2026-02': { pvm: '2026-03-03', sava: null },
+      '2026-03': { pvm: '2026-04-03', sava: 5768 },
+    });
+  });
+
+  it.each([
+    { '2026-13': '2026-02-03' },
+    { '2026-01': '2026-02-31' },
+    { '2026-01': { pvm: '2026-02-03', sava: 57.68 } },
+    { '2026-01': { pvm: '2026-02-03', sava: -1 } },
+    { '2026-01': { sava: 5768 } },
+  ])('virheellinen merkintä hylätään: %j', (arvo) => {
+    expect(() => lue(arvo)).toThrow();
+  });
+});
+
 describe('ilmoituksettomatKuukaudet', () => {
   it('päättyneet kuukaudet ilman palkkatositteita ja merkintää, uusin ensin', async () => {
     const { tositteet } = await kolmeAjoa();
     const kuukaudet = ilmoituksettomatKuukaudet(
       tositteet,
-      { '2026-06': '2026-07-01' },
+      { '2026-06': { pvm: '2026-07-01', sava: null } },
       '2026-08-10',
     );
     expect(kuukaudet).toHaveLength(9);

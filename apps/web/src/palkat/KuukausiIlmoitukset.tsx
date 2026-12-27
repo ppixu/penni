@@ -3,26 +3,35 @@ import { TaittuvaOtsikko } from '@/components/TaittuvaOtsikko';
 import { Button } from '@/components/ui/button';
 import { lataaTiedosto } from '@/lib/lataaTiedosto';
 import type { IsoDate } from '@penni/engine';
+import { type Cents, muotoileEuro } from '@penni/euro';
 import { type ReactNode, useId, useState } from 'react';
 import { IlmoituksenTila, ValmisMerkki } from './IlmoituksenTila.js';
 import { OmaVeroMaksu } from './OmaVeroMaksu.js';
 import {
   type KuukausiYhteenveto,
+  kuukaudenSava,
   kuukausiPaivasta,
   kuukausiTekstina,
 } from './kuukausiyhteenveto.js';
+import { haePalkkaAjot } from './palkkaAjoTiedot.js';
 import { erillisilmoitus } from './palkkaAjonTiedostot.js';
 import { tiedostoVirhe } from './tiedostoVirhe.js';
 
 const OHJE = 'text-[12px] text-[var(--text-muted)]';
 
+/** Tallentaa lähetysmerkinnän ja ilmoitetun summan (null = ei palkanmaksua). */
+type Merkitse = (kuukausi: string, sava: Cents | null) => Promise<void>;
+
 export interface KuukausiTiedot {
   yhteenveto: KuukausiYhteenveto;
-  /** Palkanmaksua on tallennettu tai muokattu sen jälkeen, kun ilmoitus merkittiin lähetetyksi. */
+  /** Kirjanpidon sairausvakuutusmaksu ei ole enää sama kuin lähetetyssä ilmoituksessa. */
   muuttunut: boolean;
   /** Kuukauden palkkatositteet, joilla ei ole palkkalaskentaa: niiden maksut puuttuvat luvuista. */
   ilmanLaskentaa: number;
 }
+
+const savaTekstina = (sava: Cents | null): string =>
+  sava === null ? 'ei palkanmaksua' : `sairausvakuutusmaksu ${muotoileEuro(sava)}`;
 
 /** Työnantajan erillisilmoitus: lataus, merkintä lähetetyksi ja ohje korjaamisesta. */
 function Erillisilmoitus({
@@ -33,12 +42,19 @@ function Erillisilmoitus({
   tiedot: KuukausiTiedot;
   tanaan: IsoDate;
   /** Puuttuu, kun merkintöjä ei voi tallentaa (asetus on vioittunut). */
-  onMerkitse: ((kuukausi: string) => Promise<void>) | undefined;
+  onMerkitse: Merkitse | undefined;
 }) {
   const client = useKpClient();
   const [tyossa, setTyossa] = useState(false);
   const [virhe, setVirhe] = useState<ReactNode>(null);
-  const { kuukausi, ajot, erillisilmoitusLahetetty: lahetetty } = yhteenveto;
+  /** Tässä näkymässä viimeksi ladatun tiedoston summa: merkintä tallentaa sen, joka on lähetetty. */
+  const [ladattu, setLadattu] = useState<{ sava: Cents | null } | null>(null);
+  const {
+    kuukausi,
+    ajot,
+    erillisilmoitusLahetetty: lahetetty,
+    erillisilmoitusSava: ilmoitettu,
+  } = yhteenveto;
   const teksti = kuukausiTekstina(kuukausi);
   const eiPalkkoja = ajot.length === 0;
 
@@ -56,8 +72,9 @@ function Erillisilmoitus({
 
   const lataa = () =>
     tee(async () => {
-      const { nimi, xml } = await erillisilmoitus(client, kuukausi);
+      const { nimi, xml, sava } = await erillisilmoitus(client, kuukausi);
       lataaTiedosto(xml, nimi, 'application/xml');
+      setLadattu({ sava });
     });
 
   const merkitse = () =>
@@ -68,7 +85,8 @@ function Erillisilmoitus({
         )
       )
         return;
-      await onMerkitse?.(kuukausi);
+      const sava = ladattu ? ladattu.sava : kuukaudenSava(await haePalkkaAjot(client), kuukausi);
+      await onMerkitse?.(kuukausi, sava);
     });
 
   return (
@@ -100,8 +118,10 @@ function Erillisilmoitus({
       )}
       {muuttunut && (
         <p className="text-[12px] text-[var(--warning)]">
-          Kuukauden palkanmaksua on muutettu merkinnän jälkeen. Tarkista, että lähetetty summa pitää
-          yhä paikkansa.
+          Kuukauden palkanmaksua on muutettu merkinnän jälkeen.{' '}
+          {ilmoitettu === undefined
+            ? 'Tarkista, että lähetetty summa pitää yhä paikkansa.'
+            : `Ilmoituksessa: ${savaTekstina(ilmoitettu)}. Kirjanpidossa nyt: ${savaTekstina(eiPalkkoja ? null : yhteenveto.sava)}. Korjaa ilmoitus Tulorekisterin asiointipalvelussa.`}
         </p>
       )}
       {ilmanLaskentaa > 0 && (
@@ -153,7 +173,7 @@ function Kuukausi({
   uusin: boolean;
   viite: string | undefined;
   tanaan: IsoDate;
-  onMerkitse: ((kuukausi: string) => Promise<void>) | undefined;
+  onMerkitse: Merkitse | undefined;
 }) {
   const { yhteenveto } = tiedot;
   const sisaltoId = useId();
@@ -189,7 +209,7 @@ export function KuukausiIlmoitukset({
   kuukaudet: readonly KuukausiTiedot[];
   viite: string | undefined;
   tanaan: IsoDate;
-  onMerkitse: ((kuukausi: string) => Promise<void>) | undefined;
+  onMerkitse: Merkitse | undefined;
 }) {
   if (kuukaudet.length === 0) return null;
   return (

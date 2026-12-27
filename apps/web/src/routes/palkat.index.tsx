@@ -7,6 +7,7 @@ import { PalkatLista } from '@/palkat/PalkatLista';
 import {
   eraSaldot,
   ilmoituksettomatKuukaudet,
+  kuukaudenSava,
   kuukausiPaivasta,
   kuukausiTekstina,
   kuukausiyhteenvedot,
@@ -55,14 +56,22 @@ function Palkat() {
       { tyel, tvr },
       lisakuukaudet,
     ).map((yhteenveto) => {
-      const { kuukausi, erillisilmoitusLahetetty: lahetetty } = yhteenveto;
+      const {
+        kuukausi,
+        erillisilmoitusLahetetty: lahetetty,
+        erillisilmoitusSava: ilmoitettu,
+      } = yhteenveto;
       return {
         yhteenveto,
+        // Vanhassa merkinnässä ei ole summaa: verrataan tallennuspäiviä.
         muuttunut:
           lahetetty !== undefined &&
-          ajot.some(
-            (a) => kuukausiPaivasta(a.pvm) === kuukausi && paivaksi(a.palkka.laskettu) > lahetetty,
-          ),
+          (ilmoitettu !== undefined
+            ? ilmoitettu !== kuukaudenSava(ajot, kuukausi)
+            : ajot.some(
+                (a) =>
+                  kuukausiPaivasta(a.pvm) === kuukausi && paivaksi(a.palkka.laskettu) > lahetetty,
+              )),
         ilmanLaskentaa: tositteet.filter(
           (t) =>
             t.tyyppi === TositeTyyppi.PALKKA &&
@@ -170,7 +179,9 @@ function Palkat() {
               kuukaudet={kuukaudet}
               viite={asetukset.omaVeroViite}
               tanaan={tanaan}
-              onMerkitse={merkintaVirhe ? undefined : (k) => merkitse(k, tanaan)}
+              onMerkitse={
+                merkintaVirhe ? undefined : (k, sava) => merkitse(k, { pvm: tanaan, sava })
+              }
             />
 
             {palkattomat.length > 0 && (

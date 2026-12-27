@@ -12,7 +12,8 @@ import {
   omaVeroEraPaiva,
   palkkatietoilmoituksenMaarapaiva,
 } from '@penni/palkat';
-import { PalkkaAjoVirhe, palkkaAjotTositteista } from './palkkaAjoTiedot';
+import { type AiempiAjo, PalkkaAjoVirhe, palkkaAjotTositteista } from './palkkaAjoTiedot';
+import type { ErillisMerkinta } from './usePalkatAsetukset';
 
 /**
  * Palkanmaksun kuukausitason laskenta (puhdas): maksukuukauden ilmoitukset ja OmaVero-velka sekä
@@ -33,6 +34,8 @@ export interface KuukausiYhteenveto {
    */
   keskenAjot: { tositeId: number; maksupaiva: IsoDate; lahetetty: boolean }[];
   erillisilmoitusLahetetty?: IsoDate;
+  /** Ilmoitettu sairausvakuutusmaksu (null = ei palkanmaksua); puuttuu vanhasta merkinnästä. */
+  erillisilmoitusSava?: Cents | null;
   erillisilmoitusMaarapaiva: IsoDate;
   omaVeroEraPaiva: IsoDate;
   /** Koko kirjan vakuutusmaksuvelat (samat joka kuukaudella). */
@@ -46,6 +49,13 @@ export const kuukausiPaivasta = (pvm: IsoDate): string => pvm.slice(0, 7);
 export function kuukausiTekstina(kuukausi: string): string {
   const [v, k] = kuukausi.split('-');
   return `${Number(k)}/${v}`;
+}
+
+/** Erillisilmoituksen summa maksukuukaudelta: ajojen sava yhteensä, null = ei palkanmaksua. */
+export function kuukaudenSava(ajot: readonly AiempiAjo[], kuukausi: string): Cents | null {
+  const omat = ajot.filter((a) => kuukausiPaivasta(a.pvm) === kuukausi);
+  if (omat.length === 0) return null;
+  return omat.flatMap((a) => a.palkka.henkilot).reduce((s, h) => s + h.tulos.sava, 0) as Cents;
 }
 
 /** Erien saldot kirjatuista tositteista: Σ(debet − kredit), kuten moottorin `queryErat`. */
@@ -81,7 +91,7 @@ function erattomatAjot(tositteet: readonly StoredTosite[]): Set<number> {
 export function kuukausiyhteenvedot(
   tositteet: readonly StoredTosite[],
   erat: ReadonlyMap<number, Cents>,
-  erillis: Record<string, IsoDate>,
+  erillis: Record<string, ErillisMerkinta>,
   saldot: { tyel: Cents; tvr: Cents },
   lisakuukaudet: readonly string[] = [],
 ): KuukausiYhteenveto[] {
@@ -100,7 +110,7 @@ export function kuukausiyhteenvedot(
     .map((kuukausi) => {
       const omat = ajot.filter((a) => kuukausiPaivasta(a.pvm) === kuukausi);
       const henkilot = omat.flatMap((a) => a.palkka.henkilot);
-      const lahetetty = erillis[kuukausi];
+      const merkinta = erillis[kuukausi];
       return {
         kuukausi,
         ajot: omat.map((a) => ({
@@ -122,7 +132,12 @@ export function kuukausiyhteenvedot(
             maksupaiva: a.pvm,
             lahetetty: a.palkka.ilmoitus !== undefined,
           })),
-        ...(lahetetty !== undefined ? { erillisilmoitusLahetetty: lahetetty } : {}),
+        ...(merkinta
+          ? {
+              erillisilmoitusLahetetty: merkinta.pvm,
+              ...(merkinta.sava !== undefined ? { erillisilmoitusSava: merkinta.sava } : {}),
+            }
+          : {}),
         erillisilmoitusMaarapaiva: erillisilmoituksenMaarapaiva(kuukausi),
         omaVeroEraPaiva: omaVeroEraPaiva(kuukausi),
         tyelVelka: saldot.tyel,
@@ -137,7 +152,7 @@ export function kuukausiyhteenvedot(
  */
 export function ilmoituksettomatKuukaudet(
   tositteet: readonly StoredTosite[],
-  erillis: Record<string, IsoDate>,
+  erillis: Record<string, ErillisMerkinta>,
   tanaan: IsoDate,
 ): string[] {
   const palkalliset = new Set(

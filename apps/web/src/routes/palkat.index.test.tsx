@@ -225,7 +225,7 @@ describe('/palkat', () => {
     ).not.toBeInTheDocument();
     expect(JSON.parse((await client.haeAsetukset()).PalkatErillisilmoitukset ?? '')).toEqual({
       '2026-01': '2026-02-03',
-      '2026-04': '2026-05-04',
+      '2026-04': { pvm: '2026-05-04', sava: 5768 },
     });
   });
 
@@ -244,6 +244,38 @@ describe('/palkat', () => {
     // Lähetetty, mutta maksu on auki: kuukausi on avattuna.
     const ilmoitus = await screen.findByRole('region', { name: 'Erillisilmoitus 4/2026' });
     expect(ilmoitus).toHaveTextContent('muutettu merkinnän jälkeen');
+  });
+
+  it('ilmoitettu summa eroaa kirjanpidosta: samana päivänä muutettu ajo huomataan', async () => {
+    await renderRoute('/palkat', {
+      seed: palkkaSiemen({
+        PalkatErillisilmoitukset: '{"2026-04":{"pvm":"2026-04-01","sava":5000}}',
+      }),
+      arrange: huhtikuunAjo,
+    });
+    const ilmoitus = await screen.findByRole('region', { name: 'Erillisilmoitus 4/2026' });
+    expect(ilmoitus).toHaveTextContent('Ilmoituksessa: sairausvakuutusmaksu 50,00 €');
+    expect(ilmoitus).toHaveTextContent('Kirjanpidossa nyt: sairausvakuutusmaksu 57,68 €');
+  });
+
+  it('merkintä tallentaa ladatun tiedoston summan, ei myöhemmin muuttunutta', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const lataukset = seuraaLatauksia();
+    const { user, client } = await renderRoute('/palkat', {
+      seed: palkkaSiemen(),
+      arrange: huhtikuunAjo,
+    });
+    const ilmoitus = await screen.findByRole('region', { name: 'Erillisilmoitus 4/2026' });
+    await user.click(within(ilmoitus).getByRole('button', { name: 'Lataa XML' }));
+    await waitFor(() => expect(lataukset.nimet).toHaveLength(1));
+    // Toinen ikkuna lisää kuukaudelle palkanmaksun latauksen jälkeen.
+    await tallennaPalkkaAjo(client, luonnosA('2026-04-30'), undefined, () => NYT);
+    await user.click(within(ilmoitus).getByRole('button', { name: 'Merkitse lähetetyksi' }));
+    await waitFor(async () =>
+      expect(JSON.parse((await client.haeAsetukset()).PalkatErillisilmoitukset ?? '{}')).toEqual({
+        '2026-04': { pvm: '2026-05-04', sava: 5768 },
+      }),
+    );
   });
 
   it('Ei palkanmaksua: kuukauden valinta, ilmoitus koodilla 101', async () => {
