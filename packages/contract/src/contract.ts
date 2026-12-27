@@ -9,6 +9,7 @@ import {
   WireAsetuksetSchema,
   WireAvoinEnnakkoSchema,
   WireBudjettiRiviSchema,
+  WireBudjettiRiviSyoteSchema,
   WireBudjettivertailuRiviSchema,
   WireErantyneetToistotSchema,
   WireEuMyyntiSchema,
@@ -39,16 +40,19 @@ import {
   WireRyhmalaskuSyoteSchema,
   WireSaldotSchema,
   WireSuoritusSyoteSchema,
+  WireTilaSyoteSchema,
   WireTiliSchema,
   WireTilikausiSchema,
   WireTilinavausSyoteSchema,
   WireTilinpaatosDocSchema,
   WireToistoLaskustaSchema,
   WireToistoSchema,
+  WireToistoSyoteSchema,
   WireTositeSchema,
   WireTositeSyoteSchema,
   WireTuloveroSyoteSchema,
   WireTuoteSchema,
+  WireTuoteSyoteSchema,
   WireVahvistusSyoteSchema,
   WireVakioviiteSchema,
   WireVakioviiteSyoteSchema,
@@ -56,6 +60,7 @@ import {
   WireVerolaskelmaSchema,
   WireVientiSchema,
   WireVirheSchema,
+  onTarkkaRaha,
 } from './schema/wire.js';
 
 const c = initContract();
@@ -155,7 +160,7 @@ const AlvLaskelmaQuery = z.object({
 const VerolaskelmaQuery = z.object({
   alkupvm: z.string(),
   loppupvm: z.string(),
-  aiempiTappio: z.string().optional(),
+  aiempiTappio: z.string().refine(onTarkkaRaha).optional(),
 });
 
 const PoistotQuery = z.object({
@@ -206,7 +211,7 @@ export const contract = c.router({
   muutaTila: {
     method: 'PATCH',
     path: '/tositteet/:id',
-    body: z.object({ tila: z.number() }).passthrough(),
+    body: WireTilaSyoteSchema,
     responses: { 200: z.null() },
   },
   poistaTosite: { method: 'DELETE', path: '/tositteet/:id', responses: { 200: z.null() } },
@@ -502,7 +507,7 @@ export const contract = c.router({
   tallennaBudjetti: {
     method: 'PUT',
     path: '/budjetti/:tilikausi',
-    body: z.array(WireBudjettiRiviSchema),
+    body: z.array(WireBudjettiRiviSyoteSchema),
     responses: { 200: z.null() },
   },
   // /tuotteet, /vakioviitteet, /toistot (laskutuksen rekisterit)
@@ -510,7 +515,7 @@ export const contract = c.router({
   tallennaTuote: {
     method: 'POST',
     path: '/tuotteet',
-    body: WireTuoteSchema,
+    body: WireTuoteSyoteSchema,
     responses: { 200: WireTuoteSchema, 201: WireTuoteSchema },
   },
   poistaTuote: { method: 'DELETE', path: '/tuotteet/:id', responses: { 200: z.null() } },
@@ -534,7 +539,7 @@ export const contract = c.router({
   tallennaToisto: {
     method: 'POST',
     path: '/toistot',
-    body: WireToistoSchema,
+    body: WireToistoSyoteSchema,
     responses: { 200: WireToistoSchema, 201: WireToistoSchema },
   },
   poistaToisto: { method: 'DELETE', path: '/toistot/:id', responses: { 200: z.null() } },

@@ -35,7 +35,16 @@ function tarkistaEuro(e: XmlElementti, missa: string): void {
 function lueSumma(s: string | undefined, missa: string): Cents {
   if (s === undefined || !/^\d+(?:\.\d{1,2})?$/.test(s))
     throw virhe(`Virheellinen summa "${s ?? ''}" (${missa})`);
-  return Euro.fromString(s);
+  return sentteina(s, missa);
+}
+
+/** Muodoltaan kelvollinen summa sentteinä; liian suuri on tiedostovirhe. */
+function sentteina(s: string, missa: string): Cents {
+  try {
+    return Euro.fromString(s);
+  } catch {
+    throw virhe(`Virheellinen summa "${s}" (${missa})`);
+  }
 }
 
 function lueEuroSumma(e: XmlElementti, missa: string): Cents {
@@ -128,7 +137,7 @@ function alkuperainenSumma(osa: XmlElementti | undefined): AlkuperainenSumma | u
   if (!amt || !valuutta || valuutta === 'EUR') return undefined;
   if (!/^\d+(?:\.\d+)?$/.test(amt.teksti))
     throw virhe(`Virheellinen summa "${amt.teksti}" (alkuperäinen summa)`);
-  return { valuutta, maara: Euro.fromString(amt.teksti) };
+  return { valuutta, maara: sentteina(amt.teksti, 'alkuperäinen summa') };
 }
 
 interface RiviLahde {

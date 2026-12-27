@@ -4,6 +4,7 @@ import {
   kausiTunnus,
   liitePaate,
   liiteTiedosto,
+  onNaytettava,
   tositeTiedosto,
   turvallinenNimi,
 } from './polut';
@@ -27,10 +28,33 @@ describe('tositeTiedosto', () => {
   });
 });
 
+describe('liiteTiedosto', () => {
+  it('skriptejä ajava muoto tallennetaan tekstinä', () => {
+    const nimi = (n: string, tyyppi: string) => liiteTiedosto('2025', '', 7, 1, n, tyyppi);
+    expect(nimi('sivu.html', 'text/html')).toBe('2025--00000007_01.html.txt');
+    expect(nimi('sivu.HTM', 'text/plain')).toBe('2025--00000007_01.htm.txt');
+    expect(nimi('kuva.svg', 'image/svg+xml')).toBe('2025--00000007_01.svg.txt');
+    expect(nimi('kuva', 'image/svg+xml')).toBe('2025--00000007_01.svg.txt');
+    expect(nimi('data.xml', 'application/xml')).toBe('2025--00000007_01.xml.txt');
+    expect(nimi('data.csv', 'text/csv')).toBe('2025--00000007_01.csv');
+  });
+});
+
 describe('liitePaate', () => {
   it('ottaa päätteen nimestä pienaakkosina', () => {
     expect(liitePaate('Kuitti.PDF', 'application/pdf')).toBe('pdf');
     expect(liitePaate('a.tar.gz', 'application/gzip')).toBe('gz');
+  });
+  it('selaimessa näytettävän liitteen pääte tulee tyypistä, ei nimestä', () => {
+    expect(liitePaate('kuitti.html', 'application/pdf')).toBe('pdf');
+    expect(liitePaate('kuitti.svg', 'image/png')).toBe('png');
+    expect(liitePaate('kuitti.html', 'image/tuntematon')).toBe('bin');
+    // Saman tyypin toinen pääte säilyy.
+    expect(liitePaate('kuva.JPG', 'image/jpeg')).toBe('jpg');
+    expect(liitePaate('kuva.tif', 'image/tiff')).toBe('tif');
+    // Tuoduissa kirjoissa esiintyvä epävirallinen tyyppi.
+    expect(liitePaate('kuva.jpg', 'image/jpg')).toBe('jpg');
+    expect(onNaytettava('image/jpg')).toBe(true);
   });
   it('ottaa päätteen MIME-alatyypistä kun nimessä ei ole', () => {
     expect(liitePaate('kuitti', 'image/jpeg')).toBe('jpeg');

@@ -1,6 +1,7 @@
+import { createHash } from 'node:crypto';
 import { ResourceError, TositeTila, TositeTyyppi } from '@penni/engine';
 import type { Cents } from '@penni/euro';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createMemoryStorage } from '../../../storage-memory/src/memory.js';
 import {
   haeTosite,
@@ -8,7 +9,9 @@ import {
   listaaTositteet,
   listaaViennit,
   muutaTositteenTila,
+  poistaLiite,
   poistaTosite,
+  tallennaLiite,
   tallennaTosite,
 } from './tositeResource.js';
 
@@ -243,6 +246,21 @@ describe('tallennaTosite', () => {
   });
 });
 
+describe('tallennaTosite: epätarkka summa', () => {
+  it.each([Number.POSITIVE_INFINITY, 0.5, 2 ** 53])('%s hylätään luonnoksessakin', async (n) => {
+    const s = createMemoryStorage(seed);
+    const viennit = [
+      { tili: 1900, debet: c(n), kredit: c(0) },
+      { tili: 3000, debet: c(0), kredit: c(n) },
+    ].map((v) => ({ ...v, pvm: '2026-03-01', alvKoodi: 0, alvProsentti: 0 }));
+    for (const tila of [TositeTila.LUONNOS, TositeTila.KIRJANPIDOSSA])
+      await expect(
+        tallennaTosite(s, { pvm: '2026-03-01', tyyppi: 0, sarja: '', tila, viennit }, env),
+      ).rejects.toMatchObject({ code: 'EIVALMISTU' });
+    expect(await s.listTositteet({ bucket: 'luonnos' })).toEqual([]);
+  });
+});
+
 describe('muutaTositteenTila + poistaTosite', () => {
   it('finalizing a draft via PATCH assigns a tunniste', async () => {
     const s = createMemoryStorage(seed);
@@ -311,6 +329,9 @@ describe('listaaViennit', () => {
   });
 });
 
+/** Tarkiste laskettuna moottorista riippumatta. */
+const sha256 = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
+
 describe('lisaaLiite', () => {
   const liite = (tosite: number) => ({
     tosite,
@@ -333,12 +354,21 @@ describe('lisaaLiite', () => {
     const t = await tallennaTosite(s, tosite('2026-06-01', TositeTila.LUONNOS), env);
     const meta = await lisaaLiite(s, liite(t.id), { ...env, lahde: 'agentti:testi' });
     expect(meta).toMatchObject({ tosite: t.id, nimi: 'kuitti.pdf', tyyppi: 'application/pdf' });
+    expect(meta.sha).toBe(sha256(liite(t.id).data));
     expect(await s.getLiitteet(t.id)).toHaveLength(1);
     const loki = await s.getLoki(t.id);
     expect(loki.at(-1)).toMatchObject({
       tila: TositeTila.LUONNOS,
       lahde: 'agentti:testi',
-      data: { liite: { id: meta.id, nimi: 'kuitti.pdf', tyyppi: 'application/pdf', sha: 'ab12' } },
+      // Kutsujan ilmoittama sha ('ab12') ohitetaan: tarkiste lasketaan tavuista.
+      data: {
+        liite: {
+          id: meta.id,
+          nimi: 'kuitti.pdf',
+          tyyppi: 'application/pdf',
+          sha: sha256(liite(t.id).data),
+        },
+      },
     });
     expect((await haeTosite(s, t.id))?.tila).toBe(TositeTila.LUONNOS);
   });
@@ -379,5 +409,116 @@ describe('lisaaLiite', () => {
     expect(toka.id).not.toBe(eka.id);
     expect(toka.roolinimi).toBeUndefined();
     expect(await s.getLiitteet(t.id)).toHaveLength(2);
+  });
+});
+
+describe('tallennaLiite ja poistaLiite', () => {
+  const liite = (tosite: number) => ({
+    tosite,
+    nimi: 'kuitti.pdf',
+    tyyppi: 'application/pdf',
+    sha: 'ab12',
+    luotu: '2026-06-01T00:00:00.000Z',
+    data: new Uint8Array([1, 2, 3]),
+  });
+  const tosite = (pvm: string, tila: number) => ({
+    pvm,
+    tyyppi: 0,
+    sarja: '',
+    tila,
+    viennit: vientiPari(1000).viennit.map((v) => ({ ...v, pvm })),
+  });
+  const lukittu = async () => {
+    const s = createMemoryStorage(seed);
+    const t = await tallennaTosite(s, tosite('2026-03-01', TositeTila.KIRJANPIDOSSA), env);
+    const meta = await tallennaLiite(s, liite(t.id), env);
+    await s.patchAsetukset({ TilitPaatetty: '2026-03-31' });
+    return { s, t, meta };
+  };
+
+  it('lukitun kauden tositteen liitettä ei voi lisätä, korvata eikä poistaa', async () => {
+    const { s, t, meta } = await lukittu();
+    const lokia = (await s.getLoki(t.id)).length;
+    const hylkays = { code: 'PVMLUKITTU' };
+    await expect(tallennaLiite(s, liite(t.id), env)).rejects.toMatchObject(hylkays);
+    await expect(
+      tallennaLiite(s, { ...liite(t.id), id: meta.id, data: new Uint8Array([9]) }, env),
+    ).rejects.toMatchObject(hylkays);
+    await expect(poistaLiite(s, meta.id, env)).rejects.toMatchObject(hylkays);
+    expect((await s.getLiite(meta.id))?.data).toEqual(new Uint8Array([1, 2, 3]));
+    expect(await s.getLiitteet(t.id)).toHaveLength(1);
+    expect(await s.getLoki(t.id)).toHaveLength(lokia);
+  });
+
+  it('lukitun tositteen liitettä ei voi siirtää avoimelle tositteelle', async () => {
+    const { s, t, meta } = await lukittu();
+    const avoin = await tallennaTosite(s, tosite('2026-06-01', TositeTila.KIRJANPIDOSSA), env);
+    await expect(tallennaLiite(s, { ...liite(avoin.id), id: meta.id }, env)).rejects.toMatchObject({
+      code: 'PVMLUKITTU',
+    });
+    expect(await s.getLiitteet(t.id)).toHaveLength(1);
+  });
+
+  it('lisäys, korvaus ja poisto jäävät tositelokiin; tila ja numero säilyvät', async () => {
+    const s = createMemoryStorage(seed);
+    const t = await tallennaTosite(s, tosite('2026-06-01', TositeTila.KIRJANPIDOSSA), env);
+    const meta = await tallennaLiite(s, liite(t.id), { ...env, userId: 7 });
+    const uusi = new Uint8Array([4, 5]);
+    await tallennaLiite(s, { ...liite(t.id), id: meta.id, nimi: 'uusi.pdf', data: uusi }, env);
+    await poistaLiite(s, meta.id, env);
+    const tiedot = { id: meta.id, tyyppi: 'application/pdf' };
+    const eka = { ...tiedot, nimi: 'kuitti.pdf', sha: sha256(liite(t.id).data) };
+    const toka = { ...tiedot, nimi: 'uusi.pdf', sha: sha256(uusi) };
+    const loki = (await s.getLoki(t.id)).slice(1);
+    expect(loki.map((l) => l.data)).toEqual([
+      { liite: eka },
+      { liite: toka, korvattuLiite: eka },
+      { poistettuLiite: toka },
+    ]);
+    expect(loki[0]?.userId).toBe(7);
+    expect(await haeTosite(s, t.id)).toEqual(t);
+  });
+
+  it('tuodun liitteen poisto kirjaa lokiin tavuista lasketun tarkisteen, ei tallennettua', async () => {
+    const s = createMemoryStorage(seed);
+    const t = await tallennaTosite(s, tosite('2026-06-01', TositeTila.KIRJANPIDOSSA), env);
+    const tuotu = await s.saveLiite(liite(t.id));
+    expect(tuotu.sha).toBe('ab12');
+    await poistaLiite(s, tuotu.id, env);
+    expect((await s.getLoki(t.id)).at(-1)?.data).toMatchObject({
+      poistettuLiite: { id: tuotu.id, sha: sha256(liite(t.id).data) },
+    });
+  });
+
+  it('ilman Web Cryptoa vahvistamatonta tarkistetta ei tallenneta eikä kirjata', async () => {
+    const s = createMemoryStorage(seed);
+    const t = await tallennaTosite(s, tosite('2026-06-01', TositeTila.KIRJANPIDOSSA), env);
+    vi.stubGlobal('crypto', {});
+    try {
+      const meta = await tallennaLiite(s, liite(t.id), env);
+      expect('sha' in meta).toBe(false);
+      expect((await s.getLoki(t.id)).at(-1)?.data).toMatchObject({ liite: { sha: null } });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('luonnoksen liitteet toimivat lukitullakin päivällä', async () => {
+    const s = createMemoryStorage(seed);
+    const t = await tallennaTosite(s, tosite('2026-03-01', TositeTila.LUONNOS), env);
+    await s.patchAsetukset({ TilitPaatetty: '2026-03-31' });
+    const meta = await tallennaLiite(s, liite(t.id), env);
+    await poistaLiite(s, meta.id, env);
+    expect(await s.getLiitteet(t.id)).toHaveLength(0);
+    expect((await haeTosite(s, t.id))?.tila).toBe(TositeTila.LUONNOS);
+  });
+
+  it('liite ilman tositetta tallentuu ja poistuu, ja olematon poisto on hiljainen', async () => {
+    const s = createMemoryStorage(seed);
+    const meta = await tallennaLiite(s, liite(0), env);
+    expect(await s.getLiite(meta.id)).not.toBeNull();
+    await poistaLiite(s, meta.id, env);
+    expect(await s.getLiite(meta.id)).toBeNull();
+    await expect(poistaLiite(s, 999, env)).resolves.toBeUndefined();
   });
 });

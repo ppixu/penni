@@ -10,10 +10,14 @@ import {
   lataaKartta,
   nimi,
 } from '@penni/engine';
+import { ASETUS } from '@penni/palkat';
 import { csvSentit, csvTiedosto } from './csv';
 
 /** Tositteet, jotka viedään JSON:iin (kaikki muut paitsi poistetut). */
 const JSON_KORIT: readonly TositeBucket[] = ['kirjanpidossa', 'luonnos', 'saapuneet', 'malli'];
+
+/** Asetukset, joissa on työntekijöiden henkilötunnuksia, tilinumeroita ja palkkoja. */
+export const HENKILOTIETOASETUKSET: readonly string[] = [ASETUS.tyontekijat];
 
 const BOM = '﻿';
 const enkoodaa = new TextEncoder();
@@ -45,7 +49,29 @@ function liitePolku(tositeId: number, liiteId: number, liiteNimi: string, tyyppi
   return `liitteet/${tositeId}-${liiteId}-${turvallinenNimi(runko)}.${paate}`;
 }
 
-function lueminut(): string {
+const HENKILOTIEDOT_POIS = `Työntekijöiden henkilötiedot EIVÄT ole mukana (kirjanpito.json:n asetus
+PalkatTyontekijat: henkilötunnukset, osoitteet, tilinumerot, palkat ja verokortit). Ne saa
+mukaan rastittamalla valinnan viennin yhteydessä.`;
+
+const HENKILOTIEDOT_MUKANA = `Työntekijöiden henkilötiedot OVAT mukana salaamattomina (kirjanpito.json:n asetus
+PalkatTyontekijat: henkilötunnukset, osoitteet, tilinumerot, palkat ja verokortit). Säilytä
+paketti turvallisessa paikassa äläkä lähetä sitä sähköpostilla.`;
+
+const PALKKATOSITTEET = `Palkkatositteissa ja niiden liitteinä olevissa palkkalaskelmissa on aina työntekijöiden nimiä
+ja palkkoja, palkkalaskelmissa myös syntymäaikoja, osoitteita ja tilinumeroita.`;
+
+/** `henkilotiedot`: ovatko työntekijätiedot mukana; undefined, kun kirjassa ei ole niitä. */
+function lueminut(henkilotiedot: boolean | undefined): string {
+  const osio =
+    henkilotiedot === undefined
+      ? ''
+      : `
+Henkilötiedot
+-------------
+${henkilotiedot ? HENKILOTIEDOT_MUKANA : HENKILOTIEDOT_POIS}
+
+${PALKKATOSITTEET}
+`;
   return `${BOM}Penni - koko kirjanpidon vienti
 ============================
 
@@ -81,7 +107,7 @@ lainausmerkit kahdennettu (RFC 4180). Päivämäärät ovat muotoa VVVV-KK-PP. R
 desimaalipilkulla ja kahdella desimaalilla ilman tuhaterotinta (esim. -1234,50).
 Taulukkolaskentaohjelman kaavoilta suojaamiseksi kaavamerkillä (=, +, @, -) alkava teksti
 alkaa CSV:ssä heittomerkillä; tarkka teksti on kirjanpito.json:ssa.
-`;
+${osio}`;
 }
 
 function kumppaniRivi(k: Kumppani): (string | number)[] {
@@ -106,6 +132,8 @@ function kumppaniRivi(k: Kumppani): (string | number)[] {
 export async function rakennaVienti(p: {
   client: KpClient;
   nyt?: () => Date;
+  /** Viedäänkö myös työntekijöiden henkilötiedot (oletus: ei). */
+  tyontekijatiedot?: boolean;
 }): Promise<{ tiedostonimi: string; zip: Uint8Array }> {
   const { client } = p;
   const nyt = p.nyt ? p.nyt() : new Date();
@@ -140,11 +168,18 @@ export async function rakennaVienti(p: {
     tositteetJson.push({ ...tallennettu, liitteet });
   }
 
+  const henkiloavaimet = HENKILOTIETOASETUKSET.filter((k) => init.asetukset[k] !== undefined);
+  const jatetaanPois = p.tyontekijatiedot ? [] : henkiloavaimet;
+  const asetukset = Object.fromEntries(
+    Object.entries(init.asetukset).filter(([k]) => !jatetaanPois.includes(k)),
+  );
+
   const json = {
     muoto: 'penni-kirjanpito',
     versio: 1,
     luotu: nyt.toISOString(),
-    asetukset: init.asetukset,
+    asetukset,
+    ...(jatetaanPois.length > 0 ? { poisJatetytAsetukset: jatetaanPois } : {}),
     tilit: init.tilit,
     tilikaudet: init.tilikaudet,
     tositesarjat: init.tositesarjat,
@@ -249,7 +284,12 @@ export async function rakennaVienti(p: {
   );
 
   const tiedostot: { polku: string; data: Uint8Array; pakkaa?: boolean }[] = [
-    { polku: 'LUEMINUT.txt', data: enkoodaa.encode(lueminut()) },
+    {
+      polku: 'LUEMINUT.txt',
+      data: enkoodaa.encode(
+        lueminut(henkiloavaimet.length > 0 ? jatetaanPois.length === 0 : undefined),
+      ),
+    },
     { polku: 'kirjanpito.json', data: enkoodaa.encode(JSON.stringify(json, null, 2)) },
     { polku: 'tilikartta.csv', data: tilikarttaCsv },
     { polku: 'tilikaudet.csv', data: tilikaudetCsv },

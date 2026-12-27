@@ -210,11 +210,13 @@ export function laskuReducer(tila: LaskuTila, action: LaskuAction): LaskuTila {
       return { ...tila, jaksoLoppuu: action.pvm };
     case 'lisaaEnnakonHyvitys': {
       const { ennakko, tili } = action;
-      // Yksi vähennysrivi per (ennakko, verokanta).
+      // Yksi vähennysrivi per (ennakko, alv-koodi, verokanta); koodi on ennakon koodi.
       if (
         tila.rivit.some(
           (r) =>
-            r.lisat?.ennakkoTosite === ennakko.tosite && r.alvProsentti === ennakko.alvProsentti,
+            r.lisat?.ennakkoTosite === ennakko.tosite &&
+            r.alvKoodi === ennakko.alvKoodi &&
+            r.alvProsentti === ennakko.alvProsentti,
         )
       )
         return tila;
@@ -223,7 +225,7 @@ export function laskuReducer(tila: LaskuTila, action: LaskuAction): LaskuTila {
         selite: `Ennakkolaskun ${ennakko.numero ?? ennakko.tosite} hyvitys`,
         myyntiKpl: 1,
         aNettoSnt: Euro.neg(ennakko.avoin),
-        alvKoodi: AlvKoodi.MYYNNIT_NETTO,
+        alvKoodi: ennakko.alvKoodi,
         alvProsentti: ennakko.alvProsentti,
         lisat: { ...(tili !== undefined ? { tili } : {}), ennakkoTosite: ennakko.tosite },
       };

@@ -7,10 +7,10 @@ import {
   poistaToisto,
   poistaTuote,
   poistaVakioviite,
-  tallennaToisto,
   tallennaTuote,
   tallennaVakioviite,
 } from './laskutusRekisterit.js';
+import { tallennaToisto } from './toistoResource.js';
 
 const seed = {
   tilit: [{ numero: 3000, tyyppi: 'CC', nimi: { fi: 'Myynti' } }],
@@ -18,6 +18,8 @@ const seed = {
   asetukset: { Nimi: 'Oy' },
 };
 const tuore = () => createMemoryStorage(seed);
+
+const env = { aika: '2026-06-01T00:00:00.000Z' };
 
 describe('tuoterekisteri', () => {
   it('lisää, päivittää ja poistaa tuotteen; hinta säilyy euroina', async () => {
@@ -152,18 +154,22 @@ describe('vakioviitteet', () => {
 describe('toistot', () => {
   it('lisää, päivittää ja poistaa toiston', async () => {
     const s = tuore();
-    const t = await tallennaToisto(s, {
-      kuukausia: 1,
-      seuraava: '2026-07-01',
-      aktiivinen: true,
-      pohja: {
-        maksutapa: 1,
-        maksuaikaPaivia: 14,
-        rivit: [{ myyntiKpl: 1, aNetto: 10, alvKoodi: 1, alvProsentti: 25.5 }],
+    const t = await tallennaToisto(
+      s,
+      {
+        kuukausia: 1,
+        seuraava: '2026-07-01',
+        aktiivinen: true,
+        pohja: {
+          maksutapa: 1,
+          maksuaikaPaivia: 14,
+          rivit: [{ myyntiKpl: 1, aNetto: 10, alvKoodi: 1, alvProsentti: 25.5 }],
+        },
       },
-    });
+      env,
+    );
     expect(t.id).toBeGreaterThan(0);
-    const p = await tallennaToisto(s, { ...t, aktiivinen: false });
+    const p = await tallennaToisto(s, { ...t, aktiivinen: false }, env);
     expect(p.id).toBe(t.id);
     expect(await haeToistot(s)).toHaveLength(1);
     expect((await haeToistot(s))[0]?.aktiivinen).toBe(false);

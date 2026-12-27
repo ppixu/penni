@@ -338,14 +338,12 @@ describe('rakennaArkisto', () => {
   });
 
   it('varoittaa etusivulla liitteestä, jonka tallennettu tarkiste ei täsmää', async () => {
-    const client = new InProcessClient(
-      createMemoryStorage({
-        tilit: TILIT,
-        tilikaudet: [{ alkaa: '2025-01-01', loppuu: '2025-12-31' }],
-        asetukset: ASETUKSET,
-      }),
-      () => '2026-01-15T00:00:00.000Z',
-    );
+    const storage = createMemoryStorage({
+      tilit: TILIT,
+      tilikaudet: [{ alkaa: '2025-01-01', loppuu: '2025-12-31' }],
+      asetukset: ASETUKSET,
+    });
+    const client = new InProcessClient(storage, () => '2026-01-15T00:00:00.000Z');
     const t = await client.luoTosite({
       pvm: '2025-03-01',
       tyyppi: 200,
@@ -353,7 +351,8 @@ describe('rakennaArkisto', () => {
       tila: 100,
       viennit: [vienti(1900, 100, 0, '2025-03-01'), vienti(3000, 0, 100, '2025-03-01')],
     });
-    await client.lisaaLiite({
+    // Suoraan varastoon kuten tuonti: moottori laskisi tarkisteen itse.
+    await storage.saveLiite({
       tosite: t.id,
       nimi: 'kuitti.pdf',
       tyyppi: 'application/pdf',

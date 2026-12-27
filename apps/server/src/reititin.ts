@@ -610,7 +610,7 @@ export function luoKasittelijat(storage: Storage, kello: () => string) {
     }),
 
     tallennaToisto: async ({ body }: { body: Record<string, unknown> }) => {
-      const tallennettu = await tallennaToisto(storage, decodeToisto(body));
+      const tallennettu = await tallennaToisto(storage, decodeToisto(body), env());
       return { status: 200 as const, body: encodeToisto(tallennettu) };
     },
 
@@ -646,7 +646,7 @@ export function luoKasittelijat(storage: Storage, kello: () => string) {
       // jotta tallennaLiite antaa uuden tunnisteen / tekee rooliupsertin.
       const { id: _drop, ...ilmanId } = decoded;
       const syote = body.id != null ? decoded : ilmanId;
-      const tallennettu = await tallennaLiite(storage, syote);
+      const tallennettu = await tallennaLiite(storage, syote, env());
       return { status: 200 as const, body: encodeLiiteMeta(tallennettu) };
     },
 
@@ -664,7 +664,7 @@ export function luoKasittelijat(storage: Storage, kello: () => string) {
     },
 
     poistaLiite: async ({ params }: { params: { id: string } }) => {
-      await poistaLiite(storage, Number(params.id));
+      await poistaLiite(storage, Number(params.id), env());
       return { status: 200 as const, body: null };
     },
 

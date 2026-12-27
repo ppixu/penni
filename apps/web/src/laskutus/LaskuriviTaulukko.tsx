@@ -409,6 +409,7 @@ export function LaskuriviTaulukko({
                         ennakot.find(
                           (e) =>
                             e.tosite === rivi.lisat?.ennakkoTosite &&
+                            e.alvKoodi === rivi.alvKoodi &&
                             e.alvProsentti === rivi.alvProsentti,
                         )?.avoin ??
                         // Ennakkoa ei löydy ladatuista (kysely latautuu tai luonnoksen ennakko on

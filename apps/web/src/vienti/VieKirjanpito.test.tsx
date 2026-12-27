@@ -32,6 +32,29 @@ describe('VieKirjanpito', () => {
     );
   });
 
+  it('työntekijätiedot viedään vain, kun valinta on rastittu', async () => {
+    const { user, client } = await renderWithProviders(<VieKirjanpito />, {
+      seed: async (c) => {
+        await c.paivitaAsetukset({ PalkatTyontekijat: '[{"id":"t1"}]' });
+      },
+    });
+    const init = vi.spyOn(client, 'haeInit');
+    const valinta = await screen.findByRole('checkbox', { name: /työntekijöiden henkilötiedot/i });
+    expect(valinta).not.toBeChecked();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.click(valinta);
+    expect(screen.getByRole('alert')).toHaveTextContent(/henkilötunnukset/);
+    await user.click(screen.getByRole('button', { name: 'Vie kirjanpito' }));
+    await waitFor(() => expect(lataukset).toHaveLength(1));
+    expect(init).toHaveBeenCalled();
+  });
+
+  it('valintaa ei näytetä, kun kirjassa ei ole työntekijöitä', async () => {
+    await renderWithProviders(<VieKirjanpito />);
+    expect(await screen.findByRole('button', { name: 'Vie kirjanpito' })).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
   it('näyttää virheen, jos vienti epäonnistuu', async () => {
     const { user, client } = await renderWithProviders(<VieKirjanpito />);
     client.haeInit = () => Promise.reject(new Error('Tietokanta ei vastaa'));

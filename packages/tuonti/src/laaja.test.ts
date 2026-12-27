@@ -160,4 +160,21 @@ describe('alv-ilmoituksen yksiköt', () => {
     expect(ilmoitus?.maksettava).toBe(2160);
     expect(ilmoitus?.koodit).toEqual({ 301: 2160, 308: 2160 });
   });
+
+  it('lukukelvoton tai liian suuri luku ei kaada tuontia', () => {
+    const rikki = join(hakemisto, 'rikki.kitsas');
+    luoLaajaKitsas(rikki);
+    const db = new Database(rikki);
+    const aseta = (alv: object) =>
+      db
+        .prepare('UPDATE Tosite SET json = ? WHERE id = 14')
+        .run(
+          JSON.stringify({ alv: { kausialkaa: '2026-03-01', kausipaattyy: '2026-03-31', ...alv } }),
+        );
+    aseta({ koodit: { '301': 1e18, '308': 21.6 }, maksettava: 21.6 });
+    expect(lueKitsas(rikki).alvIlmoitukset[0]?.koodit).toEqual({ 308: 2160 });
+    aseta({ koodit: {}, maksettava: '99999999999999993.00' });
+    expect(lueKitsas(rikki).alvIlmoitukset).toEqual([]);
+    db.close();
+  });
 });

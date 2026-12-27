@@ -1,10 +1,8 @@
 import type { Cents } from '@penni/euro';
-import { ViiteTyyppi, viiteEralle } from '@penni/validator';
 import { Luonne } from '../accounts/luonne.js';
 import { tiliTyypilla } from '../accounts/tili.js';
 import { AlvKoodi } from '../alv/koodit.js';
 import { generoiLaskunViennit } from '../laskutus/generoiLaskunViennit.js';
-import { kasvataLaskunumeroa, lueSeuraavaLaskunumero } from '../laskutus/seuraavaLaskunumero.js';
 import type { Kumppani } from '../partners/kumppani.js';
 import {
   Maksutapa,
@@ -244,7 +242,6 @@ async function ratkaiseLaskunTilit(storage: Storage, syote: MyyntilaskuSyote) {
 
   return {
     maksutapa,
-    asetukset,
     maksuperusteinen,
     tilit: {
       saatava: saatava ?? 0,
@@ -314,22 +311,18 @@ export async function tallennaMyyntilasku(
  */
 export async function kirjaaMyyntilaskuYdin(
   storage: Storage,
-  syote: MyyntilaskuSyote,
+  annettu: MyyntilaskuSyote,
   env: ResourceEnv,
   id?: number,
 ): Promise<StoredTosite> {
-  const { maksutapa, asetukset, maksuperusteinen, tilit } = await ratkaiseLaskunTilit(
-    storage,
-    syote,
-  );
+  const { maksutapa, maksuperusteinen, tilit } = await ratkaiseLaskunTilit(storage, annettu);
   if (id !== undefined) await haeMyyntilaskuluonnos(storage, id);
-  if (maksutapa === Maksutapa.ENNAKKOLASKU && syote.kumppani === undefined)
+  if (maksutapa === Maksutapa.ENNAKKOLASKU && annettu.kumppani === undefined)
     throw new ResourceError('EIKUMPPANIA', 'Ennakkolaskulla on oltava asiakas');
-  await tarkistaEnnakonVahennykset(storage, syote.kumppani, syote.rivit);
-
-  // Invoice number + reference (mirrors tositeroute.cpp:235-265).
-  const numero = lueSeuraavaLaskunumero(asetukset);
-  const viite = viiteEralle(ViiteTyyppi.LASKU, Number(numero));
+  const syote = {
+    ...annettu,
+    rivit: await tarkistaEnnakonVahennykset(storage, annettu.kumppani, annettu.rivit),
+  };
 
   const viennit = generoiLaskunViennit({
     rivit: syote.rivit,
@@ -357,15 +350,13 @@ export async function kirjaaMyyntilaskuYdin(
       ...laskunYhteisetKentat(syote, maksutapa),
       ...(id !== undefined ? { id } : {}),
       tila: TositeTila.KIRJANPIDOSSA,
-      numero,
-      viite,
       viennit,
     },
     env,
+    // Laskunumero ja viite (tositeroute.cpp:235-265) varataan tallennuksen transaktiossa: hylätty
+    // kirjaus ei polta numeroa.
+    { laskunumero: { viite: true } },
   );
-  // Laskuri etenee heti numeron antaneen tallennuksen jälkeen: hylätty kirjaus ei polta numeroa,
-  // mutta myöhempi erän patch ei voi jättää numeroa käyttöön uudelle laskulle.
-  await kasvataLaskunumeroa(storage, numero);
 
   // Lasku (LASKU) ja ennakkolasku (ENNAKKOLASKU): avaa erä (myynti- tai ennakko)saatavariville
   // käyttäen tosite.id:tä globaalisti uniikkina eräavaimena (sama kaksivaiheinen tallennus kuin

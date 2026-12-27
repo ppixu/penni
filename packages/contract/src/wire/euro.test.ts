@@ -1,4 +1,4 @@
-import { Euro } from '@penni/euro';
+import { Euro, EuroParseError } from '@penni/euro';
 import { describe, expect, it } from 'vitest';
 import { centsToWire, prosenttiToWire, wireToCents } from './euro.js';
 
@@ -41,4 +41,13 @@ describe('prosenttiToWire', () => {
     expect(prosenttiToWire(24)).toBe('24.00');
     expect(prosenttiToWire(0)).toBe('0.00');
   });
+});
+
+describe('wireToCents: tarkkuuden raja', () => {
+  it.each([Number.POSITIVE_INFINITY, Number.NaN, 1e308, 1e16, '9'.repeat(400)])(
+    '%s heittää EuroParseErrorin',
+    (v) => {
+      expect(() => wireToCents(v)).toThrow(EuroParseError);
+    },
+  );
 });

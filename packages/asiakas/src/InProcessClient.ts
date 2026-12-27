@@ -385,7 +385,7 @@ export class InProcessClient implements KpClient {
     return haeToistot(this.storage);
   }
   tallennaToisto(toisto: UusiToisto): Promise<Toisto> {
-    return tallennaToisto(this.storage, toisto);
+    return tallennaToisto(this.storage, toisto, this.env());
   }
   poistaToisto(id: number): Promise<void> {
     return poistaToisto(this.storage, id);
@@ -404,12 +404,12 @@ export class InProcessClient implements KpClient {
     return haeLiite(this.storage, id);
   }
   tallennaLiite(liite: UusiLiite): Promise<LiiteMeta> {
-    return tallennaLiite(this.storage, liite);
+    return tallennaLiite(this.storage, liite, this.env());
   }
   lisaaLiite(liite: UusiLiite): Promise<LiiteMeta> {
     return lisaaLiite(this.storage, liite, this.env());
   }
   poistaLiite(id: number): Promise<void> {
-    return poistaLiite(this.storage, id);
+    return poistaLiite(this.storage, id, this.env());
   }
 }

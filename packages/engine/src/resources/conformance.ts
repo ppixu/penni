@@ -37,6 +37,7 @@ import {
   listaaTositteet,
   muutaTositteenTila,
   poistaTosite,
+  tallennaLiite,
   tallennaTosite,
 } from './tositeResource.js';
 import { listaaTulot } from './tulotResource.js';
@@ -106,6 +107,171 @@ export function runResourceConformance(
       );
       expect([a.tunniste, b.tunniste]).toEqual([1, 2]);
       expect(c25.tunniste).toBe(1); // separate year bucket
+    });
+
+    it('numerointi: syötteen tunniste ohitetaan luonnissa ja päivityksessä', async () => {
+      const s = await fresh();
+      const eka = await tallennaTosite(
+        s,
+        { pvm: '2026-06-01', tyyppi: 0, sarja: '', tunniste: 9999, ...bal(100) },
+        env,
+      );
+      const toka = await tallennaTosite(
+        s,
+        { pvm: '2026-06-01', tyyppi: 0, sarja: '', tunniste: 9999, ...bal(100) },
+        env,
+      );
+      expect([eka.tunniste, toka.tunniste]).toEqual([1, 2]);
+      const paivitetty = await tallennaTosite(
+        s,
+        { id: toka.id, pvm: '2026-06-01', tyyppi: 0, sarja: '', tunniste: 1, ...bal(200) },
+        env,
+      );
+      expect(paivitetty.tunniste).toBe(2);
+      const luonnos = await tallennaTosite(
+        s,
+        { pvm: '2026-06-01', tyyppi: 0, sarja: '', tila: 50, tunniste: 77, ...bal(100) },
+        env,
+      );
+      expect(luonnos.tunniste).toBe(0);
+    });
+
+    it('numerointi: rinnakkaiset kirjaukset saavat eri numerot ilman aukkoja', async () => {
+      const s = await fresh();
+      const luonnokset = [];
+      for (let i = 0; i < 4; i++)
+        luonnokset.push(
+          await tallennaTosite(
+            s,
+            { pvm: '2026-06-01', tyyppi: 0, sarja: '', tila: 50, ...bal(100) },
+            env,
+          ),
+        );
+      const kirjatut = await Promise.all([
+        ...Array.from({ length: 6 }, () =>
+          tallennaTosite(s, { pvm: '2026-06-01', tyyppi: 0, sarja: '', ...bal(100) }, env),
+        ),
+        ...luonnokset.map((l) => muutaTositteenTila(s, l.id, 100, env)),
+      ]);
+      expect(kirjatut.map((t) => t.tunniste).sort((a, b) => a - b)).toEqual([
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+      ]);
+      // Tallessa oleva rivi, sen JSON ja paluuarvo ovat yhtä mieltä.
+      for (const t of kirjatut) expect((await s.getTosite(t.id))?.tunniste).toBe(t.tunniste);
+      expect(await s.maxTunniste('2026-01-01', '2026-12-31', null)).toBe(10);
+    });
+
+    it('numerointi: kirjanpidosta otettu tosite saa numeronsa takaisin vain, jos se on vapaa', async () => {
+      const s = await fresh();
+      const uusi = () =>
+        tallennaTosite(s, { pvm: '2026-06-01', tyyppi: 0, sarja: '', ...bal(100) }, env);
+      await uusi();
+      const b = await uusi();
+      await muutaTositteenTila(s, b.id, 50, env);
+      expect((await muutaTositteenTila(s, b.id, 100, env)).tunniste).toBe(2);
+
+      await muutaTositteenTila(s, b.id, 50, env);
+      expect((await uusi()).tunniste).toBe(2);
+      expect((await muutaTositteenTila(s, b.id, 100, env)).tunniste).toBe(3);
+    });
+
+    describe('toinen kirjoittaja ehtii tarkistusten ja tallennuksen väliin', () => {
+      const POSTI = { pvm: '2026-06-01', tyyppi: 0, sarja: '' };
+      /** Storage, jossa `vali` ajetaan kerran heti lukitusrajan lukemisen jälkeen. */
+      const valissa = (s: Storage, vali: () => Promise<unknown>): Storage => {
+        let ajettu = false;
+        return {
+          ...s,
+          getAsetukset: async () => {
+            const a = await s.getAsetukset();
+            if (!ajettu) {
+              ajettu = true;
+              await vali();
+            }
+            return a;
+          },
+        };
+      };
+
+      it('numero ei tule kahdelle, vaikka muokattava tosite otettiin välissä pois kirjanpidosta', async () => {
+        const s = await fresh();
+        const a = await tallennaTosite(s, { ...POSTI, ...bal(100) }, env);
+        const kilpailija = valissa(s, async () => {
+          await muutaTositteenTila(s, a.id, 50, env);
+          await tallennaTosite(s, { ...POSTI, ...bal(300) }, env); // saa numeron 1
+        });
+        await expect(
+          tallennaTosite(kilpailija, { ...POSTI, id: a.id, ...bal(200) }, env),
+        ).rejects.toMatchObject({ code: 'MUUTTUNUT' });
+        expect((await s.getTosite(a.id))?.tila).toBe(50);
+        expect((await s.listTositteet({})).map((t) => t.tunniste)).toEqual([1]);
+        // Uusi yritys tuoreella tilalla onnistuu ja saa seuraavan numeron.
+        const uusi = await tallennaTosite(s, { ...POSTI, id: a.id, ...bal(200) }, env);
+        expect(uusi.tunniste).toBe(2);
+      });
+
+      it('välissä lukittuun kauteen ei voi kirjata, muokata, muuttaa tilaa eikä poistaa', async () => {
+        for (const teko of ['luo', 'muokkaa', 'tila', 'poista'] as const) {
+          const s = await fresh();
+          const a = await tallennaTosite(s, { ...POSTI, ...bal(100) }, env);
+          const ennen = await s.getTosite(a.id);
+          const kilpailija = valissa(s, () => s.patchAsetukset({ TilitPaatetty: '2026-12-31' }));
+          const tulos =
+            teko === 'luo'
+              ? tallennaTosite(kilpailija, { ...POSTI, ...bal(200) }, env)
+              : teko === 'muokkaa'
+                ? tallennaTosite(kilpailija, { ...POSTI, id: a.id, ...bal(200) }, env)
+                : teko === 'tila'
+                  ? muutaTositteenTila(kilpailija, a.id, 50, env)
+                  : poistaTosite(kilpailija, a.id, env);
+          // Muokkaus voi nähdä uuden rajan jo kirjaustarkistuksessa; kumpikin hylkäys käy.
+          await expect(tulos, teko).rejects.toMatchObject({
+            code: expect.stringMatching(/^(MUUTTUNUT|PVMLUKITTU)$/),
+          });
+          expect(await s.getTosite(a.id)).toEqual(ennen);
+          expect(await s.listTositteet({})).toHaveLength(1);
+          expect(await s.getLoki(a.id)).toHaveLength(1);
+        }
+      });
+
+      it('liitteen lokimerkintä ei palauta välissä kirjattua tositetta luonnokseksi', async () => {
+        const s = await fresh();
+        const a = await tallennaTosite(s, { ...POSTI, tila: 50, ...bal(100) }, env);
+        const kilpailija = valissa(s, () => muutaTositteenTila(s, a.id, 100, env));
+        const liite = {
+          tosite: a.id,
+          nimi: 'kuitti.pdf',
+          tyyppi: 'application/pdf',
+          luotu: '2026-06-01T00:00:00.000Z',
+          data: new Uint8Array([1]),
+        };
+        await tallennaLiite(kilpailija, liite, env);
+        expect(await s.getTosite(a.id)).toMatchObject({ tila: 100, tunniste: 1 });
+        expect((await s.getLoki(a.id)).at(-1)?.data).toMatchObject({
+          liite: { nimi: 'kuitti.pdf' },
+        });
+      });
+    });
+
+    it('numerointi: saveTosite ilman varausta kirjoittaa numeron sellaisenaan (tuonti)', async () => {
+      const s = await fresh();
+      const kitsas = { pvm: '2026-06-01', tyyppi: 0, tila: 100, sarja: '', ...bal(100) };
+      const eka = await s.saveTosite({ ...kitsas, tunniste: 5 }, env);
+      const kaksoiskappale = await s.saveTosite({ ...kitsas, tunniste: 5 }, env);
+      expect([eka.tunniste, kaksoiskappale.tunniste]).toEqual([5, 5]);
+      // Tuodun tositteen muokkaus ei numeroi sitä uudelleen, vaikka numero olisi kahdella.
+      const muokattu = await tallennaTosite(
+        s,
+        { ...kitsas, id: kaksoiskappale.id, otsikko: 'Korjattu' },
+        env,
+      );
+      expect(muokattu.tunniste).toBe(5);
+      const seuraava = await tallennaTosite(
+        s,
+        { pvm: '2026-06-01', tyyppi: 0, sarja: '', ...bal(100) },
+        env,
+      );
+      expect(seuraava.tunniste).toBe(6);
     });
 
     it('keeps null/empty series in its own bucket, separate from named series', async () => {
@@ -2332,6 +2498,9 @@ export function runResourceConformance(
         { alkuperainenTosite: osto.id, pvm: '2025-03-15' },
         env,
       );
+      await expect(
+        tallennaHyvityslasku(s, { alkuperainenTosite: osto.id, pvm: '2025-03-16' }, env),
+      ).rejects.toMatchObject({ code: 'JOHYVITETTY' });
       expect(hyv.numero).toBeUndefined();
       expect((await listaaOstolaskut(s, {})).find((r) => r.tosite === osto.id)?.avoin).toBe(0);
     });
