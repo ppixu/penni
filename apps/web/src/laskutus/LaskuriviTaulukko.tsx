@@ -335,7 +335,7 @@ export function LaskuriviTaulukko({
       <table className="w-full border-collapse text-[12.5px]">
         <thead>
           <tr>
-            <th className={`${OTSIKKO_LUOKKA} text-left`}>Selite</th>
+            <th className={`${OTSIKKO_LUOKKA} text-left puhelin:w-full`}>Selite</th>
             {kohdennusSarake ? (
               <th className={`${OTSIKKO_LUOKKA} w-[190px] text-left`}>Kohdennus</th>
             ) : null}

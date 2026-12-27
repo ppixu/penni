@@ -11,6 +11,11 @@ import {
 } from './laskuReducer.js';
 
 describe('alustaLaskuTila', () => {
+  it('erapvm noudattaa annettua maksuaikaa', () => {
+    const tila = alustaLaskuTila({ laskupvm: '2026-07-01', alvVelvollinen: true, maksuaika: 30 });
+    expect(tila.erapvm).toBe('2026-07-31');
+  });
+
   it('oletusarvot: erapvm = laskupvm + 14 pv, maksutapa LASKU, yksi rivi', () => {
     const tila = alustaLaskuTila({ laskupvm: '2026-06-01', alvVelvollinen: true });
     expect(tila.laskupvm).toBe('2026-06-01');

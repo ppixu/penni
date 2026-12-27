@@ -123,6 +123,7 @@ const tyolista = (tiliote: ReturnType<typeof lueCsv>) =>
     pankkitili: 1910,
     chart: CHART,
     saannot: lueTasmaysSaannot({}),
+    asetukset: {},
   });
 
 const tapahtumienYdin = (tiliote: ReturnType<typeof lueCsv>) =>

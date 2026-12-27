@@ -1,3 +1,4 @@
+import { Kaynnistysvirhe } from '@/app/Kaynnistysvirhe';
 import { KpClientProvider } from '@/app/KpClientProvider';
 import { PilviPortti } from '@/auth/PilviPortti';
 import { makeClient } from '@/client/makeClient';
@@ -109,5 +110,9 @@ if (import.meta.env.MODE !== 'test') {
         <Sovellus client={client} />
       </StrictMode>,
     );
-  })();
+  })().catch((virhe: unknown) => {
+    // Ilman tätä epäonnistunut avaus (esim. kirja auki toisessa välilehdessä) jättäisi tyhjän sivun.
+    console.error(virhe);
+    createRoot(rootEl).render(<Kaynnistysvirhe />);
+  });
 }

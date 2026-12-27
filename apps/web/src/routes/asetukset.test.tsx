@@ -285,118 +285,27 @@ describe('Asetukset-näkymä — alv-ilmoituskausi ja maksuperusteinen alv', () 
   });
 });
 
-describe('Asetukset-näkymä — Kysy', () => {
-  afterEach(() => {
-    window.penni = undefined;
-  });
-
-  it('piilottaa Kysy-osion App Store -koonnissa', async () => {
-    window.penni = { appStore: true } as unknown as typeof window.penni;
-    await renderRoute('/asetukset', { seed: SEED });
-    const sivu = await screen.findByLabelText('asetukset');
-    expect(within(sivu).queryByLabelText('Paikallinen malli')).not.toBeInTheDocument();
-  });
-
-  it('näyttää Kysy-osion, kun appStore on epätosi', async () => {
-    window.penni = { appStore: false } as unknown as typeof window.penni;
-    await renderRoute('/asetukset', { seed: SEED });
-    const sivu = await screen.findByLabelText('asetukset');
-    expect(within(sivu).getByLabelText('Paikallinen malli')).toBeInTheDocument();
-  });
-
-  it('esitäyttää paikallisen mallin asetukset.KysyMalli-arvosta', async () => {
-    await renderRoute('/asetukset', {
-      seed: { ...SEED, asetukset: { ...SEED.asetukset, KysyMalli: 'qwen3.5:7b' } },
-    });
-    const sivu = await screen.findByLabelText('asetukset');
-    expect(within(sivu).getByLabelText('Paikallinen malli')).toHaveValue('qwen3.5:7b');
-  });
-
-  it('näyttää oletusmallin qwen3.5:2b-mtp-q8_0 placeholderina, kun KysyMalli puuttuu', async () => {
-    await renderRoute('/asetukset', { seed: SEED });
-    const sivu = await screen.findByLabelText('asetukset');
-    expect(within(sivu).getByLabelText('Paikallinen malli')).toHaveAttribute(
-      'placeholder',
-      'qwen3.5:2b-mtp-q8_0',
-    );
-  });
-
-  it('tallentaa muuttuneen mallinimen harvalla PATCHilla', async () => {
+describe('Asetukset-näkymä — maksuaika', () => {
+  it('tallentaa LaskuMaksuajan, hylkää virheellisen ja tyhjennys poistaa avaimen', async () => {
     const { user, client } = await renderRoute('/asetukset', { seed: SEED });
     const sivu = await screen.findByLabelText('asetukset');
+    const kentta = within(sivu).getByLabelText('Maksuaika');
+    const tallenna = within(sivu).getByRole('button', { name: 'Tallenna' });
+    const talletettu = async () => (await client.haeInit()).asetukset.LaskuMaksuaika;
 
-    const kentta = within(sivu).getByLabelText('Paikallinen malli');
-    await user.type(kentta, 'qwen3.5:7b');
-    await user.click(within(sivu).getByRole('button', { name: 'Tallenna malli' }));
+    await user.type(kentta, '14,5');
+    await user.click(tallenna);
+    expect(await screen.findByText('Tarkista maksuaika (0–365 päivää)')).toBeInTheDocument();
+    expect(await talletettu()).toBeUndefined();
 
-    await waitFor(async () => {
-      expect((await client.haeInit()).asetukset.KysyMalli).toBe('qwen3.5:7b');
-    });
-    // Harva PATCH: koskematon avain säilyy ennallaan.
-    const init = await client.haeInit();
-    expect(init.asetukset.Kotipaikka).toBe('Helsinki');
-  });
-
-  it('tyhjennetty malli poistaa KysyMalli-avaimen null-patchilla', async () => {
-    const { user, client } = await renderRoute('/asetukset', {
-      seed: { ...SEED, asetukset: { ...SEED.asetukset, KysyMalli: 'qwen3.5:7b' } },
-    });
-    const sivu = await screen.findByLabelText('asetukset');
-
-    const kentta = within(sivu).getByLabelText('Paikallinen malli');
-    expect(kentta).toHaveValue('qwen3.5:7b');
     await user.clear(kentta);
-    await user.click(within(sivu).getByRole('button', { name: 'Tallenna malli' }));
+    await user.type(kentta, '30');
+    await user.click(tallenna);
+    await waitFor(async () => expect(await talletettu()).toBe('30'));
 
-    await waitFor(async () => {
-      const init = await client.haeInit();
-      expect(init.asetukset.KysyMalli).toBeUndefined();
-    });
-  });
-
-  it('siistii mallinimen ympäröivän välilyönnin ennen tallennusta', async () => {
-    const { user, client } = await renderRoute('/asetukset', { seed: SEED });
-    const sivu = await screen.findByLabelText('asetukset');
-
-    const kentta = within(sivu).getByLabelText('Paikallinen malli');
-    await user.type(kentta, '  qwen3.5:7b  ');
-    await user.click(within(sivu).getByRole('button', { name: 'Tallenna malli' }));
-
-    await waitFor(async () => {
-      expect((await client.haeInit()).asetukset.KysyMalli).toBe('qwen3.5:7b');
-    });
-  });
-
-  it('pelkkä välilyönti mallikentässä poistaa KysyMalli-avaimen kuten tyhjä kenttä', async () => {
-    const { user, client } = await renderRoute('/asetukset', {
-      seed: { ...SEED, asetukset: { ...SEED.asetukset, KysyMalli: 'qwen3.5:7b' } },
-    });
-    const sivu = await screen.findByLabelText('asetukset');
-
-    const kentta = within(sivu).getByLabelText('Paikallinen malli');
     await user.clear(kentta);
-    await user.type(kentta, '   ');
-    await user.click(within(sivu).getByRole('button', { name: 'Tallenna malli' }));
-
-    await waitFor(async () => {
-      const init = await client.haeInit();
-      expect(init.asetukset.KysyMalli).toBeUndefined();
-    });
-  });
-
-  it('ei sisällytä KysyMalli-avainta PATCHiin, kun malli on muuttumaton', async () => {
-    const { user, client } = await renderRoute('/asetukset', {
-      seed: { ...SEED, asetukset: { ...SEED.asetukset, KysyMalli: 'qwen3.5:7b' } },
-    });
-    const sivu = await screen.findByLabelText('asetukset');
-
-    // Kenttää ei kosketa — tallennus lähettää tyhjän patchin tälle avaimelle.
-    await user.click(within(sivu).getByRole('button', { name: 'Tallenna malli' }));
-
-    expect(await screen.findByText('Tallennettu')).toBeInTheDocument();
-    const init = await client.haeInit();
-    // Harva PATCH: koskematon avain säilyy ennallaan (ei ylikirjoiteta samalla arvolla).
-    expect(init.asetukset.KysyMalli).toBe('qwen3.5:7b');
+    await user.click(tallenna);
+    await waitFor(async () => expect(await talletettu()).toBeUndefined());
   });
 });
 

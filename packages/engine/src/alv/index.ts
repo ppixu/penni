@@ -38,3 +38,4 @@ export type {
   OmaVeroRyhmaRivit,
   OmaVeroTayttoapu,
 } from './omaVero.js';
+export * from './tilinAlvOletus.js';

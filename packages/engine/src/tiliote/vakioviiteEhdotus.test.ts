@@ -1,6 +1,7 @@
 import type { Cents } from '@penni/euro';
 import { rfViite } from '@penni/validator';
 import { describe, expect, it } from 'vitest';
+import type { Tili } from '../accounts/tili.js';
 import type { Vakioviite } from '../laskutus/vakioviite.js';
 import type { Tilitapahtuma } from './poimiTiliote.js';
 import { normalisoiViite, vakioviiteEhdotus } from './vakioviiteEhdotus.js';
@@ -39,6 +40,39 @@ describe('vakioviiteEhdotus', () => {
       alvKoodi: 0,
       alvProsentti: 0,
       peruste: 'vakioviite',
+    });
+  });
+
+  describe('alv', () => {
+    const tili = (numero: number, data: Tili['data']): Tili =>
+      ({ numero, tyyppi: 'CL', otsikkotaso: 0, data }) as Tili;
+    const chart = [
+      tili(3010, { alvlaji: 11, alvprosentti: 25.5 }),
+      tili(3490, { alvlaji: 0, alvprosentti: 0 }),
+    ];
+    const ehdota = (asetukset: Record<string, string>, viitteenTili = 3010) =>
+      vakioviiteEhdotus(tapahtuma(12550, '1012'), [{ ...JASENMAKSU, tili: viitteenTili }], {
+        chart,
+        asetukset,
+      });
+
+    it('tulee tilin oletuksesta, kun kirja on alv-velvollinen', () => {
+      expect(ehdota({ AlvVelvollinen: 'true' })).toMatchObject({
+        alvKoodi: 11,
+        alvProsentti: 25.5,
+      });
+      expect(ehdota({ AlvVelvollinen: 'true' }, 3490)).toMatchObject({
+        alvKoodi: 0,
+        alvProsentti: 0,
+      });
+    });
+
+    it('jää pois, kun kirja ei ole alv-velvollinen maksupäivänä', () => {
+      expect(ehdota({})).toMatchObject({ alvKoodi: 0, alvProsentti: 0 });
+      expect(ehdota({ AlvVelvollinen: 'true', AlvAlkaa: '2026-08-01' })).toMatchObject({
+        alvKoodi: 0,
+        alvProsentti: 0,
+      });
     });
   });
 

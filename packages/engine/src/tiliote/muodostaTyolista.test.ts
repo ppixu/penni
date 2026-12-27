@@ -115,6 +115,7 @@ describe('muodostaTyolista', () => {
       pankkitili: 1910,
       chart: CHART,
       saannot: lueTasmaysSaannot((await storage.getAsetukset()) as Record<string, string>),
+      asetukset: {},
     });
     const [pilvi, asiakas, omistaja] = tulos.rivit;
     expect(asiakas).toMatchObject({ tila: 'joKirjattu', valittu: false });
@@ -133,6 +134,7 @@ describe('muodostaTyolista', () => {
       pankkitili: 1910,
       chart: CHART,
       saannot: lueTasmaysSaannot({}),
+      asetukset: {},
     });
     const pilvi = tulos1.rivit[0];
     if (!pilvi) throw new Error('rivi puuttuu');
@@ -145,6 +147,7 @@ describe('muodostaTyolista', () => {
       pankkitili: 1910,
       chart: CHART,
       saannot: lueTasmaysSaannot({}),
+      asetukset: {},
     });
     expect(tulos2.rivit[0]).toMatchObject({ tila: 'joKirjattu', kirjattuLuonnos: true });
     expect(tulos2.rivit[1]?.tila).toBe('joKirjattu');
@@ -159,6 +162,7 @@ describe('muodostaTyolista', () => {
       pankkitili: 1910,
       chart: CHART,
       saannot: lueTasmaysSaannot({}),
+      asetukset: {},
     });
     expect(tulos.kirjanpidonAlkusaldo).toBeUndefined();
   });

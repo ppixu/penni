@@ -51,8 +51,33 @@ describe('KumppaniValitsin', () => {
     expect(screen.queryByText('Maija Oy')).not.toBeInTheDocument();
     expect(screen.getByText('+ Uusi asiakas')).toBeVisible();
     await user.keyboard('{Enter}');
-    expect(onUusiAsiakas).toHaveBeenCalled();
+    expect(onUusiAsiakas).toHaveBeenCalledWith('zzz');
     expect(onValitse).not.toHaveBeenCalled();
+  });
+
+  it('haku "uusi" ei täytä pikaluonnin nimeä', async () => {
+    const user = userEvent.setup();
+    const { onUusiAsiakas } = renderoi();
+    const input = screen.getByRole('combobox', { name: 'Asiakas' });
+    await user.click(input);
+    await user.type(input, 'uusi');
+    await user.keyboard('{Enter}');
+    expect(onUusiAsiakas).toHaveBeenCalledWith('');
+  });
+
+  it('pikaluonnin jälkeen uusi haku korostaa taas ensimmäisen osuman', async () => {
+    const user = userEvent.setup();
+    const { onUusiAsiakas, onValitse } = renderoi();
+    const input = screen.getByRole('combobox', { name: 'Asiakas' });
+    await user.click(input);
+    await user.type(input, 'zzz');
+    await user.keyboard('{Enter}');
+    expect(onUusiAsiakas).toHaveBeenCalledTimes(1);
+    await user.clear(input);
+    await user.paste('Maija');
+    await user.keyboard('{Enter}');
+    expect(onValitse).toHaveBeenCalledWith(1);
+    expect(onUusiAsiakas).toHaveBeenCalledTimes(1);
   });
 
   it('hiiriklikkaus listan riviin valitsee sen (regressio: onBlur ei saa sulkea listaa ennen klikkausta)', async () => {

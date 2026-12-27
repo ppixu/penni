@@ -3,6 +3,7 @@ import {
   type AvoinEnnakko,
   type IsoDate,
   Maksutapa,
+  OLETUS_MAKSUAIKA,
   type StoredTosite,
   type TositeRivi,
   yleinenAlv,
@@ -36,7 +37,7 @@ export interface LomakeRivi {
  *  lisaaRivi voi johtaa uuden rivin ALV-oletuksen puhtaasti reducerin sisällä. */
 export interface LaskuTila {
   laskupvm: IsoDate;
-  erapvm: IsoDate; // oletus laskupvm + 14 pv, vapaasti muokattava
+  erapvm: IsoDate; // oletus laskupvm + maksuaika, vapaasti muokattava
   kumppani?: number; // Kumppani.id
   otsikko: string;
   maksutapa: number; // Maksutapa.LASKU (oletus) | KATEINEN | KORTTIMAKSU | ENNAKKOLASKU
@@ -99,13 +100,15 @@ function uusiRivi(pvm: IsoDate, alvVelvollinen: boolean): LomakeRivi {
 export interface LaskuAlustus {
   laskupvm: IsoDate;
   alvVelvollinen: boolean;
+  /** Asetuksen `LaskuMaksuaika` (`lueMaksuaika`); oletus 14 pv. */
+  maksuaika?: number;
 }
 
-/** Lomakkeen alkutila: eräpäivä +14 pv, maksutapa LASKU, yksi tyhjä rivi. */
+/** Lomakkeen alkutila: eräpäivä maksuajan päässä, maksutapa LASKU, yksi tyhjä rivi. */
 export function alustaLaskuTila(alustus: LaskuAlustus): LaskuTila {
   return {
     laskupvm: alustus.laskupvm,
-    erapvm: lisaaPaivia(alustus.laskupvm, 14),
+    erapvm: lisaaPaivia(alustus.laskupvm, alustus.maksuaika ?? OLETUS_MAKSUAIKA),
     otsikko: '',
     maksutapa: Maksutapa.LASKU,
     alvVelvollinen: alustus.alvVelvollinen,

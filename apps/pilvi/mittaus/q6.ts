@@ -210,7 +210,7 @@ export async function q6(
         client,
         { tapahtumat: tapahtumat(rnd, a.tapahtumiaTiliotteessa, alkuPvm, kirjatutSentit) },
         [],
-        { pankkitili, chart, saannot },
+        { pankkitili, chart, saannot, asetukset: init.asetukset },
       );
       tasmaytysRivit += tyolista.rivit.length;
     }

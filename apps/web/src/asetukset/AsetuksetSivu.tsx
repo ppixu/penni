@@ -5,11 +5,12 @@ import { SalasananVaihto } from '@/auth/SalasananVaihto';
 import { useKayttaja } from '@/auth/kayttajaKonteksti';
 import { TopBar } from '@/components/shell/TopBar';
 import { Button } from '@/components/ui/button';
-import { DEMO } from '@/demo/tila';
 import { VieKirjanpito } from '@/vienti/VieKirjanpito';
 import type { AsetuksetPatch } from '@penni/asiakas';
 import {
   type Asetukset,
+  MAKSUAIKA_RAJAT,
+  OLETUS_MAKSUAIKA,
   PERUSKORKO_RAJAT,
   type Tilikausi,
   asetusPaalla,
@@ -78,8 +79,6 @@ export function AsetuksetSivu() {
           <VieKirjanpito />
         </div>
         <KohdennuksetOsio />
-        {/* Kysy tarvitsee paikallisen kielimallin — ei selaindemossa eikä App Store -koonnissa. */}
-        {!DEMO && !window.penni?.appStore && <KysyOsio asetukset={init.asetukset} />}
         {kayttaja ? <SalasananVaihto onVaihda={kayttaja.vaihdaSalasana} /> : null}
         <TietojaOsio />
       </section>
@@ -115,12 +114,21 @@ function OrganisaatioLomake({ asetukset }: { asetukset: Asetukset }) {
   // Viivästyskoron peruskorko (%), tallennetaan merkkijonona pisteellä; tyhjä = ei asetettu.
   const [peruskorko, setPeruskorko] = useState(asetukset.LaskuPeruskorko ?? '');
   const [peruskorkoVirhe, setPeruskorkoVirhe] = useState<string | null>(null);
+  // Uuden laskun maksuaika päivinä; tyhjä = moottorin oletus.
+  const [maksuaika, setMaksuaika] = useState(asetukset.LaskuMaksuaika ?? '');
+  const [maksuaikaVirhe, setMaksuaikaVirhe] = useState<string | null>(null);
   const [tallennettu, setTallennettu] = useState(false);
 
   async function lahetaTallennus() {
     setTallennettu(false);
     setIbanVirhe(null);
     setPeruskorkoVirhe(null);
+    setMaksuaikaVirhe(null);
+    const maksuaikaSiisti = maksuaika.trim();
+    if (maksuaikaSiisti !== '' && jasennaAsetusluku(maksuaikaSiisti, MAKSUAIKA_RAJAT) === null) {
+      setMaksuaikaVirhe('Tarkista maksuaika (0–365 päivää)');
+      return;
+    }
     // Peruskorko: vain tavallinen desimaaliluku 0–100 (pilkku tai piste; ei eksponenttia, heksaa
     // eikä Infinityä), tallennetaan pisteellä; tyhjä on sallittu. Sama jäsennin kuin moottorissa.
     const peruskorkoTeksti = peruskorko.trim();
@@ -163,6 +171,8 @@ function OrganisaatioLomake({ asetukset }: { asetukset: Asetukset }) {
       patch.LaskuIban = ibanSiisti === '' ? null : ibanSiisti;
     if (peruskorkoSiisti !== (asetukset.LaskuPeruskorko ?? ''))
       patch.LaskuPeruskorko = peruskorkoSiisti === '' ? null : peruskorkoSiisti;
+    if (maksuaikaSiisti !== (asetukset.LaskuMaksuaika ?? ''))
+      patch.LaskuMaksuaika = maksuaikaSiisti === '' ? null : maksuaikaSiisti;
 
     const ok = await tallenna(patch);
     if (ok) setTallennettu(true);
@@ -342,6 +352,18 @@ function OrganisaatioLomake({ asetukset }: { asetukset: Asetukset }) {
         />
       </label>
       <label className={LABEL_LUOKKA}>
+        Maksuaika (päivää)
+        <input
+          type="text"
+          inputMode="numeric"
+          aria-label="Maksuaika"
+          value={maksuaika}
+          onChange={(e) => setMaksuaika(e.target.value)}
+          placeholder={String(OLETUS_MAKSUAIKA)}
+          className={`${LK_LUOKKA} tabular-nums`}
+        />
+      </label>
+      <label className={LABEL_LUOKKA}>
         Peruskorko
         <input
           type="text"
@@ -355,9 +377,9 @@ function OrganisaatioLomake({ asetukset }: { asetukset: Asetukset }) {
       <p className="text-[11.5px] text-[var(--text-subtle)]">
         Suomen Pankin viitekorko, päivittyy 1.1. ja 1.7.
       </p>
-      {(ibanVirhe ?? peruskorkoVirhe ?? virheviesti) && (
+      {(ibanVirhe ?? maksuaikaVirhe ?? peruskorkoVirhe ?? virheviesti) && (
         <p className="text-[12.5px] text-[var(--danger)]">
-          {ibanVirhe ?? peruskorkoVirhe ?? virheviesti}
+          {ibanVirhe ?? maksuaikaVirhe ?? peruskorkoVirhe ?? virheviesti}
         </p>
       )}
       {tallennettu && <p className="text-[12.5px] text-[var(--positive)]">Tallennettu</p>}
@@ -451,51 +473,6 @@ function KohdennuksetOsio() {
       <div>
         <Button asChild variant="sec">
           <Link to="/kohdennukset">Muokkaa kohdennuksia</Link>
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function KysyOsio({ asetukset }: { asetukset: Asetukset }) {
-  const { tallenna, virheviesti, tallentaa } = usePaivitaAsetukset();
-
-  // Puuttuva/tyhjä avain -> tyhjä kenttä; oletusmalli näytetään placeholderina.
-  const [malli, setMalli] = useState(asetukset.KysyMalli ?? '');
-  const [tallennettu, setTallennettu] = useState(false);
-
-  async function lahetaTallennus() {
-    setTallennettu(false);
-    // Harva PATCH: vain muuttunut avain. Tyhjennys (myös pelkkä whitespace) poistaa avaimen
-    // null-patchilla; reunavälit siivotaan pois ennen tallennusta.
-    const patch: AsetuksetPatch = {};
-    const trimmattu = malli.trim();
-    if (trimmattu !== (asetukset.KysyMalli ?? ''))
-      patch.KysyMalli = trimmattu === '' ? null : trimmattu;
-
-    const ok = await tallenna(patch);
-    if (ok) setTallennettu(true);
-  }
-
-  return (
-    <div className="flex max-w-md flex-col gap-4">
-      <h2 className="text-[15px] font-[650]">Kysy</h2>
-      <label className={LABEL_LUOKKA}>
-        Paikallinen malli
-        <input
-          type="text"
-          aria-label="Paikallinen malli"
-          value={malli}
-          onChange={(e) => setMalli(e.target.value)}
-          placeholder="qwen3.5:2b-mtp-q8_0"
-          className={LK_LUOKKA}
-        />
-      </label>
-      {virheviesti && <p className="text-[12.5px] text-[var(--danger)]">{virheviesti}</p>}
-      {tallennettu && <p className="text-[12.5px] text-[var(--positive)]">Tallennettu</p>}
-      <div>
-        <Button type="button" disabled={tallentaa} onClick={lahetaTallennus}>
-          Tallenna malli
         </Button>
       </div>
     </div>

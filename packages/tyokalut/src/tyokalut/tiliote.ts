@@ -341,7 +341,7 @@ export const tiliote = maaritaTyokalu({
         ...(lue.alkusaldo !== undefined ? { alkusaldo: lue.alkusaldo as Cents } : {}),
       },
       kuittilahteet,
-      { pankkitili, chart, saannot },
+      { pankkitili, chart, saannot, asetukset: init.asetukset },
     );
 
     const summa = tapahtumat.reduce((s, t) => s + t.maara, 0);
