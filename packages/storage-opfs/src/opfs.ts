@@ -10,6 +10,7 @@ import type {
   Kumppani,
   Liite,
   LiiteMeta,
+  OdotettuTila,
   SaldoQuery,
   Storage,
   StoredTosite,
@@ -88,8 +89,10 @@ export async function createOpfsStorage(
       tunniste: number | TunnisteVaraus,
       audit: AuditCtx,
       data: unknown,
-    ) => kutsu<StoredTosite>('patchTositeTila', id, tila, tunniste, audit, data),
-    softDeleteTosite: (id: number, audit: AuditCtx) => kutsu<void>('softDeleteTosite', id, audit),
+      odotettu?: OdotettuTila,
+    ) => kutsu<StoredTosite>('patchTositeTila', id, tila, tunniste, audit, data, odotettu),
+    softDeleteTosite: (id: number, audit: AuditCtx, odotettu?: OdotettuTila) =>
+      kutsu<void>('softDeleteTosite', id, audit, odotettu),
     maxTunniste: (alkaa: IsoDate, loppuu: IsoDate, sarja: string | null) =>
       kutsu<number>('maxTunniste', alkaa, loppuu, sarja),
     querySaldot: async (q: SaldoQuery) => {

@@ -60,10 +60,7 @@ describe('kaksi prosessia samassa kirjassa', () => {
       String(Date.now() + 1500),
       String(MAARA),
     ];
-    await Promise.all([
-      aja(process.execPath, argumentit),
-      aja(process.execPath, argumentit),
-    ]);
+    await Promise.all([aja(process.execPath, argumentit), aja(process.execPath, argumentit)]);
 
     const s = createSqliteStorage({}, { tiedosto });
     const laskut = await s.listTositteet({});

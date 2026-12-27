@@ -528,6 +528,8 @@ export function laskuVirheViesti(e: unknown): string {
         return 'ALV-tili puuttuu tilikartasta';
       case 'EIHYVITETTAVAA':
         return e.message;
+      case 'MUUTTUNUT':
+        return e.message;
       case 'JOHYVITETTY':
         return 'Lasku on jo hyvitetty';
       case 'ENNAKKOLASKU':

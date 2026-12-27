@@ -3,6 +3,7 @@ import {
   lataaKartta,
   numeroiLasku,
   tarkistaKertahyvitys,
+  tarkistaOdotettu,
   tasoTyypista,
   varattuTunniste,
   vertaaVakioviitteita,
@@ -14,6 +15,7 @@ import type {
   Kohdennus,
   Kumppani,
   LiiteMeta,
+  OdotettuTila,
   SaldoQuery,
   Storage,
   StoredTosite,
@@ -22,6 +24,7 @@ import type {
   Toisto,
   TositeFilter,
   TositeVienti,
+  TositteenLokero,
   TunnisteVaraus,
   Tuote,
   UusiKohdennus,
@@ -100,9 +103,7 @@ async function lukitseNumerointi(tx: PgKysely): Promise<void> {
   await tx.query('LOCK TABLE tosite IN SHARE ROW EXCLUSIVE MODE');
 }
 
-type TallessaRivi = Pick<StoredTosite, 'tila' | 'tunniste' | 'pvm' | 'sarja'> | null;
-
-async function haeTallessa(tx: PgKysely, id: number | undefined): Promise<TallessaRivi> {
+async function haeTallessa(tx: PgKysely, id: number | undefined): Promise<TositteenLokero | null> {
   if (id === undefined) return null;
   const { rows } = await tx.query('SELECT tila, tunniste, pvm, sarja FROM tosite WHERE id = $1', [
     id,
@@ -118,12 +119,22 @@ async function haeTallessa(tx: PgKysely, id: number | undefined): Promise<Talles
     : null;
 }
 
+/** Vertaa odotettua tilaa kantaan kirjoitustransaktiossa (MUUTTUNUT); taulu on jo lukittu. */
+async function vertaaOdotettuun(
+  tx: PgKysely,
+  odotettu: OdotettuTila,
+  id: number | undefined,
+): Promise<void> {
+  const { rows } = await tx.query("SELECT arvo FROM asetus WHERE avain = 'TilitPaatetty'");
+  tarkistaOdotettu(odotettu, await haeTallessa(tx, id), rows[0]?.arvo as string | undefined);
+}
+
 /** Varaa tositenumeron kirjoitustransaktiossa (sääntö: engine/numerovaraus). */
 async function varaaTunniste(
   tx: PgKysely,
   v: TunnisteVaraus,
   id: number | undefined,
-  tallessa: TallessaRivi,
+  tallessa: TositteenLokero | null,
 ): Promise<number> {
   let mieluinenVarattu = false;
   if (v.mieluiten !== undefined) {
@@ -231,8 +242,9 @@ export async function createPostgresStorage(
       return ajuri.transaction(async (tx): Promise<StoredTosite> => {
         let t = syote;
         let id = t.id;
-        const { tunniste: varaus, laskunumero, kertaHyvitys } = valinnat;
-        if (varaus || laskunumero || kertaHyvitys) await lukitseNumerointi(tx);
+        const { tunniste: varaus, laskunumero, kertaHyvitys, odotettu } = valinnat;
+        if (varaus || laskunumero || kertaHyvitys || odotettu) await lukitseNumerointi(tx);
+        if (odotettu) await vertaaOdotettuun(tx, odotettu, id);
         const tallessa = varaus || laskunumero ? await haeTallessa(tx, id) : null;
         if (kertaHyvitys) {
           const { rows } = await tx.query(
@@ -350,12 +362,13 @@ export async function createPostgresStorage(
       });
     },
 
-    async patchTositeTila(id, tila, numero, audit, data) {
+    async patchTositeTila(id, tila, numero, audit, data, odotettu) {
       return ajuri.transaction(async (tx): Promise<StoredTosite> => {
-        if (typeof numero !== 'number') await lukitseNumerointi(tx);
+        if (typeof numero !== 'number' || odotettu) await lukitseNumerointi(tx);
         const { rows } = await tx.query('SELECT json FROM tosite WHERE id = $1', [id]);
         const row = rows[0];
         if (!row) throw new ResourceError('EITOSITETTA', `Tositetta ${id} ei ole`);
+        if (odotettu) await vertaaOdotettuun(tx, odotettu, id);
         const tunniste =
           typeof numero === 'number'
             ? numero
@@ -386,11 +399,13 @@ export async function createPostgresStorage(
       });
     },
 
-    async softDeleteTosite(id, audit) {
+    async softDeleteTosite(id, audit, odotettu) {
       await ajuri.transaction(async (tx) => {
+        if (odotettu) await lukitseNumerointi(tx);
         const { rows } = await tx.query('SELECT json FROM tosite WHERE id = $1', [id]);
         const row = rows[0];
         if (!row) throw new ResourceError('EITOSITETTA', `Tositetta ${id} ei ole`);
+        if (odotettu) await vertaaOdotettuun(tx, odotettu, id);
         const updated: StoredTosite = {
           ...(JSON.parse(row.json as string) as StoredTosite),
           tila: 0,

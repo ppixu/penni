@@ -18,6 +18,7 @@ import {
   type TallennusValinnat,
   type Tilikausi,
   type TositeFilter,
+  type TositteenLokero,
   type TunnisteVaraus,
 } from './storage.js';
 
@@ -41,6 +42,11 @@ function tarkistaEiLukittu(vanha: StoredTosite | null, lukitusraja: IsoDate | nu
   if (osuuLukkoon) {
     throw new ResourceError('PVMLUKITTU', 'Tosite osuu lukittuun tilikauteen');
   }
+}
+
+/** Numeroinnin ja lukituksen kannalta olennaiset kentät — näitä verrataan kirjoitettaessa. */
+function lokero(t: StoredTosite | null): TositteenLokero | null {
+  return t && { tila: t.tila, tunniste: t.tunniste, pvm: t.pvm, sarja: t.sarja };
 }
 
 /** Lokirivin aika ja tekijä pyynnön ympäristöstä. */
@@ -122,7 +128,8 @@ export async function tallennaTosite(
   const sarja = syote.sarja ?? '';
   const kaudet = await storage.getTilikaudet();
   const vanha = syote.id !== undefined ? await storage.getTosite(syote.id) : null;
-  tarkistaEiLukittu(vanha, await haeLukitusraja(storage));
+  const lukitusraja = await haeLukitusraja(storage);
+  tarkistaEiLukittu(vanha, lukitusraja);
 
   // Numerointi (tositeroute.cpp:212-234): kirjattu tosite pitää numeronsa samassa lokerossa, muuten
   // numero varataan vasta tallennuksen transaktiossa. Syötteen numeroa ei koskaan käytetä.
@@ -172,6 +179,7 @@ export async function tallennaTosite(
 
   return storage.saveTosite(voucher, auditTiedot(env), {
     ...valinnat,
+    odotettu: { tosite: lokero(vanha), lukitusraja },
     ...(varaus ? { tunniste: varaus } : {}),
   });
 }
@@ -184,7 +192,8 @@ export async function muutaTositteenTila(
 ): Promise<StoredTosite> {
   const vanha = await storage.getTosite(id);
   if (!vanha) throw new ResourceError('EITOSITETTA', `Tositetta ${id} ei ole`);
-  tarkistaEiLukittu(vanha, await haeLukitusraja(storage));
+  const lukitusraja = await haeLukitusraja(storage);
+  tarkistaEiLukittu(vanha, lukitusraja);
 
   // Kirjanpidossa oleva pitää numeronsa. Kirjanpidosta välillä pois otetun numero on voitu antaa
   // jo toiselle, joten se varataan uudelleen (sama numero, jos se on yhä vapaa).
@@ -205,14 +214,22 @@ export async function muutaTositteenTila(
     }
   }
 
-  return storage.patchTositeTila(id, tila, tunniste, auditTiedot(env), { tila });
+  return storage.patchTositeTila(
+    id,
+    tila,
+    tunniste,
+    auditTiedot(env),
+    { tila },
+    { tosite: lokero(vanha), lukitusraja },
+  );
 }
 
 export async function poistaTosite(storage: Storage, id: number, env: ResourceEnv): Promise<void> {
   const vanha = await storage.getTosite(id);
   if (!vanha) throw new ResourceError('EITOSITETTA', `Tositetta ${id} ei ole`);
-  tarkistaEiLukittu(vanha, await haeLukitusraja(storage));
-  await storage.softDeleteTosite(id, auditTiedot(env));
+  const lukitusraja = await haeLukitusraja(storage);
+  tarkistaEiLukittu(vanha, lukitusraja);
+  await storage.softDeleteTosite(id, auditTiedot(env), { tosite: lokero(vanha), lukitusraja });
 }
 
 /**
@@ -269,14 +286,15 @@ async function poistuvanTiedot(l: Liite) {
   return lokinLiite(l, await liitteenTarkiste(l.data));
 }
 
-/** Liitemuutos tositteen lokiin; tositteen tila ja numero pysyvät ennallaan. */
+/** Liitemuutos tositteen lokiin. Vain lokirivi: tositetta ei kirjoiteta, jottei samaan aikaan
+ *  kirjattu tosite palaisi aiempaan tilaansa. */
 async function kirjaaLiiteloki(
   storage: Storage,
   tosite: StoredTosite,
   env: ResourceEnv,
   data: unknown,
 ): Promise<void> {
-  await storage.patchTositeTila(tosite.id, tosite.tila, tosite.tunniste, auditTiedot(env), data);
+  await storage.tuoLoki([{ ...auditTiedot(env), tosite: tosite.id, tila: tosite.tila, data }]);
 }
 
 /**

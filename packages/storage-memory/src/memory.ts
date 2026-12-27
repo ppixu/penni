@@ -2,6 +2,7 @@ import type {
   Asetukset,
   AuditCtx,
   AuditEntry,
+  OdotettuTila,
   SaldoQuery,
   Storage,
   StoredTosite,
@@ -14,6 +15,7 @@ import {
   lataaKartta,
   numeroiLasku,
   tarkistaKertahyvitys,
+  tarkistaOdotettu,
   tasoTyypista,
   varattuTunniste,
   vertaaVakioviitteita,
@@ -142,6 +144,13 @@ export function createMemoryStorage(seed: MemorySeed = {}): Storage {
     });
   }
 
+  /** Vertaa odotettua tilaa nykyiseen (MUUTTUNUT). */
+  function vertaaOdotettuun(odotettu: OdotettuTila | undefined, id: number | undefined): void {
+    if (!odotettu) return;
+    const tallessa = (id !== undefined && vouchers.get(id)) || null;
+    tarkistaOdotettu(odotettu, tallessa, asetukset.get('TilitPaatetty')?.arvo);
+  }
+
   const storage: Storage = {
     async getTosite(id) {
       const v = vouchers.get(id);
@@ -179,7 +188,8 @@ export function createMemoryStorage(seed: MemorySeed = {}): Storage {
 
     async saveTosite(syote, audit, valinnat = {}) {
       let t = syote;
-      const { tunniste: varaus, laskunumero, kertaHyvitys } = valinnat;
+      const { tunniste: varaus, laskunumero, kertaHyvitys, odotettu } = valinnat;
+      vertaaOdotettuun(odotettu, t.id);
       if (kertaHyvitys)
         tarkistaKertahyvitys(
           t,
@@ -213,9 +223,10 @@ export function createMemoryStorage(seed: MemorySeed = {}): Storage {
       return clone(stored);
     },
 
-    async patchTositeTila(id, tila, numero, audit, data) {
+    async patchTositeTila(id, tila, numero, audit, data, odotettu) {
       const v = vouchers.get(id);
       if (!v) throw new ResourceError('EITOSITETTA', `Tositetta ${id} ei ole`);
+      vertaaOdotettuun(odotettu, id);
       const tunniste = typeof numero === 'number' ? numero : varaaTunniste(numero, id);
       const updated: StoredTosite = { ...v, tila, tunniste };
       vouchers.set(id, updated);
@@ -223,9 +234,10 @@ export function createMemoryStorage(seed: MemorySeed = {}): Storage {
       return clone(updated);
     },
 
-    async softDeleteTosite(id, audit) {
+    async softDeleteTosite(id, audit, odotettu) {
       const v = vouchers.get(id);
       if (!v) throw new ResourceError('EITOSITETTA', `Tositetta ${id} ei ole`);
+      vertaaOdotettuun(odotettu, id);
       vouchers.set(id, { ...v, tila: 0 });
       loki.push(entry(id, 0, audit, null));
     },

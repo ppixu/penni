@@ -3,6 +3,7 @@ import {
   lataaKartta,
   numeroiLasku,
   tarkistaKertahyvitys,
+  tarkistaOdotettu,
   tasoTyypista,
   varattuTunniste,
   vertaaVakioviitteita,
@@ -14,6 +15,7 @@ import type {
   Kohdennus,
   Kumppani,
   LiiteMeta,
+  OdotettuTila,
   SaldoQuery,
   Storage,
   StoredTosite,
@@ -22,6 +24,7 @@ import type {
   Toisto,
   TositeFilter,
   TositeVienti,
+  TositteenLokero,
   TunnisteVaraus,
   Tuote,
   UusiKohdennus,
@@ -90,9 +93,7 @@ function suurinTunniste(
   return Number(row?.m ?? 0);
 }
 
-type TallessaRivi = Pick<StoredTosite, 'tila' | 'tunniste' | 'pvm' | 'sarja'> | null;
-
-function haeTallessa(tx: SqliteKysely, id: number | undefined): TallessaRivi {
+function haeTallessa(tx: SqliteKysely, id: number | undefined): TositteenLokero | null {
   const r =
     id === undefined
       ? undefined
@@ -107,12 +108,23 @@ function haeTallessa(tx: SqliteKysely, id: number | undefined): TallessaRivi {
     : null;
 }
 
+/** Vertaa odotettua tilaa kantaan kirjoitustransaktiossa (MUUTTUNUT). */
+function vertaaOdotettuun(
+  tx: SqliteKysely,
+  odotettu: OdotettuTila | undefined,
+  id: number | undefined,
+): void {
+  if (!odotettu) return;
+  const raja = tx.get("SELECT arvo FROM asetus WHERE avain = 'TilitPaatetty'");
+  tarkistaOdotettu(odotettu, haeTallessa(tx, id), raja?.arvo as string | undefined);
+}
+
 /** Varaa tositenumeron kirjoitustransaktiossa (sääntö: engine/numerovaraus). */
 function varaaTunniste(
   tx: SqliteKysely,
   v: TunnisteVaraus,
   id: number | undefined,
-  tallessa: TallessaRivi,
+  tallessa: TositteenLokero | null,
 ): number {
   let mieluinenVarattu = false;
   if (v.mieluiten !== undefined) {
@@ -245,7 +257,8 @@ export function createSqliteCoreStorage(
       return ajuri.transaction((tx): StoredTosite => {
         let t = syote;
         let id = t.id;
-        const { tunniste: varaus, laskunumero, kertaHyvitys } = valinnat;
+        const { tunniste: varaus, laskunumero, kertaHyvitys, odotettu } = valinnat;
+        vertaaOdotettuun(tx, odotettu, id);
         const tallessa = varaus || laskunumero ? haeTallessa(tx, id) : null;
         if (kertaHyvitys) {
           const samat = tx.all(
@@ -365,10 +378,11 @@ export function createSqliteCoreStorage(
       });
     },
 
-    async patchTositeTila(id, tila, numero, audit, data) {
+    async patchTositeTila(id, tila, numero, audit, data, odotettu) {
       return ajuri.transaction((tx): StoredTosite => {
         const row = tx.get('SELECT json FROM tosite WHERE id = ?', [id]);
         if (!row) throw new ResourceError('EITOSITETTA', `Tositetta ${id} ei ole`);
+        vertaaOdotettuun(tx, odotettu, id);
         const tunniste =
           typeof numero === 'number' ? numero : varaaTunniste(tx, numero, id, haeTallessa(tx, id));
         const updated: StoredTosite = {
@@ -397,10 +411,11 @@ export function createSqliteCoreStorage(
       });
     },
 
-    async softDeleteTosite(id, audit) {
+    async softDeleteTosite(id, audit, odotettu) {
       ajuri.transaction((tx) => {
         const row = tx.get('SELECT json FROM tosite WHERE id = ?', [id]);
         if (!row) throw new ResourceError('EITOSITETTA', `Tositetta ${id} ei ole`);
+        vertaaOdotettuun(tx, odotettu, id);
         const updated: StoredTosite = {
           ...(JSON.parse(row.json as string) as StoredTosite),
           tila: 0,

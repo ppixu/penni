@@ -5,6 +5,7 @@ export function virheKoodiHttp(koodi: string): number {
     case 'EIRAPORTTIA':
       return 404;
     case 'PVMLUKITTU':
+    case 'MUUTTUNUT':
       return 409;
     case 'EIVALMISTU':
       return 422;

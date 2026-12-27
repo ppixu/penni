@@ -82,11 +82,28 @@ export interface TunnisteVaraus {
   mieluiten?: number;
 }
 
+/** Tositteen kentät, joista numerointi ja lukitus riippuvat. */
+export type TositteenLokero = Pick<StoredTosite, 'tila' | 'tunniste' | 'pvm' | 'sarja'>;
+
+/**
+ * Tila, jonka varassa moottori päätti tallennuksesta (numeron säilyminen, lukituksen tarkistus).
+ * Adapteri vertaa sitä kantaan kirjoitustransaktion sisällä; jos toinen kirjoittaja on ehtinyt
+ * väliin, mitään ei kirjoiteta (MUUTTUNUT).
+ */
+export interface OdotettuTila {
+  /** Tosite sellaisena kuin se luettiin; null = tositetta ei ollut. */
+  tosite: TositteenLokero | null;
+  /** TilitPaatetty, jota vasten lukitus tarkistettiin. */
+  lukitusraja: IsoDate | null;
+}
+
 /**
  * saveTositteen valinnat. Pelkkää dataa (ei takaisinkutsuja), koska OPFS-adapteri välittää
  * kutsun Workerille. Kaikki tapahtuu tallennuksen kanssa samassa transaktiossa.
  */
 export interface TallennusValinnat {
+  /** Hylkää (MUUTTUNUT), jos tosite tai lukitusraja on muuttunut tarkistusten jälkeen. */
+  odotettu?: OdotettuTila;
   /** Varaa tositenumero; tositteen oma `tunniste` ohitetaan. */
   tunniste?: TunnisteVaraus;
   /** Varaa laskunumero yhteisestä sarjasta ja siirrä laskuria; `viite`: laske myös viitenumero. */
@@ -155,16 +172,17 @@ export interface Storage {
     valinnat?: TallennusValinnat,
   ): Promise<StoredTosite>;
   /** Update only tila+tunniste (a given number, or one allocated in the same transaction) +
-   *  append an audit entry with the given snapshot `data`. */
+   *  append an audit entry with the given snapshot `data`. `odotettu`: see TallennusValinnat. */
   patchTositeTila(
     id: number,
     tila: number,
     tunniste: number | TunnisteVaraus,
     audit: AuditCtx,
     data: unknown,
+    odotettu?: OdotettuTila,
   ): Promise<StoredTosite>;
   /** Soft delete: set tila=0 + append an audit entry (data null). */
-  softDeleteTosite(id: number, audit: AuditCtx): Promise<void>;
+  softDeleteTosite(id: number, audit: AuditCtx, odotettu?: OdotettuTila): Promise<void>;
   /** MAX(tunniste) over finalized (tila>=100) vouchers in [alkaa,loppuu] and the series bucket (null = own bucket). 0 if none. */
   maxTunniste(alkaa: IsoDate, loppuu: IsoDate, sarja: string | null): Promise<number>;
   /** Raw balances (Σdebet − Σkredit cents, debit-positive) per account for the query, posted only. */
