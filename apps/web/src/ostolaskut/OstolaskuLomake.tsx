@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { KumppaniDialog } from '@/laskutus/KumppaniDialog';
 import { KumppaniValitsin } from '@/laskutus/KumppaniValitsin';
 import { LaskuriviTaulukko } from '@/laskutus/LaskuriviTaulukko';
-import { riviTositeRiviksi } from '@/laskutus/rakennaLaskuSyote';
+import { riviTositeRiviksi, rivienLukuVirhe } from '@/laskutus/rakennaLaskuSyote';
 import { useMuutosseuranta } from '@/tallentamaton/useMuutosseuranta';
 import { useTallentamatonVaroitus } from '@/tallentamaton/useTallentamatonVaroitus';
 import { ostolaskuVertailuun } from '@/tallentamaton/vertailu';
@@ -52,7 +52,9 @@ export function OstolaskuLomake({
 
   // Estosääntö (brief): ei summallista riviä TAI kesken. Toimittajaa ei vaadita.
   const eiSummaa = !tila.rivit.some((r) => r.aNettoSnt !== 0);
-  const estetty = eiSummaa || tallentaa;
+  const lukuvirhe = rivienLukuVirhe(tila.rivit);
+  const estetty = eiSummaa || lukuvirhe !== null || tallentaa;
+  const virhe = lukuvirhe ?? virheviesti;
 
   async function lahetaTallennus() {
     const stored = await tallenna(rakennaOstolaskuSyote(tila));
@@ -121,9 +123,9 @@ export function OstolaskuLomake({
           kohdennukset={kohdennukset}
         />
 
-        {virheviesti ? (
+        {virhe ? (
           <p role="alert" className="text-[12.5px] text-[var(--danger)]">
-            {virheviesti}
+            {virhe}
           </p>
         ) : null}
 

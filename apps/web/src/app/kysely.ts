@@ -530,6 +530,8 @@ export function laskuVirheViesti(e: unknown): string {
         return e.message;
       case 'MUUTTUNUT':
         return e.message;
+      case 'EPAKELPO_SYOTE':
+        return e.message;
       case 'JOHYVITETTY':
         return 'Lasku on jo hyvitetty';
       case 'ENNAKKOLASKU':
@@ -1222,6 +1224,8 @@ export function alvVirheViesti(e: unknown): string {
         return 'Päivälle ei ole tilikautta';
       case 'EITOSITETTA':
         return 'Tositetta ei löydy';
+      case 'EPAKELPO_SYOTE':
+        return e.message;
       default:
         return `Toiminto epäonnistui (${e.code})`;
     }
@@ -1400,6 +1404,8 @@ export function tilinpaatosVirheViesti(e: unknown): string {
         return 'Tilikautta ei löytynyt.';
       case 'EIRAPORTTIA':
         return 'Tilinpäätöskaavaa ei löytynyt.';
+      case 'EPAKELPO_SYOTE':
+        return e.message;
       default:
         return `Toiminto epäonnistui (${e.code}).`;
     }

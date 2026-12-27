@@ -180,6 +180,13 @@ function virhe(status: number, body: unknown): ResourceError {
   const koodi = typeof raakaKoodi === 'string' ? raakaKoodi : '';
   if (koodi) return new ResourceError(koodi, viesti || koodi);
   switch (status) {
+    case 400:
+      // Skeeman hylkäämä pyyntö: rungossa on vain englanninkielinen erittely ilman koodia.
+      return new ResourceError(
+        'EPAKELPO_SYOTE',
+        viesti ||
+          'Jokin tieto on virheellinen tai jokin luku liian suuri. Tarkista syöttämäsi luvut.',
+      );
     case 404:
       return new ResourceError('EITOSITETTA', viesti || 'Ei löytynyt');
     case 409:
@@ -187,7 +194,7 @@ function virhe(status: number, body: unknown): ResourceError {
     case 422:
       return new ResourceError('EIVALMISTU', viesti || 'Ei voi kirjata');
     default:
-      return new ResourceError('EITILIKAUTTA', viesti || `HTTP ${status}`);
+      return new ResourceError('TUNTEMATON', viesti || `Odottamaton virhe (HTTP ${status})`);
   }
 }
 
