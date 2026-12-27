@@ -36,7 +36,7 @@ function Palkat() {
   const tositteet = ladatut ?? EI_TOSITTEITA;
   const { asetukset, palkkatiliLuonnos } = usePalkatAsetukset();
   const { tyontekijat } = useTyontekijat();
-  const { merkinnat, virhe: merkintaVirhe, merkitse } = useErillisilmoitukset();
+  const { merkinnat, virhe: merkintaVirhe, merkitse, peru } = useErillisilmoitukset();
   const [lisakuukaudet, setLisakuukaudet] = useState<readonly string[]>([]);
   const tanaan = paikallinenTanaan();
 
@@ -182,6 +182,7 @@ function Palkat() {
               onMerkitse={
                 merkintaVirhe ? undefined : (k, sava) => merkitse(k, { pvm: tanaan, sava })
               }
+              onPeru={merkintaVirhe ? undefined : peru}
             />
 
             {palkattomat.length > 0 && (

@@ -1,5 +1,6 @@
 import { laskeSha } from '@/liitteet/laskeSha';
 import { palkkalaskelmat, palkkatietoilmoitus } from '@/palkat/palkkaAjonTiedostot';
+import { tositeTunniste } from '@/raportit/kirjaRivit';
 import type { KpClient } from '@penni/asiakas';
 import {
   type Asetukset,
@@ -9,8 +10,9 @@ import {
   TositeTyyppi,
   type TositeVienti,
 } from '@penni/engine';
-import { muotoileEuro } from '@penni/euro';
+import { muotoileEuro, muotoilePvm } from '@penni/euro';
 import { aikaleima, deliveryId, palkkaViennit, sha256Hex } from '@penni/palkat';
+import { kuukausiPaivasta, kuukausiTekstina } from './kuukausiyhteenveto';
 import {
   type PalkkaAjoLuonnos,
   PalkkaAjoVirhe,
@@ -22,6 +24,7 @@ import {
   palkkaAjonOtsikko,
   vaadiPalkkatilit,
 } from './palkkaAjoTiedot';
+import { lueErillisilmoitukset } from './usePalkatAsetukset';
 
 export type { PalkkaAjoLuonnos } from './palkkaAjoTiedot';
 
@@ -29,7 +32,8 @@ export type { PalkkaAjoLuonnos } from './palkkaAjoTiedot';
  * Palkka-ajon elinkaari (spec "Lifecycle and status"): Tallenna kirjaa Palkka-tositteen ja antaa
  * OmaVero-veloille (ennakonpidätys + sava, 2920) erän = tositteen id; Muokkaa päivittää saman
  * tositteen; Merkitse lähetetyksi tallentaa ilmoituksen tunnisteen ja tiivisteen sekä liittää
- * palkkalaskelmat, minkä jälkeen ajo on vain luku. Palkkatietoilmoituksen XML:ää ei tallenneta.
+ * palkkalaskelmat, minkä jälkeen ajo on vain luku, kunnes merkintä perutaan. Palkkatietoilmoituksen
+ * XML:ää ei tallenneta.
  */
 
 const nykyhetki = () => new Date().toISOString();
@@ -46,16 +50,22 @@ function palkkaSarja(asetukset: Asetukset): string {
   return 'P';
 }
 
-/** Palkka-ajon tosite, jota saa muokata: kirjattu, palkka-ajo, ei merkitty lähetetyksi. */
-async function haeMuokattava(client: KpClient, id: number): Promise<StoredTosite> {
+/** Kirjattu palkka-ajo tuoreena kirjasta. */
+async function haeAjo(client: KpClient, id: number): Promise<StoredTosite & { palkka: PalkkaAjo }> {
   const t = await client.haeTosite(id);
   if (!t || !t.palkka || t.tyyppi !== TositeTyyppi.PALKKA || t.tila < TositeTila.KIRJANPIDOSSA) {
     throw new PalkkaAjoVirhe('EI_PALKKA_AJO', 'Palkka-ajoa ei löydy tai se on poistettu.');
   }
+  return { ...t, palkka: t.palkka };
+}
+
+/** Palkka-ajo, jota saa muokata tai poistaa: ilmoitusta ei ole merkitty lähetetyksi. */
+async function haeMuokattava(client: KpClient, id: number) {
+  const t = await haeAjo(client, id);
   if (t.palkka.ilmoitus) {
     throw new PalkkaAjoVirhe(
       'LAHETETTY',
-      'Palkkatietoilmoitus on merkitty lähetetyksi, joten palkka-ajoa ei voi enää muuttaa Pennissä. Korjaukset tehdään Tulorekisterin asiointipalvelussa.',
+      'Palkkatietoilmoitus on merkitty lähetetyksi, joten palkka-ajoa ei voi muuttaa. Korjaa ilmoitus ensin Tulorekisterin asiointipalvelussa. Peru sitten lähetysmerkintä ja korjaa palkka-ajo samanlaiseksi.',
     );
   }
   return t;
@@ -122,7 +132,11 @@ export async function tallennaPalkkaAjo(
   const viennit = (eraId?: number): TositeVienti[] =>
     palkkaViennit(ajo.henkilot, tilit, l.maksupaiva, eraId);
 
-  if (vanha) return client.paivitaTosite(vanha.id, { ...perus, viennit: viennit(vanha.id) });
+  if (vanha) {
+    // Tositteen muut kentät (lisätiedot, kumppani, viite…) säilyvät; ajo korvaa vain omansa.
+    const { id: _id, tunniste: _tunniste, ...sailyva } = vanha;
+    return client.paivitaTosite(vanha.id, { ...sailyva, ...perus, viennit: viennit(vanha.id) });
+  }
   // Erä on tositteen id, joka tiedetään vasta ensimmäisen tallennuksen jälkeen.
   const luotu = await client.luoTosite({ ...perus, viennit: viennit() });
   try {
@@ -166,7 +180,7 @@ export async function merkitseLahetetyksi(
   nyt: () => string = nykyhetki,
 ): Promise<void> {
   const tosite = await haeMuokattava(client, tositeId);
-  const palkka = structuredClone(tosite.palkka as PalkkaAjo);
+  const palkka = structuredClone(tosite.palkka);
   const { xml } = await palkkatietoilmoitus(client, tosite);
   const sha256 = await sha256Hex(xml);
   if (sha256 !== ladattuSha) {
@@ -203,4 +217,66 @@ export async function merkitseLahetetyksi(
   };
   const { id: _id, tunniste: _tunniste, ...kentat } = tosite;
   await client.paivitaTosite(tosite.id, { ...kentat, palkka });
+}
+
+/**
+ * Peruu lähetysmerkinnän: ajoa voi taas muokata ja poistaa. Päivitys kulkee tositteen tavallista
+ * tallennuspolkua, joten tilikauden lukitus pätee ja vanha merkintä jää tositelokiin. Merkinnän
+ * yhteydessä liitetyt palkkalaskelmat jäävät tositteelle.
+ */
+export async function peruLahetysmerkinta(client: KpClient, tositeId: number): Promise<void> {
+  const tosite = await haeAjo(client, tositeId);
+  const { ilmoitus, ...palkka } = structuredClone(tosite.palkka);
+  if (!ilmoitus) return;
+  const { id: _id, tunniste: _tunniste, ...kentat } = tosite;
+  await client.paivitaTosite(tosite.id, { ...kentat, palkka });
+}
+
+/** Poiston vahvistuskysymys: kertoo myös, mitä poistosta jää kirjanpitoon ja Tulorekisteriin. */
+async function poistonVahvistus(client: KpClient, ajo: StoredTosite): Promise<string> {
+  const nro = tositeTunniste(ajo);
+  const osat = [
+    `Poistetaanko palkka-ajo${nro ? ` ${nro}` : ''}? Tosite poistetaan kirjanpidosta, ja poisto kirjataan tositelokiin.`,
+  ];
+  const maksut = (await client.listaaTositteet({})).filter(
+    (t) => t.id !== ajo.id && t.viennit.some((v) => v.era === ajo.id),
+  );
+  if (maksut.length > 0) {
+    const luettelo = maksut
+      .map((t) => `${tositeTunniste(t) || t.id}, ${muotoilePvm(t.pvm)}`)
+      .join('; ');
+    osat.push(
+      `Ajon OmaVero-maksu on jo kirjattu (tosite ${luettelo}). Maksu jää kirjanpitoon: tarkista ja korjaa se erikseen.`,
+    );
+  }
+  const kuukausi = kuukausiPaivasta(ajo.pvm);
+  let ilmoitettu = false;
+  try {
+    ilmoitettu = lueErillisilmoitukset(await client.haeAsetukset())[kuukausi] !== undefined;
+  } catch {
+    // Vioittuneista merkinnöistä kerrotaan palkkojen etusivulla.
+  }
+  if (ilmoitettu) {
+    osat.push(
+      `Kuukauden ${kuukausiTekstina(kuukausi)} erillisilmoitus on merkitty lähetetyksi. Jos summa muuttuu, korjaa ilmoitus Tulorekisterin asiointipalvelussa.`,
+    );
+  }
+  return osat.join('\n\n');
+}
+
+/**
+ * Poistaa palkka-ajon (pehmeä poisto). Tosite luetaan tuoreena ennen vahvistusta ja sen jälkeen,
+ * jottei vanhentunut näkymä poista toisessa ikkunassa lähetetyksi merkittyä ajoa. Palauttaa
+ * `false`, jos käyttäjä ei vahvista.
+ */
+export async function poistaPalkkaAjo(
+  client: KpClient,
+  tositeId: number,
+  vahvista: (kysymys: string) => boolean,
+): Promise<boolean> {
+  const ajo = await haeMuokattava(client, tositeId);
+  if (!vahvista(await poistonVahvistus(client, ajo))) return false;
+  await haeMuokattava(client, tositeId);
+  await client.poistaTosite(tositeId);
+  return true;
 }

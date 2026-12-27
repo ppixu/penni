@@ -7,14 +7,21 @@ import {
   palkkaSiemen,
 } from '@/test/palkkaFikstuuri';
 import { InProcessClient } from '@penni/asiakas';
-import { type StoredTosite, TositeTyyppi } from '@penni/engine';
+import { type StoredTosite, TositeTila, TositeTyyppi } from '@penni/engine';
 import type { Cents } from '@penni/euro';
 import { deliveryId, sha256Hex } from '@penni/palkat';
 import { createMemoryStorage } from '@penni/storage-memory';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { maksuViennit } from './kuukausiyhteenveto';
 import { PalkkaAjoVirhe, palkkaAjotTositteista, vuodenAlusta } from './palkkaAjoTiedot';
 import { palkkalaskelmat, palkkatietoilmoitus } from './palkkaAjonTiedostot';
-import { laskeAjo, merkitseLahetetyksi, tallennaPalkkaAjo } from './tallennaPalkkaAjo';
+import {
+  laskeAjo,
+  merkitseLahetetyksi,
+  peruLahetysmerkinta,
+  poistaPalkkaAjo,
+  tallennaPalkkaAjo,
+} from './tallennaPalkkaAjo';
 
 const NYT = '2026-11-01T08:00:00.000Z';
 const NYT2 = '2026-11-02T09:30:00.000Z';
@@ -72,6 +79,16 @@ describe('tallennaPalkkaAjo', () => {
     // 3 120,00 × 20 % = 624,00 ja sava 3 120,00 × 1,91 % = 59,592 -> 59,59
     expect((await storage.queryErat({})).get(eka.id)).toBe(-(62_400 + 5959));
     expect(await client.listaaTositteet({})).toHaveLength(1);
+  });
+
+  it('muokkaus säilyttää tositteen muut kentät', async () => {
+    const { client } = kirja();
+    const eka = await tallennaPalkkaAjo(client, luonnosA(), undefined, () => NYT);
+    const { id: _id, tunniste: _tunniste, ...kentat } = eka;
+    await client.paivitaTosite(eka.id, { ...kentat, info: 'Tarkistettu', viite: '1232' });
+    const toka = await tallennaPalkkaAjo(client, luonnosA(), eka.id, () => NYT2);
+    expect(toka).toMatchObject({ info: 'Tarkistettu', viite: '1232', tunniste: eka.tunniste });
+    expect(toka.palkka?.laskettu).toBe(NYT2);
   });
 
   it('merkitse lähetetyksi: tiiviste ladatusta XML:stä, palkkalaskelmat liitteiksi, sen jälkeen vain luku', async () => {
@@ -201,6 +218,90 @@ describe('tallennaPalkkaAjo', () => {
     await expect(tallennaPalkkaAjo(client, l, undefined, () => NYT)).rejects.toMatchObject({
       koodi: 'SYOTE',
     });
+  });
+});
+
+/** Kirjattu ja lähetetyksi merkitty ajo. */
+async function lahetettyAjo(client: InProcessClient) {
+  const t = await tallennaPalkkaAjo(client, luonnosA(), undefined, () => NYT);
+  const sha = await sha256Hex((await palkkatietoilmoitus(client, t)).xml);
+  await merkitseLahetetyksi(client, t.id, sha, () => NYT2);
+  return t;
+}
+
+describe('peruLahetysmerkinta', () => {
+  it('ajo on taas muokattavissa; viennit ja liitteet säilyvät, loki pitää vanhan merkinnän', async () => {
+    const { storage, client } = kirja();
+    const t = await lahetettyAjo(client);
+    await peruLahetysmerkinta(client, t.id);
+
+    const peruttu = await client.haeTosite(t.id);
+    expect(peruttu?.palkka).toEqual(t.palkka);
+    expect(peruttu?.viennit).toEqual(t.viennit);
+    expect(peruttu?.tunniste).toBe(t.tunniste);
+    expect(await client.haeLiitteet(t.id)).toHaveLength(1);
+    expect(JSON.stringify(await storage.getLoki(t.id))).toContain('deliveryId');
+    await expect(tallennaPalkkaAjo(client, luonnosA(), t.id, () => NYT2)).resolves.toMatchObject({
+      id: t.id,
+    });
+  });
+
+  it('lukitulla kaudella merkintää ei voi perua', async () => {
+    const { client } = kirja();
+    const t = await lahetettyAjo(client);
+    await client.paivitaAsetukset({ TilitPaatetty: '2026-12-31' });
+    await expect(peruLahetysmerkinta(client, t.id)).rejects.toMatchObject({ code: 'PVMLUKITTU' });
+    expect((await client.haeTosite(t.id))?.palkka?.ilmoitus).toBeDefined();
+  });
+});
+
+describe('poistaPalkkaAjo', () => {
+  it('lähetetyksi merkittyä ajoa ei poisteta eikä vahvistusta kysytä', async () => {
+    const { client } = kirja();
+    const t = await lahetettyAjo(client);
+    const vahvista = vi.fn(() => true);
+    await expect(poistaPalkkaAjo(client, t.id, vahvista)).rejects.toMatchObject({
+      koodi: 'LAHETETTY',
+    });
+    expect(vahvista).not.toHaveBeenCalled();
+    expect(await client.listaaTositteet({})).toHaveLength(1);
+  });
+
+  it('vahvistus kertoo kirjatun maksun ja lähetetyn erillisilmoituksen; peruutus ei poista', async () => {
+    const { client } = kirja({
+      PalkatErillisilmoitukset: '{"2026-10":{"pvm":"2026-11-02","sava":5768}}',
+    });
+    const t = await tallennaPalkkaAjo(client, luonnosA(), undefined, () => NYT);
+    await client.luoTosite({
+      pvm: '2026-11-12',
+      tyyppi: TositeTyyppi.SIIRTO,
+      sarja: '',
+      viennit: maksuViennit({
+        pvm: '2026-11-12',
+        pankkitili: 1910,
+        summa: c(66_168),
+        erat: [{ era: t.id, avoin: c(66_168) }],
+        omaVeroTili: 2920,
+      }),
+    });
+    const vahvista = vi.fn((_kysymys: string) => false);
+    expect(await poistaPalkkaAjo(client, t.id, vahvista)).toBe(false);
+    const kysymys = vahvista.mock.calls[0]?.[0] ?? '';
+    expect(kysymys).toContain('Poistetaanko palkka-ajo P 1?');
+    expect(kysymys).toContain('12.11.2026');
+    expect(kysymys).toContain('Kuukauden 10/2026 erillisilmoitus on merkitty lähetetyksi');
+    expect(await client.listaaTositteet({})).toHaveLength(2);
+
+    expect(await poistaPalkkaAjo(client, t.id, () => true)).toBe(true);
+    expect((await client.haeTosite(t.id))?.tila).toBe(TositeTila.POISTETTU);
+  });
+
+  it('ilman maksua ja ilmoitusta vahvistus on lyhyt', async () => {
+    const { client } = kirja();
+    const t = await tallennaPalkkaAjo(client, luonnosA(), undefined, () => NYT);
+    const vahvista = vi.fn((_kysymys: string) => true);
+    await poistaPalkkaAjo(client, t.id, vahvista);
+    expect(vahvista.mock.calls[0]?.[0]).not.toMatch(/OmaVero|erillisilmoitus/);
   });
 });
 

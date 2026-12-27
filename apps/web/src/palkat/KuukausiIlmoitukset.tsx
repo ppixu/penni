@@ -22,6 +22,9 @@ const OHJE = 'text-[12px] text-[var(--text-muted)]';
 /** Tallentaa lähetysmerkinnän ja ilmoitetun summan (null = ei palkanmaksua). */
 type Merkitse = (kuukausi: string, sava: Cents | null) => Promise<void>;
 
+/** Poistaa kuukauden lähetysmerkinnän. */
+type Peru = (kuukausi: string) => Promise<void>;
+
 export interface KuukausiTiedot {
   yhteenveto: KuukausiYhteenveto;
   /** Kirjanpidon sairausvakuutusmaksu ei ole enää sama kuin lähetetyssä ilmoituksessa. */
@@ -38,11 +41,13 @@ function Erillisilmoitus({
   tiedot: { yhteenveto, muuttunut, ilmanLaskentaa },
   tanaan,
   onMerkitse,
+  onPeru,
 }: {
   tiedot: KuukausiTiedot;
   tanaan: IsoDate;
   /** Puuttuu, kun merkintöjä ei voi tallentaa (asetus on vioittunut). */
   onMerkitse: Merkitse | undefined;
+  onPeru: Peru | undefined;
 }) {
   const client = useKpClient();
   const [tyossa, setTyossa] = useState(false);
@@ -89,6 +94,18 @@ function Erillisilmoitus({
       await onMerkitse?.(kuukausi, sava);
     });
 
+  const peru = () =>
+    tee(async () => {
+      if (
+        !window.confirm(
+          `Perutaanko erillisilmoituksen ${teksti} lähetysmerkintä? Ilmoitus ei poistu Tulorekisteristä: korjaa lähetetty ilmoitus ensin siellä.`,
+        )
+      )
+        return;
+      await onPeru?.(kuukausi);
+      setLadattu(null);
+    });
+
   return (
     <section aria-label={`Erillisilmoitus ${teksti}`} className="flex max-w-2xl flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3">
@@ -99,7 +116,7 @@ function Erillisilmoitus({
           tanaan={tanaan}
         />
       </div>
-      {eiPalkkoja && (
+      {eiPalkkoja && (lahetetty === undefined || ilmoitettu === null) && (
         <p className={OHJE}>
           Ei palkanmaksua: ilmoitus kertoo Tulorekisterille, että kuukaudelta ei maksettu palkkoja.
         </p>
@@ -108,6 +125,8 @@ function Erillisilmoitus({
         <p className={OHJE}>
           Kuukauden ilmoituksella on aina sama tunniste, joten Tulorekisteri hylkää uudelleen viedyn
           tiedoston kaksoiskappaleena. Korjaa lähetetty ilmoitus Tulorekisterin asiointipalvelussa.
+          Peru merkintä, jos ilmoitusta ei ole lähetetty tai olet korjannut sen: uusi merkintä
+          tallentaa kirjanpidon nykyisen summan.
         </p>
       ) : (
         <p className={OHJE}>
@@ -146,6 +165,17 @@ function Erillisilmoitus({
         >
           Lataa XML
         </Button>
+        {lahetetty !== undefined && (
+          <Button
+            variant="sec"
+            size="compact"
+            type="button"
+            disabled={tyossa || !onPeru}
+            onClick={() => void peru()}
+          >
+            Peru lähetysmerkintä
+          </Button>
+        )}
         {lahetetty === undefined && (
           <Button
             variant="sec"
@@ -168,12 +198,14 @@ function Kuukausi({
   viite,
   tanaan,
   onMerkitse,
+  onPeru,
 }: {
   tiedot: KuukausiTiedot;
   uusin: boolean;
   viite: string | undefined;
   tanaan: IsoDate;
   onMerkitse: Merkitse | undefined;
+  onPeru: Peru | undefined;
 }) {
   const { yhteenveto } = tiedot;
   const sisaltoId = useId();
@@ -190,7 +222,7 @@ function Kuukausi({
         {!auki && lahetetty && maksettu && <ValmisMerkki>Valmis</ValmisMerkki>}
       </h2>
       <div id={sisaltoId} className={auki ? 'flex flex-col gap-6 pb-2' : 'hidden'}>
-        <Erillisilmoitus tiedot={tiedot} tanaan={tanaan} onMerkitse={onMerkitse} />
+        <Erillisilmoitus tiedot={tiedot} tanaan={tanaan} onMerkitse={onMerkitse} onPeru={onPeru} />
         {yhteenveto.ajot.length > 0 && (
           <OmaVeroMaksu yhteenveto={yhteenveto} viite={viite} tanaan={tanaan} />
         )}
@@ -205,11 +237,13 @@ export function KuukausiIlmoitukset({
   viite,
   tanaan,
   onMerkitse,
+  onPeru,
 }: {
   kuukaudet: readonly KuukausiTiedot[];
   viite: string | undefined;
   tanaan: IsoDate;
   onMerkitse: Merkitse | undefined;
+  onPeru: Peru | undefined;
 }) {
   if (kuukaudet.length === 0) return null;
   return (
@@ -222,6 +256,7 @@ export function KuukausiIlmoitukset({
           viite={viite}
           tanaan={tanaan}
           onMerkitse={onMerkitse}
+          onPeru={onPeru}
         />
       ))}
     </div>

@@ -6,7 +6,11 @@ import { lataaTiedosto } from '@/lib/lataaTiedosto';
 import { AjonTaulukko } from '@/palkat/LaskelmaYhteenveto';
 import { PalkkaAjoVirhe } from '@/palkat/palkkaAjoTiedot';
 import { palkkalaskelmat, palkkatietoilmoitus } from '@/palkat/palkkaAjonTiedostot';
-import { merkitseLahetetyksi } from '@/palkat/tallennaPalkkaAjo';
+import {
+  merkitseLahetetyksi,
+  peruLahetysmerkinta,
+  poistaPalkkaAjo,
+} from '@/palkat/tallennaPalkkaAjo';
 import { tiedostoVirhe } from '@/palkat/tiedostoVirhe';
 import { ResourceError, type StoredTosite, TositeTila, TositeTyyppi } from '@penni/engine';
 import { type Cents, muotoileEuro, muotoilePvm } from '@penni/euro';
@@ -113,7 +117,7 @@ function Palkanmaksu({ id }: { id: number }) {
       if (!ladattuSha) return;
       if (
         !window.confirm(
-          'Merkitäänkö palkkatietoilmoitus lähetetyksi? Palkkalaskelmat liitetään tositteeseen, eikä palkka-ajoa voi sen jälkeen muuttaa Pennissä.',
+          'Merkitäänkö palkkatietoilmoitus lähetetyksi? Palkkalaskelmat liitetään tositteeseen, eikä palkka-ajoa voi muuttaa, ellet peru merkintää.',
         )
       )
         return;
@@ -136,16 +140,12 @@ function Palkanmaksu({ id }: { id: number }) {
 
   const poista = () =>
     tee(async () => {
-      if (
-        !window.confirm(
-          `Poistetaanko palkka-ajo${nro ? ` ${nro}` : ''}? Tosite poistetaan kirjanpidosta, ja poisto kirjataan tositelokiin.`,
-        )
-      )
-        return;
       try {
-        await client.poistaTosite(t.id);
+        if (!(await poistaPalkkaAjo(client, t.id, (kysymys) => window.confirm(kysymys)))) return;
       } catch (e) {
         setVirhe(toimintoVirhe(e, 'Poisto epäonnistui.'));
+        // Ajo on voinut muuttua toisessa ikkunassa: näytetään sen nykyinen tila.
+        await qc.invalidateQueries({ queryKey: avaimet.tosite(t.id) });
         return;
       }
       await Promise.all(
@@ -154,6 +154,26 @@ function Palkanmaksu({ id }: { id: number }) {
         ),
       );
       await navigate({ to: '/palkat' });
+    });
+
+  const peruMerkinta = () =>
+    tee(async () => {
+      if (
+        !window.confirm(
+          'Perutaanko lähetysmerkintä? Ilmoitus ei poistu Tulorekisteristä, mutta palkka-ajoa voi taas muuttaa ja poistaa. Tositteeseen liitetyt palkkalaskelmat säilyvät, ja peruminen kirjataan tositelokiin.',
+        )
+      )
+        return;
+      try {
+        await peruLahetysmerkinta(client, t.id);
+      } catch (e) {
+        setVirhe(toimintoVirhe(e, 'Merkinnän peruminen epäonnistui.'));
+        return;
+      }
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: avaimet.tosite(t.id) }),
+        qc.invalidateQueries({ queryKey: ['tositteet'] }),
+      ]);
     });
 
   const muokattava = !lahetetty && !poistettu;
@@ -198,6 +218,16 @@ function Palkanmaksu({ id }: { id: number }) {
                 </Button>
               </>
             ) : null}
+            {lahetetty && !poistettu ? (
+              <Button
+                variant="sec"
+                type="button"
+                disabled={tyossa}
+                onClick={() => void peruMerkinta()}
+              >
+                Peru lähetysmerkintä
+              </Button>
+            ) : null}
           </>
         }
       />
@@ -220,8 +250,9 @@ function Palkanmaksu({ id }: { id: number }) {
         {lahetetty ? (
           <p className={OHJE}>
             Ilmoitus on merkitty lähetetyksi (tunniste {lahetetty.deliveryId}), joten palkka-ajoa ei
-            voi enää muuttaa Pennissä. Jo lähetetyn ilmoituksen korjaukset tehdään Tulorekisterin
-            asiointipalvelussa.
+            voi muuttaa. Jos ilmoituksessa on virhe, korjaa se ensin Tulorekisterin
+            asiointipalvelussa. Peru sitten lähetysmerkintä ja korjaa palkka-ajo samanlaiseksi,
+            jotta kirjanpito vastaa ilmoitusta.
           </p>
         ) : !poistettu ? (
           <p className={`${OHJE} ${ladattuSha ? 'font-semibold text-[var(--text)]' : ''}`}>

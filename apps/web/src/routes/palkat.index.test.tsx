@@ -229,6 +229,35 @@ describe('/palkat', () => {
     });
   });
 
+  it('erillisilmoituksen lähetysmerkinnän voi perua; muut kuukaudet säilyvät', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const { user, client } = await renderRoute('/palkat', {
+      seed: palkkaSiemen({
+        PalkatErillisilmoitukset:
+          '{"2026-01":"2026-02-03","2026-04":{"pvm":"2026-05-04","sava":5768}}',
+      }),
+      arrange: huhtikuunAjo,
+    });
+    const ilmoitus = await screen.findByRole('region', { name: 'Erillisilmoitus 4/2026' });
+    await user.click(within(ilmoitus).getByRole('button', { name: 'Peru lähetysmerkintä' }));
+    expect(
+      await within(ilmoitus).findByRole('button', { name: 'Merkitse lähetetyksi' }),
+    ).toBeEnabled();
+    expect((await client.haeAsetukset()).PalkatErillisilmoitukset).toBe('{"2026-01":"2026-02-03"}');
+  });
+
+  it('ajo poistettu ilmoituksen jälkeen: ei väitetä, ettei palkkoja maksettu', async () => {
+    await renderRoute('/palkat', {
+      seed: palkkaSiemen({
+        PalkatErillisilmoitukset: '{"2026-03":{"pvm":"2026-04-02","sava":5768}}',
+      }),
+    });
+    const ilmoitus = await screen.findByRole('region', { name: 'Erillisilmoitus 3/2026' });
+    expect(ilmoitus).not.toHaveTextContent('ei maksettu palkkoja');
+    expect(ilmoitus).toHaveTextContent('Ilmoituksessa: sairausvakuutusmaksu 57,68 €');
+    expect(ilmoitus).toHaveTextContent('Kirjanpidossa nyt: ei palkanmaksua');
+  });
+
   it('merkinnän jälkeen muuttuneesta palkanmaksusta varoitetaan', async () => {
     await renderRoute('/palkat', {
       seed: palkkaSiemen({ PalkatErillisilmoitukset: '{"2026-04":"2026-04-02"}' }),

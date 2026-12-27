@@ -221,7 +221,13 @@ export function useErillisilmoitukset() {
     );
   }
 
-  return { ...luku, merkitse };
+  /** Poistaa kuukauden lähetysmerkinnän (esim. vahingossa tehty tai korjattu ilmoitus). */
+  async function peru(kuukausi: string): Promise<void> {
+    const { [kuukausi]: _poistuva, ...muut } = await tuoreet();
+    await kirjoita(ASETUS.erillisilmoitukset, merkinnatTekstiksi(muut));
+  }
+
+  return { ...luku, merkitse, peru };
 }
 
 const ASETUS_KENTAT = [
