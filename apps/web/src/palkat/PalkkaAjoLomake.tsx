@@ -19,6 +19,8 @@ import {
   haePalkkaAjot,
   laskeHenkilo,
   luePalkkatiedot,
+  paallekkaisetAjot,
+  palkkaAjotKysely,
   tarkistaLuonnos,
 } from '@/palkat/palkkaAjoTiedot';
 import { tallennaPalkkaAjo } from '@/palkat/tallennaPalkkaAjo';
@@ -29,6 +31,7 @@ import {
   type Tili,
   lataaKartta,
 } from '@penni/engine';
+import { muotoilePvm } from '@penni/euro';
 import {
   PalkatVirhe,
   type SyoteRivi,
@@ -119,6 +122,13 @@ function onPuuttuvaTaulukko(x: unknown): x is PuuttuvaTaulukko {
   );
 }
 
+function kaksoismaksuKysymys(samat: ReturnType<typeof paallekkaisetAjot>): string {
+  const luettelo = samat
+    .map((a) => `Palkanmaksu ${muotoilePvm(a.pvm)}: ${a.nimet.join(', ')}`)
+    .join('\n');
+  return `Samalle palkkakaudelle on jo tallennettu palkkaa:\n\n${luettelo}\n\nTallennetaanko tämä palkanmaksu silti?`;
+}
+
 function virheTeksti(e: unknown): string {
   if (e instanceof PalkkaAjoVirhe || e instanceof PalkatVirhe) return e.message;
   if (e instanceof Error && e.message) return `Tallennus epäonnistui: ${e.message}`;
@@ -135,10 +145,7 @@ export function PalkkaAjoLomake({
 }) {
   const client = useKpClient();
   const { data: init } = useInit();
-  const ajot = useQuery({
-    queryKey: ['tositteet', 'palkka-ajot'],
-    queryFn: () => haePalkkaAjot(client),
-  });
+  const ajot = useQuery(palkkaAjotKysely(client));
   const luku = useMemo(() => {
     if (!init) return null;
     try {
@@ -359,6 +366,13 @@ function Lomake({
     setVirhe(null);
     let tallennettu: StoredTosite;
     try {
+      // Tuore haku: edellinen tallennus on voinut onnistua, vaikka vastaus katosi matkalla.
+      const samat = paallekkaisetAjot(await haePalkkaAjot(client), luonnos, olemassaOlevaId);
+      if (samat.length > 0 && !window.confirm(kaksoismaksuKysymys(samat))) {
+        await qc.invalidateQueries({ queryKey: ['tositteet'] });
+        setTallentaa(false);
+        return;
+      }
       tallennettu = await tallennaPalkkaAjo(client, luonnos, olemassaOlevaId);
     } catch (e) {
       if (e instanceof PalkkaAjoVirhe && e.koodi === 'KESKEN' && e.tositeId !== undefined) {

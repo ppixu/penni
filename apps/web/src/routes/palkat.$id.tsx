@@ -4,7 +4,8 @@ import { TopBar } from '@/components/shell/TopBar';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { lataaTiedosto } from '@/lib/lataaTiedosto';
 import { AjonTaulukko } from '@/palkat/LaskelmaYhteenveto';
-import { PalkkaAjoVirhe } from '@/palkat/palkkaAjoTiedot';
+import { VanhentuneetPidatykset } from '@/palkat/VanhentuneetPidatykset';
+import { PalkkaAjoVirhe, palkkaAjotKysely } from '@/palkat/palkkaAjoTiedot';
 import { palkkalaskelmat, palkkatietoilmoitus } from '@/palkat/palkkaAjonTiedostot';
 import {
   merkitseLahetetyksi,
@@ -12,6 +13,7 @@ import {
   poistaPalkkaAjo,
 } from '@/palkat/tallennaPalkkaAjo';
 import { tiedostoVirhe } from '@/palkat/tiedostoVirhe';
+import { useTyontekijat } from '@/palkat/usePalkatAsetukset';
 import { ResourceError, type StoredTosite, TositeTila, TositeTyyppi } from '@penni/engine';
 import { type Cents, muotoileEuro, muotoilePvm } from '@penni/euro';
 import {
@@ -20,7 +22,7 @@ import {
   palkkatietoilmoituksenMaarapaiva,
   sha256Hex,
 } from '@penni/palkat';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 
@@ -37,11 +39,15 @@ function toimintoVirhe(e: unknown, oletus: string): string {
   return e instanceof Error && e.message ? e.message : oletus;
 }
 
+const EI_AJOJA: never[] = [];
+
 const OHJE = 'text-[12.5px] text-[var(--text-muted)]';
 
 function Palkanmaksu({ id }: { id: number }) {
   const { data: tosite, isLoading } = useTosite(id);
   const client = useKpClient();
+  const { data: ajot } = useQuery(palkkaAjotKysely(client));
+  const { tyontekijat } = useTyontekijat();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [tyossa, setTyossa] = useState(false);
@@ -266,6 +272,8 @@ function Palkanmaksu({ id }: { id: number }) {
             {virhe}
           </p>
         ) : null}
+
+        <VanhentuneetPidatykset ajot={ajot ?? EI_AJOJA} tyontekijat={tyontekijat} />
 
         <AjonTaulukko henkilot={ajo.henkilot} />
 

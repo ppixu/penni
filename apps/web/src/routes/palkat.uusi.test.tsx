@@ -2,7 +2,7 @@ import { TYONTEKIJA_A, TYONTEKIJA_B, palkkaSiemen } from '@/test/palkkaFikstuuri
 import { renderRoute } from '@/test/renderRoute';
 import type { Cents } from '@penni/euro';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /** Vain tapauksen A henkilö rekisterissä (B ei häiritse summia). */
 const VAIN_A = { PalkatTyontekijat: JSON.stringify([TYONTEKIJA_A]) };
@@ -12,6 +12,8 @@ function asetaPaivat(maksupaiva: string, alkaa: string, loppuu: string) {
   fireEvent.change(screen.getByLabelText('Kausi alkaa'), { target: { value: alkaa } });
   fireEvent.change(screen.getByLabelText('Kausi päättyy'), { target: { value: loppuu } });
 }
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('/palkat/uusi', () => {
   it('tapaus A: oletusrivit + 100 km -> esikatselun nettopalkka 2 203,66 €', async () => {
@@ -180,5 +182,35 @@ describe('/palkat/uusi — virhetilanteet', () => {
     );
     expect(screen.getByRole('button', { name: 'Tallenna' })).toBeDisabled();
     expect(await client.listaaTositteet({})).toHaveLength(1);
+  });
+
+  it('sama henkilö ja kausi uudestaan: vahvistus, peruutus ei tallenna', async () => {
+    const vahvistus = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const { user, client, router } = await renderRoute('/palkat/uusi', {
+      seed: palkkaSiemen(VAIN_A),
+    });
+    await screen.findByLabelText('Maksupäivä');
+    asetaPaivat('2026-10-31', '2026-10-01', '2026-10-31');
+    // Tallennus onnistuu palvelimella, mutta vastaus katoaa.
+    const luo = client.luoTosite.bind(client);
+    client.luoTosite = async (t) => {
+      await luo(t);
+      throw new Error('yhteys katkesi');
+    };
+    await user.click(screen.getByRole('button', { name: 'Tallenna' }));
+    expect(await screen.findByText(/yhteys katkesi/)).toBeInTheDocument();
+    expect(vahvistus).not.toHaveBeenCalled();
+    client.luoTosite = luo;
+
+    await user.click(screen.getByRole('button', { name: 'Tallenna' }));
+    await waitFor(() => expect(vahvistus).toHaveBeenCalledTimes(1));
+    expect(vahvistus.mock.calls[0]?.[0]).toContain('Palkanmaksu 31.10.2026: Testinen Aino');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Tallenna' })).toBeEnabled());
+    expect(await client.listaaTositteet({})).toHaveLength(1);
+
+    vahvistus.mockReturnValue(true);
+    await user.click(screen.getByRole('button', { name: 'Tallenna' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/palkat/2'));
+    expect(await client.listaaTositteet({})).toHaveLength(2);
   });
 });

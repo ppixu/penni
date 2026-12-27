@@ -1,6 +1,6 @@
 import { kiinnitaTanaan } from '@/lib/tanaan';
 import { tallennaPalkkaAjo } from '@/palkat/tallennaPalkkaAjo';
-import { PALKAT_ASETUKSET, luonnosA, palkkaSiemen } from '@/test/palkkaFikstuuri';
+import { PALKAT_ASETUKSET, TYONTEKIJA_A, luonnosA, palkkaSiemen } from '@/test/palkkaFikstuuri';
 import { renderRoute } from '@/test/renderRoute';
 import type { KpClient } from '@penni/asiakas';
 import { TositeTyyppi } from '@penni/engine';
@@ -172,6 +172,25 @@ describe('/palkat', () => {
     await user.click(within(dialogi).getByRole('button', { name: 'Kirjaa maksu' }));
     await waitFor(() => expect(within(dialogi).getByRole('alert')).toHaveTextContent('muuttunut'));
     expect(await client.listaaTositteet({})).toHaveLength(0);
+  });
+
+  it('aiemman ajon muutoksen jälkeen luetellaan palkanmaksut, joiden pidätys on väärä', async () => {
+    const kortit = TYONTEKIJA_A.verokortit.map((k) => ({ ...k, tuloraja: 400_000 as Cents }));
+    await renderRoute('/palkat', {
+      seed: palkkaSiemen({
+        PalkatTyontekijat: JSON.stringify([{ ...TYONTEKIJA_A, verokortit: kortit }]),
+      }),
+      arrange: async (c) => {
+        await huhtikuunAjo(c);
+        await tallennaPalkkaAjo(c, luonnosA('2026-03-01'), undefined, () => NYT);
+      },
+    });
+    const huomautus = await screen.findByRole('alert', { name: 'Ennakonpidätys on muuttunut' });
+    expect(within(huomautus).getByRole('link', { name: 'Palkanmaksu 1.4.2026' })).toHaveAttribute(
+      'href',
+      '/palkat/1',
+    );
+    expect(huomautus).toHaveTextContent('Testinen Aino');
   });
 
   it('kesken jäänyt tallennus ei näy maksettuna, vaan ohjaa tallentamaan uudelleen', async () => {

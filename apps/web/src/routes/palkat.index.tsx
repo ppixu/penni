@@ -4,6 +4,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { paikallinenTanaan } from '@/lib/tanaan';
 import { KuukausiIlmoitukset, type KuukausiTiedot } from '@/palkat/KuukausiIlmoitukset';
 import { PalkatLista } from '@/palkat/PalkatLista';
+import { VanhentuneetPidatykset } from '@/palkat/VanhentuneetPidatykset';
 import {
   eraSaldot,
   ilmoituksettomatKuukaudet,
@@ -129,6 +130,7 @@ function Palkat() {
                 {merkintaVirhe}
               </p>
             )}
+            <VanhentuneetPidatykset ajot={ajot} tyontekijat={tyontekijat} />
             {ajot.length > 0 ? (
               <PalkatLista ajot={ajot} tanaan={tanaan} />
             ) : (
