@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   createReadStream,
   createWriteStream,
@@ -15,6 +15,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { LUKUMALLI } from '@penni/engine';
+import { MALLIN_TARKISTEET } from './mallinTarkisteet.js';
 
 export interface MalliProtokollaRiippuvuudet {
   /** Välimuistin juuri (userData/mallit). */
@@ -22,6 +23,8 @@ export interface MalliProtokollaRiippuvuudet {
   hae: (url: string, init?: RequestInit) => Promise<Response>;
   /** Onko käyttäjä antanut luvan mallin lataukseen; ilman lupaa verkkoon ei mennä lainkaan. */
   lupa: () => boolean;
+  /** Tiedoston SHA-256 kiinnitetyssä revisiossa; oletus MALLIN_TARKISTEET. Vain testit vaihtavat. */
+  tarkiste?: ((tiedosto: string) => string | undefined) | undefined;
 }
 
 const CORS = {
@@ -101,6 +104,32 @@ function pakkaamatonPituus(vastaus: Response): string | null {
     : null;
 }
 
+/**
+ * Sama tavuvirta, joka päättyy virheeseen, jos sisältö ei täsmää tarkisteeseen. Tiiviste lasketaan
+ * virran mukana, joten satojen megatavujen painot eivät käy kokonaisina muistissa. Lukija saa
+ * tavut jo ennen tarkistusta mutta ei virran loppua: kirjasto käyttää tiedostoa vasta kokonaisena.
+ */
+function tarkistettu(
+  runko: ReadableStream<Uint8Array>,
+  tarkiste: string,
+  eiTasmaa: () => void = () => {},
+): ReadableStream<Uint8Array> {
+  const tiiviste = createHash('sha256');
+  return runko.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(pala, ohjain) {
+        tiiviste.update(pala);
+        ohjain.enqueue(pala);
+      },
+      flush() {
+        if (tiiviste.digest('hex') === tarkiste) return;
+        eiTasmaa();
+        throw new Error('Mallitiedoston tarkistussumma ei täsmää');
+      },
+    }),
+  );
+}
+
 function sisaltotyyppi(tiedosto: string): string {
   return tiedosto.endsWith('.json') ? 'application/json' : 'application/octet-stream';
 }
@@ -136,6 +165,9 @@ function sallittuTiedosto(url: string): string | null {
  * vain käyttäjän luvalla. `alue` on pyynnön Range-otsake (transformers.js tunnustelee tiedostot
  * `bytes=0-0`-pyynnöllä): levyltä palvellaan pyydetty osa, puuttuvan tiedoston alue välitetään
  * Hugging Faceen sellaisenaan — se ei koskaan käynnistä täyttä latausta eikä odota sellaista.
+ *
+ * Kokonaisena palveltava tiedosto tarkistetaan aina SHA-256-tarkisteeseen, sekä verkosta että
+ * levyltä: väärä sisältö päättää sivun latauksen virheeseen eikä jää välimuistiin.
  */
 export async function kasitteleMallipyynto(
   url: string,
@@ -148,6 +180,9 @@ export async function kasitteleMallipyynto(
   if (metodi !== 'GET' && metodi !== 'HEAD') return tila(405);
   const tiedosto = sallittuTiedosto(url);
   if (tiedosto === null) return tila(403);
+  const tarkiste = (r.tarkiste ?? ((t) => MALLIN_TARKISTEET.get(t)))(tiedosto);
+  // Kiinnitetyssä revisiossa ei ole tällaista tiedostoa (kirjasto tunnustelee myös valinnaisia).
+  if (tarkiste === undefined) return tila(404);
   const juuri = resolve(r.juuri);
   const levy = join(juuri, LUKUMALLI.id, LUKUMALLI.revisio, ...tiedosto.split('/'));
   try {
@@ -158,7 +193,8 @@ export async function kasitteleMallipyynto(
   }
   // Tyhjä tai pelkkää tyhjää oleva Range-otsake on sama kuin puuttuva: normaali koko tiedoston haku.
   const tarkistettuAlue = alue?.trim() ? alue : null;
-  if (tarkistettuAlue !== null) return await aluePyynto(levy, tiedosto, metodi, tarkistettuAlue, r);
+  if (tarkistettuAlue !== null)
+    return await aluePyynto(levy, tiedosto, tarkiste, metodi, tarkistettuAlue, r);
   const kesken = lataukset.get(levy);
   if (kesken) {
     // Keskeneräiseen lataukseen liitytään vain luvalla, kuten uuden latauksen aloitukseen.
@@ -174,7 +210,14 @@ export async function kasitteleMallipyynto(
     const runko =
       metodi === 'HEAD'
         ? null
-        : (Readable.toWeb(createReadStream(levy)) as unknown as ReadableStream);
+        : tarkistettu(
+            Readable.toWeb(createReadStream(levy)) as unknown as ReadableStream<Uint8Array>,
+            tarkiste,
+            () => {
+              console.warn(`Mallitiedosto oli muuttunut levyllä ja poistettiin: ${tiedosto}`);
+              if (turvallinen(juuri, levy)) rmSync(levy, { force: true });
+            },
+          );
     return {
       vastaus: new Response(runko, {
         headers: { ...otsakkeet, 'accept-ranges': 'bytes', 'content-length': String(kohde.size) },
@@ -208,7 +251,7 @@ export async function kasitteleMallipyynto(
         tallennus: VALMIS,
       };
     }
-    const [sivulle, levylle] = verkko.body.tee();
+    const [sivulle, levylle] = tarkistettu(verkko.body, tarkiste).tee();
     const osittainen = join(juuri, '.tmp', randomUUID());
     const tallennus = (async () => {
       try {
@@ -252,10 +295,13 @@ export async function kasitteleMallipyynto(
 /**
  * Range-pyyntö: levyllä oleva tiedosto → pyydetty osa (206/416); puuttuva → sama Range-pyyntö
  * Hugging Faceen ja sen vastaus sellaisenaan, ilman tallennusta ja ohi keskeneräisten latausten.
+ * Verkosta välitetään vain kirjaston yhden tavun tunnustelu (`bytes=0-0`, tiedoston koko): isompaa
+ * osaa ei voisi tarkistaa, joten se hylätään.
  */
 async function aluePyynto(
   levy: string,
   tiedosto: string,
+  tarkiste: string,
   metodi: string,
   alue: string,
   r: MalliProtokollaRiippuvuudet,
@@ -294,15 +340,18 @@ async function aluePyynto(
       tallennus: VALMIS,
     };
   }
-  if (!r.lupa()) return tila(403);
+  if (!r.lupa() || alue.trim() !== 'bytes=0-0') return tila(403);
   const verkko = await r.hae(`https://huggingface.co/${ETUOSA}${tiedosto}`, {
     method: metodi,
     headers: { range: alue },
   });
   const pituus = pakkaamatonPituus(verkko);
   const rajat = verkko.headers.get('content-range');
+  // 200 = palvelin ohitti Rangen ja lähettää koko tiedoston.
+  const runko =
+    verkko.status === 200 && verkko.body ? tarkistettu(verkko.body, tarkiste) : verkko.body;
   return {
-    vastaus: new Response(metodi === 'HEAD' ? null : verkko.body, {
+    vastaus: new Response(metodi === 'HEAD' ? null : runko, {
       status: verkko.status,
       headers: {
         ...otsakkeet,

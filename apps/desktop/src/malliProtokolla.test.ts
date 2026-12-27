@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   existsSync,
   mkdirSync,
@@ -13,12 +14,17 @@ import { join } from 'node:path';
 import { LUKUMALLI } from '@penni/engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { kasitteleMallipyynto } from './malliProtokolla.js';
+import { MALLIN_TARKISTEET, TARKISTEIDEN_REVISIO } from './mallinTarkisteet.js';
 
 const POLKU = `${LUKUMALLI.id}/resolve/${LUKUMALLI.revisio}`;
 const url = (tiedosto: string, polku = POLKU) => `penni-malli://hf/${polku}/${tiedosto}`;
 
-function riippuvuudet(vastaus = () => new Response('painot', { status: 200 })) {
+const sha256 = (sisalto: string) => createHash('sha256').update(sisalto).digest('hex');
+
+/** `sisalto` on se, mitä tiedostossa pitäisi olla: muu sisältö ei täsmää tarkisteeseen. */
+function riippuvuudet(vastaus = () => new Response('painot', { status: 200 }), sisalto = 'painot') {
   return {
+    tarkiste: (_tiedosto: string): string | undefined => sha256(sisalto),
     juuri: mkdtempSync(join(tmpdir(), 'mallit-')),
     hae: vi.fn(async (_url: string, _init?: RequestInit) => vastaus()),
     lupa: vi.fn(() => true),
@@ -135,6 +141,7 @@ describe('kasitteleMallipyynto', () => {
             },
           }),
         ),
+      'AAAA',
     );
     const a = await kasitteleMallipyynto(url('onnx/iso.onnx_data'), 'GET', r);
     const tekstiA = a.vastaus.text();
@@ -366,6 +373,7 @@ describe('kasitteleMallipyynto', () => {
             },
           }),
         ),
+      'AAAA',
     );
     const taysi = await kasitteleMallipyynto(url('onnx/iso.onnx_data'), 'GET', r);
     const tekstiTaysi = taysi.vastaus.text();
@@ -396,6 +404,7 @@ describe('kasitteleMallipyynto', () => {
               },
             }),
           ),
+        '{}',
       );
       const ensimmainen = await kasitteleMallipyynto(url('config.json'), 'GET', r, alue);
       // Toinen samanaikainen pyyntö liittyy samaan lataukseen eikä hae verkosta uudelleen.
@@ -446,6 +455,7 @@ describe('kasitteleMallipyynto', () => {
             },
           }),
         ),
+      '',
     );
     const a = await kasitteleMallipyynto(url('onnx/iso.onnx_data'), 'GET', r);
     const tekstiA = a.vastaus.text();
@@ -456,5 +466,77 @@ describe('kasitteleMallipyynto', () => {
     await tekstiA;
     await a.tallennus;
     expect(r.hae).toHaveBeenCalledOnce();
+  });
+
+  it('väärä sisältö ei tallennu eikä päädy sivulle kokonaisena', async () => {
+    const varoitus = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    // Sama pituus kuin oikealla: pituustarkistus ei huomaisi vaihdettuja painoja.
+    const r = riippuvuudet(() => new Response('PAINOT', { headers: { 'content-length': '6' } }));
+    const { vastaus, tallennus } = await kasitteleMallipyynto(url('onnx/a.onnx'), 'GET', r);
+    await expect(vastaus.text()).rejects.toThrow(/tarkistussumma/);
+    await tallennus;
+    expect(tiedostot(r.juuri)).toEqual([]);
+    expect(String(varoitus.mock.calls[0]?.[0])).toContain('onnx/a.onnx');
+    // Seuraava yritys lataa uudelleen.
+    r.hae.mockImplementation(async () => new Response('painot'));
+    await valimuistiin(r, 'onnx/a.onnx');
+    expect(readFileSync(mallinHakemisto(r.juuri, 'onnx', 'a.onnx'), 'utf8')).toBe('painot');
+  });
+
+  it('levyllä muuttunut tiedosto hylätään, poistetaan ja ladataan uudelleen', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const r = riippuvuudet();
+    await valimuistiin(r, 'onnx/a.onnx');
+    const levy = mallinHakemisto(r.juuri, 'onnx', 'a.onnx');
+    writeFileSync(levy, 'PAINOT');
+    const rikki = await kasitteleMallipyynto(url('onnx/a.onnx'), 'GET', r);
+    await expect(rikki.vastaus.text()).rejects.toThrow(/tarkistussumma/);
+    expect(existsSync(levy)).toBe(false);
+    const uusi = await kasitteleMallipyynto(url('onnx/a.onnx'), 'GET', r);
+    expect(await uusi.vastaus.text()).toBe('painot');
+    await uusi.tallennus;
+    expect(readFileSync(levy, 'utf8')).toBe('painot');
+  });
+
+  it('Range-pyyntö ei tuo sivulle tarkistamatonta sisältöä verkosta', async () => {
+    const r = riippuvuudet(() => new Response('PAINOT', { status: 200 }));
+    // Palvelin ohitti Rangen ja lähetti koko tiedoston.
+    const koko = await kasitteleMallipyynto(url('onnx/a.onnx'), 'GET', r, 'bytes=0-0');
+    await expect(koko.vastaus.text()).rejects.toThrow(/tarkistussumma/);
+    r.hae.mockClear();
+    // Vain kirjaston yhden tavun tunnustelu välitetään: osaa ei voi tarkistaa.
+    const osa = await kasitteleMallipyynto(url('onnx/a.onnx'), 'GET', r, 'bytes=0-5');
+    expect(osa.vastaus.status).toBe(403);
+    expect(r.hae).not.toHaveBeenCalled();
+  });
+
+  it('tiedosto, jolla ei ole tarkistetta, on puuttuva eikä sitä haeta', async () => {
+    const r = { ...riippuvuudet(), tarkiste: undefined };
+    for (const alue of [null, 'bytes=0-0']) {
+      const { vastaus } = await kasitteleMallipyynto(url('onnx/vieras.onnx'), 'GET', r, alue);
+      expect(vastaus.status).toBe(404);
+    }
+    expect(r.hae).not.toHaveBeenCalled();
+  });
+
+  it('tarkisteet ovat kiinnitetystä revisiosta ja kattavat käytetyt tiedostot', () => {
+    expect(TARKISTEIDEN_REVISIO).toBe(LUKUMALLI.revisio);
+    for (const tiedosto of [
+      'config.json',
+      'generation_config.json',
+      'preprocessor_config.json',
+      'processor_config.json',
+      'tokenizer.json',
+      'tokenizer_config.json',
+      'chat_template.jinja',
+      'onnx/embed_tokens_q4.onnx',
+      'onnx/embed_tokens_q4.onnx_data',
+      'onnx/decoder_model_merged_q4.onnx',
+      'onnx/decoder_model_merged_q4.onnx_data',
+      'onnx/vision_encoder_fp16.onnx',
+      'onnx/vision_encoder_fp16.onnx_data',
+    ]) {
+      expect(MALLIN_TARKISTEET.get(tiedosto), tiedosto).toMatch(/^[0-9a-f]{64}$/);
+    }
   });
 });
