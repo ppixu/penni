@@ -16,7 +16,7 @@
     "pdf-lib": "^1.17.1"
   },
   "devDependencies": {
-    "pdfjs-dist": "^6.1.200",
+    "pdfjs-dist": "^6.5.438",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8"
   }
