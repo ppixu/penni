@@ -1,3 +1,4 @@
+import { lataaTiedosto } from '@/lib/lataaTiedosto';
 import { laskeSha } from '@/liitteet/laskeSha';
 import type { KpClient } from '@penni/asiakas';
 import { type StoredTosite, TositeTyyppi } from '@penni/engine';
@@ -52,23 +53,6 @@ export async function tallennaLaskuPdf(p: {
   }
 }
 
-/** Käynnistää selaimen latauksen (Blob + <a download>); tyyppi oletuksena PDF. */
-export function lataaSelaimeen(
-  tavut: Uint8Array,
-  tiedostonimi: string,
-  tyyppi = 'application/pdf',
-): void {
-  const url = URL.createObjectURL(new Blob([new Uint8Array(tavut)], { type: tyyppi }));
-  const linkki = document.createElement('a');
-  linkki.href = url;
-  linkki.download = tiedostonimi;
-  linkki.rel = 'noopener';
-  document.body.appendChild(linkki);
-  linkki.click();
-  linkki.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
 /**
  * Maksumuistutuksen aiemmat asiakirjat (`muistutus.aiemmat`, vanhin ensin) PDF:n osioita varten.
  * Muilla tositteilla tyhjä lista. Puuttuva asiakirja heittää: muistutus ilman sen erittelyä
@@ -116,7 +100,7 @@ export async function lataaLaskuPdf(p: {
     // Dynaaminen import: Inter-fontit (~1,1 MB base64) eivät kuulu pääpaketin latausjonoon.
     const { rakennaLaskuPdf } = await import('@penni/lasku-pdf');
     const tavut = await rakennaLaskuPdf(malli);
-    lataaSelaimeen(tavut, malli.tiedostonimi);
+    lataaTiedosto(tavut, malli.tiedostonimi, 'application/pdf');
     const tulos = await tallennaLaskuPdf({
       client: p.client,
       tositeId: p.tosite.id,

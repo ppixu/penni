@@ -1,7 +1,7 @@
 import { useKpClient } from '@/app/KpClientProvider';
 import { useInit, usePaivitaAsetukset } from '@/app/kysely';
 import { Button } from '@/components/ui/button';
-import { lataaSelaimeen } from '@/laskutus/lataaLaskuPdf';
+import { lataaTiedosto } from '@/lib/lataaTiedosto';
 import type { IsoDate } from '@penni/engine';
 import { muotoilePvm } from '@penni/euro';
 import { useState } from 'react';
@@ -41,7 +41,7 @@ export function ArkistoiNappi({
         versio: import.meta.env.VITE_PENNI_VERSIO ?? '0.0.0',
         onEdistys: (valmis, yhteensa) => setEdistys({ valmis, yhteensa }),
       });
-      lataaSelaimeen(tulos.zip, tulos.tiedostonimi, 'application/zip');
+      lataaTiedosto(tulos.zip, tulos.tiedostonimi, 'application/zip');
       // Kirjauksen epäonnistuminen ei kaada latausta; usePaivitaAsetukset nielee virheen.
       await tallenna({
         [avain]: JSON.stringify({ aika: tulos.luotu, tiiviste: tulos.juuriTiiviste }),

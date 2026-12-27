@@ -1,6 +1,6 @@
 import { useKpClient } from '@/app/KpClientProvider';
 import { Button } from '@/components/ui/button';
-import { lataaSelaimeen } from '@/laskutus/lataaLaskuPdf';
+import { lataaTiedosto } from '@/lib/lataaTiedosto';
 import { useState } from 'react';
 import { rakennaVienti } from './rakennaVienti';
 
@@ -15,7 +15,7 @@ export function VieKirjanpito() {
     setVirhe(null);
     try {
       const { tiedostonimi, zip } = await rakennaVienti({ client });
-      lataaSelaimeen(zip, tiedostonimi, 'application/zip');
+      lataaTiedosto(zip, tiedostonimi, 'application/zip');
     } catch (e) {
       setVirhe(e instanceof Error ? e.message : 'Viennin luonti epäonnistui.');
     } finally {

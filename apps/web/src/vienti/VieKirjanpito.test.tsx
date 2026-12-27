@@ -3,9 +3,9 @@ import { screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VieKirjanpito } from './VieKirjanpito';
 
-const lataukset: { nimi: string; tyyppi: string | undefined; koko: number }[] = [];
-vi.mock('@/laskutus/lataaLaskuPdf', () => ({
-  lataaSelaimeen: (tavut: Uint8Array, nimi: string, tyyppi?: string) => {
+const lataukset: { nimi: string; tyyppi: string; koko: number }[] = [];
+vi.mock('@/lib/lataaTiedosto', () => ({
+  lataaTiedosto: (tavut: Uint8Array, nimi: string, tyyppi: string) => {
     lataukset.push({ nimi, tyyppi, koko: tavut.length });
   },
 }));
