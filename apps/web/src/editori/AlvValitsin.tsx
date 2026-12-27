@@ -98,7 +98,7 @@ export function AlvValitsin({
         role="button"
         aria-label={ariaLabel}
         title={valittu && valittu.koodi !== 0 ? alvValintaNimi(valittu) : undefined}
-        className="cursor-pointer list-none whitespace-nowrap"
+        className="cursor-pointer list-none whitespace-nowrap puhelin:whitespace-normal"
       >
         {valittu && valittu.koodi !== 0 ? lyhenne(valittu, alvProsentti) : '—'}
       </summary>
