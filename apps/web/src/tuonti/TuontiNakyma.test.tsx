@@ -305,6 +305,21 @@ describe('TuontiNakyma', () => {
     expect(screen.getByRole('button', { name: 'Tuo kirjanpito' })).not.toBeDisabled();
   });
 
+  it('näyttää pääprosessin virheen ilman IPC-etuliitettä', async () => {
+    window.penni = luoSilta({
+      tuo: vi.fn(async () => {
+        throw new Error(
+          "Error invoking remote method 'tuonti:suorita': Error: Kohteessa on jo kirja.",
+        );
+      }),
+    });
+    const user = userEvent.setup();
+    render(<TuontiNakyma />);
+    await user.click(screen.getByRole('button', { name: 'Valitse Kitsas-tiedosto' }));
+    await user.click(await screen.findByRole('button', { name: 'Tuo kirjanpito' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/^Kohteessa on jo kirja\.$/);
+  });
+
   it('ei näytä tulosta eikä virhettä kun tuonti palauttaa null:in', async () => {
     window.penni = luoSilta({ tuo: vi.fn(async () => null) });
     const user = userEvent.setup();

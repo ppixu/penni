@@ -1,8 +1,18 @@
-import { copyFileSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { luoTestiKitsas } from '../../../packages/tuonti/src/testi/luoTestiKitsas.js';
+import { KirjaIstunto } from './kirjaIstunto.js';
 import { tuoKirja } from './tuoKirja.js';
 
 const hakemisto = mkdtempSync(join(tmpdir(), 'penni-tuoKirja-'));
@@ -66,5 +76,40 @@ describe('tuoKirja', () => {
     expect(tulos.raportti.tositteet).toBe(10);
     expect(existsSync(kohde)).toBe(true);
     expect(existsSync(`${kohde}.osittainen`)).toBe(false);
+  });
+
+  it('ei korvaa kohteeseen kesken tuonnin ilmestynyttä kirjaa eikä jätä roskia', async () => {
+    const kansio = mkdtempSync(join(hakemisto, 'kesken-'));
+    const testiLahde = join(hakemisto, 'testi.kitsas');
+    luoTestiKitsas(testiLahde);
+    const kohde = join(kansio, 'kirja.penni');
+
+    await expect(
+      tuoKirja(testiLahde, kohde, () => writeFileSync(kohde, 'toinen kirja')),
+    ).rejects.toThrow(/ei korvaa olemassa olevaa kirjaa/);
+
+    expect(readFileSync(kohde, 'utf8')).toBe('toinen kirja');
+    expect(readdirSync(kansio)).toEqual(['kirja.penni']);
+  });
+
+  it('avoimen kirjan päälle tuonti hylätään ja avoin kirja säilyy ehjänä', async () => {
+    const testiLahde = join(hakemisto, 'testi2.kitsas');
+    luoTestiKitsas(testiLahde);
+    const kohde = join(hakemisto, 'avoin.penni');
+    const avoin = await KirjaIstunto.avaa(kohde);
+    try {
+      await avoin.storage.patchAsetukset({ Nimi: 'Avoin kirja' });
+      await expect(tuoKirja(testiLahde, kohde, undefined, () => kohde)).rejects.toThrow(
+        /parhaillaan auki/,
+      );
+    } finally {
+      await avoin.sulje();
+    }
+    const uudelleen = await KirjaIstunto.avaa(kohde);
+    try {
+      expect((await uudelleen.storage.getAsetukset()).Nimi).toBe('Avoin kirja');
+    } finally {
+      await uudelleen.sulje();
+    }
   });
 });

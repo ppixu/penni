@@ -215,6 +215,7 @@ function rekisteroiKasittelijat(): void {
   const annaOsoite = () => hallinta.nykyinen()?.osoite;
   rekisteroiTuonti({
     annaOsoite,
+    avoinKirja: () => hallinta.nykyinen()?.polku ?? null,
     avaaKirja,
     varmistaKohde: varmistaKansio,
     lueLahde: (polku, lue) => (kansioluvat ? kansioluvat.lue(polku, lue) : lue(polku)),
