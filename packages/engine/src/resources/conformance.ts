@@ -108,6 +108,93 @@ export function runResourceConformance(
       expect(c25.tunniste).toBe(1); // separate year bucket
     });
 
+    it('numerointi: syötteen tunniste ohitetaan luonnissa ja päivityksessä', async () => {
+      const s = await fresh();
+      const eka = await tallennaTosite(
+        s,
+        { pvm: '2026-06-01', tyyppi: 0, sarja: '', tunniste: 9999, ...bal(100) },
+        env,
+      );
+      const toka = await tallennaTosite(
+        s,
+        { pvm: '2026-06-01', tyyppi: 0, sarja: '', tunniste: 9999, ...bal(100) },
+        env,
+      );
+      expect([eka.tunniste, toka.tunniste]).toEqual([1, 2]);
+      const paivitetty = await tallennaTosite(
+        s,
+        { id: toka.id, pvm: '2026-06-01', tyyppi: 0, sarja: '', tunniste: 1, ...bal(200) },
+        env,
+      );
+      expect(paivitetty.tunniste).toBe(2);
+      const luonnos = await tallennaTosite(
+        s,
+        { pvm: '2026-06-01', tyyppi: 0, sarja: '', tila: 50, tunniste: 77, ...bal(100) },
+        env,
+      );
+      expect(luonnos.tunniste).toBe(0);
+    });
+
+    it('numerointi: rinnakkaiset kirjaukset saavat eri numerot ilman aukkoja', async () => {
+      const s = await fresh();
+      const luonnokset = [];
+      for (let i = 0; i < 4; i++)
+        luonnokset.push(
+          await tallennaTosite(
+            s,
+            { pvm: '2026-06-01', tyyppi: 0, sarja: '', tila: 50, ...bal(100) },
+            env,
+          ),
+        );
+      const kirjatut = await Promise.all([
+        ...Array.from({ length: 6 }, () =>
+          tallennaTosite(s, { pvm: '2026-06-01', tyyppi: 0, sarja: '', ...bal(100) }, env),
+        ),
+        ...luonnokset.map((l) => muutaTositteenTila(s, l.id, 100, env)),
+      ]);
+      expect(kirjatut.map((t) => t.tunniste).sort((a, b) => a - b)).toEqual([
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+      ]);
+      // Tallessa oleva rivi, sen JSON ja paluuarvo ovat yhtä mieltä.
+      for (const t of kirjatut) expect((await s.getTosite(t.id))?.tunniste).toBe(t.tunniste);
+      expect(await s.maxTunniste('2026-01-01', '2026-12-31', null)).toBe(10);
+    });
+
+    it('numerointi: kirjanpidosta otettu tosite saa numeronsa takaisin vain, jos se on vapaa', async () => {
+      const s = await fresh();
+      const uusi = () =>
+        tallennaTosite(s, { pvm: '2026-06-01', tyyppi: 0, sarja: '', ...bal(100) }, env);
+      await uusi();
+      const b = await uusi();
+      await muutaTositteenTila(s, b.id, 50, env);
+      expect((await muutaTositteenTila(s, b.id, 100, env)).tunniste).toBe(2);
+
+      await muutaTositteenTila(s, b.id, 50, env);
+      expect((await uusi()).tunniste).toBe(2);
+      expect((await muutaTositteenTila(s, b.id, 100, env)).tunniste).toBe(3);
+    });
+
+    it('numerointi: saveTosite ilman varausta kirjoittaa numeron sellaisenaan (tuonti)', async () => {
+      const s = await fresh();
+      const kitsas = { pvm: '2026-06-01', tyyppi: 0, tila: 100, sarja: '', ...bal(100) };
+      const eka = await s.saveTosite({ ...kitsas, tunniste: 5 }, env);
+      const kaksoiskappale = await s.saveTosite({ ...kitsas, tunniste: 5 }, env);
+      expect([eka.tunniste, kaksoiskappale.tunniste]).toEqual([5, 5]);
+      // Tuodun tositteen muokkaus ei numeroi sitä uudelleen, vaikka numero olisi kahdella.
+      const muokattu = await tallennaTosite(
+        s,
+        { ...kitsas, id: kaksoiskappale.id, otsikko: 'Korjattu' },
+        env,
+      );
+      expect(muokattu.tunniste).toBe(5);
+      const seuraava = await tallennaTosite(
+        s,
+        { pvm: '2026-06-01', tyyppi: 0, sarja: '', ...bal(100) },
+        env,
+      );
+      expect(seuraava.tunniste).toBe(6);
+    });
+
     it('keeps null/empty series in its own bucket, separate from named series', async () => {
       const s = await fresh();
       const x = await tallennaTosite(

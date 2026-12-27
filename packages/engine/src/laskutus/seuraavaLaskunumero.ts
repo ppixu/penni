@@ -1,18 +1,38 @@
-import type { Asetukset, Storage } from '../resources/storage.js';
-
-/**
- * Seuraava laskunumero yhteisestä `LaskuSeuraavaId`-sarjasta (myyntilasku ja myynnin hyvityslasku
- * jakavat saman sarjan, tositeroute.cpp:236-265). Palauttaa max(LaskuSeuraavaId, LaskuNumerointialkaa)
- * muuttamatta mitään: laskuri siirretään vasta, kun kirjaus on onnistunut (`kasvataLaskunumeroa`),
- * jotta hylätty kirjaus ei polta numeroa.
- */
-export function lueSeuraavaLaskunumero(asetukset: Asetukset): string {
-  const seuraava = Number(asetukset.LaskuSeuraavaId ?? '1') || 1;
-  const alkaa = Number(asetukset.LaskuNumerointialkaa ?? '0') || 0;
-  return String(Math.max(seuraava, alkaa));
+/** Laskurin kaksi asetusta; puuttuva on sallittu. */
+export interface LaskurinAsetukset {
+  LaskuSeuraavaId?: string | undefined;
+  LaskuNumerointialkaa?: string | undefined;
 }
 
-/** Siirtää laskurin käytetyn numeron jälkeiseen: `LaskuSeuraavaId = numero + 1`. */
-export async function kasvataLaskunumeroa(storage: Storage, numero: string): Promise<void> {
-  await storage.patchAsetukset({ LaskuSeuraavaId: String(Number(numero) + 1) });
+/** Positiivinen turvallinen kokonaisluku asetuksesta tai laskulta; muu (Infinity, 1.5, 1e30) → undefined. */
+function kokonaisluku(arvo: unknown): number | undefined {
+  const teksti = String(arvo ?? '').trim();
+  if (!/^\d+$/.test(teksti)) return undefined;
+  const n = Number(teksti);
+  // Myös numeron jälkeinen laskurin arvo on pystyttävä esittämään tarkasti.
+  return n > 0 && n < Number.MAX_SAFE_INTEGER ? n : undefined;
+}
+
+/**
+ * Seuraava laskunumero yhteisestä `LaskuSeuraavaId`-sarjasta (myyntilasku, myynnin hyvityslasku ja
+ * maksumuistutus jakavat saman sarjan, tositeroute.cpp:236-265): max(LaskuSeuraavaId,
+ * LaskuNumerointialkaa), josta ohitetaan jo käytetyt numerot. Kelvoton laskuri tulkitaan
+ * puuttuvaksi. Adapteri kutsuu tätä tallennustransaktiossa ja siirtää samalla laskurin, joten
+ * hylätty kirjaus ei polta numeroa eivätkä kaksi prosessia voi saada samaa numeroa.
+ */
+export function seuraavaVapaaLaskunumero(
+  asetukset: LaskurinAsetukset,
+  kaytetyt: Iterable<unknown>,
+): number {
+  const varatut = new Set<number>();
+  for (const k of kaytetyt) {
+    const n = kokonaisluku(k);
+    if (n !== undefined) varatut.add(n);
+  }
+  let numero = Math.max(
+    kokonaisluku(asetukset.LaskuSeuraavaId) ?? 1,
+    kokonaisluku(asetukset.LaskuNumerointialkaa) ?? 1,
+  );
+  while (varatut.has(numero)) numero += 1;
+  return numero;
 }

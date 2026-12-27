@@ -1,4 +1,12 @@
-import { ResourceError, lataaKartta, tasoTyypista, vertaaVakioviitteita } from '@penni/engine';
+import {
+  ResourceError,
+  lataaKartta,
+  numeroiLasku,
+  tarkistaKertahyvitys,
+  tasoTyypista,
+  varattuTunniste,
+  vertaaVakioviitteita,
+} from '@penni/engine';
 import type {
   Asetukset,
   AuditEntry,
@@ -14,6 +22,7 @@ import type {
   Toisto,
   TositeFilter,
   TositeVienti,
+  TunnisteVaraus,
   Tuote,
   UusiKohdennus,
   UusiKumppani,
@@ -23,7 +32,7 @@ import type {
   Vakioviite,
 } from '@penni/engine';
 import type { Cents } from '@penni/euro';
-import type { SqliteAjuri, SqliteValue } from './ajuri.js';
+import type { SqliteAjuri, SqliteKysely, SqliteValue } from './ajuri.js';
 import { type Liitevarasto, sha256Heksa } from './liitevarasto.js';
 import { ajaMigraatiot } from './migrations.js';
 
@@ -64,6 +73,63 @@ function bucketEhto(bucket: TositeFilter['bucket']): string {
     case 'poistetut':
       return 'tila = 0';
   }
+}
+
+/** MAX(tunniste) lokeron kirjatuista tositteista; null-sarja = sarjaton lokero. */
+function suurinTunniste(
+  kysely: SqliteKysely,
+  alkaa: string,
+  loppuu: string,
+  sarja: string | null,
+): number {
+  const sarjaEhto = sarja === null ? "(sarja = '' OR sarja IS NULL)" : 'sarja = ?';
+  const row = kysely.get(
+    `SELECT MAX(tunniste) AS m FROM tosite WHERE tila >= ${KIRJANPIDOSSA} AND pvm >= ? AND pvm <= ? AND ${sarjaEhto}`,
+    sarja === null ? [alkaa, loppuu] : [alkaa, loppuu, sarja],
+  );
+  return Number(row?.m ?? 0);
+}
+
+type TallessaRivi = Pick<StoredTosite, 'tila' | 'tunniste' | 'pvm' | 'sarja'> | null;
+
+function haeTallessa(tx: SqliteKysely, id: number | undefined): TallessaRivi {
+  const r =
+    id === undefined
+      ? undefined
+      : tx.get('SELECT tila, tunniste, pvm, sarja FROM tosite WHERE id = ?', [id]);
+  return r
+    ? {
+        tila: Number(r.tila),
+        tunniste: Number(r.tunniste),
+        pvm: r.pvm as string,
+        sarja: (r.sarja ?? '') as string,
+      }
+    : null;
+}
+
+/** Varaa tositenumeron kirjoitustransaktiossa (sääntö: engine/numerovaraus). */
+function varaaTunniste(
+  tx: SqliteKysely,
+  v: TunnisteVaraus,
+  id: number | undefined,
+  tallessa: TallessaRivi,
+): number {
+  let mieluinenVarattu = false;
+  if (v.mieluiten !== undefined) {
+    const ehto = v.sarja === null ? "(sarja = '' OR sarja IS NULL)" : 'sarja = ?';
+    const params: SqliteValue[] = [v.mieluiten, v.alkaa, v.loppuu, id ?? -1];
+    if (v.sarja !== null) params.push(v.sarja);
+    mieluinenVarattu =
+      tx.get(
+        `SELECT id FROM tosite WHERE tila >= ${KIRJANPIDOSSA} AND tunniste = ? AND pvm >= ? AND pvm <= ? AND id != ? AND ${ehto}`,
+        params,
+      ) !== undefined;
+  }
+  return varattuTunniste(v, {
+    tallessa,
+    suurinTunniste: suurinTunniste(tx, v.alkaa, v.loppuu, v.sarja),
+    mieluinenVarattu,
+  });
 }
 
 /**
@@ -175,9 +241,46 @@ export function createSqliteCoreStorage(
       return out;
     },
 
-    async saveTosite(t, audit) {
+    async saveTosite(syote, audit, valinnat = {}) {
       return ajuri.transaction((tx): StoredTosite => {
+        let t = syote;
         let id = t.id;
+        const { tunniste: varaus, laskunumero, kertaHyvitys } = valinnat;
+        const tallessa = varaus || laskunumero ? haeTallessa(tx, id) : null;
+        if (kertaHyvitys) {
+          const samat = tx.all(
+            `SELECT json FROM tosite WHERE tila >= ${KIRJANPIDOSSA} AND tyyppi = ?`,
+            [t.tyyppi],
+          );
+          tarkistaKertahyvitys(
+            t,
+            samat.map((r) => JSON.parse(r.json as string) as StoredTosite),
+          );
+        }
+        if (varaus) t = { ...t, tunniste: varaaTunniste(tx, varaus, id, tallessa) };
+        if (laskunumero) {
+          const asetukset = Object.fromEntries(
+            tx
+              .all(
+                "SELECT avain, arvo FROM asetus WHERE avain IN ('LaskuSeuraavaId', 'LaskuNumerointialkaa')",
+              )
+              .map((r) => [r.avain as string, r.arvo as string]),
+          );
+          const kaytetyt = tx
+            .all(
+              "SELECT json_extract(json, '$.numero') AS numero FROM tosite WHERE tyyppi BETWEEN 210 AND 219",
+            )
+            .map((r) => r.numero);
+          const { tosite, laskuri } = numeroiLasku(t, laskunumero, tallessa, {
+            asetukset,
+            kaytetyt,
+          });
+          t = tosite;
+          tx.run('INSERT OR REPLACE INTO asetus (avain, arvo, muokattu) VALUES (?, ?, 1)', [
+            'LaskuSeuraavaId',
+            laskuri,
+          ]);
+        }
         if (id === undefined) {
           // Minimirivi AUTOINCREMENT-id:n saamiseksi; alla oleva upsert täydentää sen.
           const info = tx.run(
@@ -262,10 +365,12 @@ export function createSqliteCoreStorage(
       });
     },
 
-    async patchTositeTila(id, tila, tunniste, audit, data) {
+    async patchTositeTila(id, tila, numero, audit, data) {
       return ajuri.transaction((tx): StoredTosite => {
         const row = tx.get('SELECT json FROM tosite WHERE id = ?', [id]);
         if (!row) throw new ResourceError('EITOSITETTA', `Tositetta ${id} ei ole`);
+        const tunniste =
+          typeof numero === 'number' ? numero : varaaTunniste(tx, numero, id, haeTallessa(tx, id));
         const updated: StoredTosite = {
           ...(JSON.parse(row.json as string) as StoredTosite),
           tila,
@@ -309,13 +414,7 @@ export function createSqliteCoreStorage(
     },
 
     async maxTunniste(alkaa, loppuu, sarja) {
-      const sarjaEhto = sarja === null ? "(sarja = '' OR sarja IS NULL)" : 'sarja = ?';
-      const params: SqliteValue[] = sarja === null ? [alkaa, loppuu] : [alkaa, loppuu, sarja];
-      const row = ajuri.get(
-        `SELECT MAX(tunniste) AS m FROM tosite WHERE tila >= ${KIRJANPIDOSSA} AND pvm >= ? AND pvm <= ? AND ${sarjaEhto}`,
-        params,
-      );
-      return Number(row?.m ?? 0);
+      return suurinTunniste(ajuri, alkaa, loppuu, sarja);
     },
 
     async querySaldot(q: SaldoQuery) {

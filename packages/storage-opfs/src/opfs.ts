@@ -13,6 +13,7 @@ import type {
   SaldoQuery,
   Storage,
   StoredTosite,
+  TallennusValinnat,
   Tili,
   TiliData,
   Tilikausi,
@@ -20,6 +21,7 @@ import type {
   Tosite,
   TositeFilter,
   TositeVienti,
+  TunnisteVaraus,
   Tuote,
   UusiKohdennus,
   UusiKumppani,
@@ -78,10 +80,15 @@ export async function createOpfsStorage(
     listTositteet: (filter: TositeFilter) => kutsu<StoredTosite[]>('listTositteet', filter),
     listViennit: (filter: { alkupvm?: IsoDate; loppupvm?: IsoDate; tili?: number }) =>
       kutsu<TositeVienti[]>('listViennit', filter),
-    saveTosite: (t: Tosite & { id?: number }, audit: AuditCtx) =>
-      kutsu<StoredTosite>('saveTosite', t, audit),
-    patchTositeTila: (id: number, tila: number, tunniste: number, audit: AuditCtx, data: unknown) =>
-      kutsu<StoredTosite>('patchTositeTila', id, tila, tunniste, audit, data),
+    saveTosite: (t: Tosite & { id?: number }, audit: AuditCtx, valinnat?: TallennusValinnat) =>
+      kutsu<StoredTosite>('saveTosite', t, audit, valinnat),
+    patchTositeTila: (
+      id: number,
+      tila: number,
+      tunniste: number | TunnisteVaraus,
+      audit: AuditCtx,
+      data: unknown,
+    ) => kutsu<StoredTosite>('patchTositeTila', id, tila, tunniste, audit, data),
     softDeleteTosite: (id: number, audit: AuditCtx) => kutsu<void>('softDeleteTosite', id, audit),
     maxTunniste: (alkaa: IsoDate, loppuu: IsoDate, sarja: string | null) =>
       kutsu<number>('maxTunniste', alkaa, loppuu, sarja),

@@ -1,9 +1,7 @@
 import type { Cents } from '@penni/euro';
-import { ViiteTyyppi, viiteEralle } from '@penni/validator';
 import { lueMaksuaika, luePeruskorko } from '../laskutus/laskuasetukset.js';
 import { type MuistutusLaskentaSyote, laskeMaksumuistutus } from '../laskutus/maksumuistutus.js';
 import { lisaaPaivia, oikaiseErapaiva } from '../laskutus/paivat.js';
-import { kasvataLaskunumeroa, lueSeuraavaLaskunumero } from '../laskutus/seuraavaLaskunumero.js';
 import {
   Maksutapa,
   TositeTila,
@@ -339,8 +337,7 @@ export async function kirjaaMaksumuistutus(
     });
 
   // Numero ja viite kuten laskulla (tositeroute.cpp:236-265 numeroi tyypit 210–216).
-  const numero = lueSeuraavaLaskunumero(asetukset);
-  const kirjattu = await tallennaTosite(
+  return tallennaTosite(
     storage,
     {
       ...luonnos,
@@ -348,14 +345,10 @@ export async function kirjaaMaksumuistutus(
       ...(otsikko !== undefined ? { otsikko } : {}),
       ...(erapvm !== undefined ? { erapvm } : {}),
       tila: TositeTila.KIRJANPIDOSSA,
-      numero,
-      viite: viiteEralle(ViiteTyyppi.LASKU, Number(numero)),
       muistutus,
       viennit,
     },
     env,
+    { laskunumero: { viite: true } },
   );
-  // Laskuri etenee heti numeron antaneen tallennuksen jälkeen (hylätty kirjaus ei polta numeroa).
-  await kasvataLaskunumeroa(storage, numero);
-  return kirjattu;
 }

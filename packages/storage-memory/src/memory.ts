@@ -9,7 +9,15 @@ import type {
   Tilikausi,
   TositeFilter,
 } from '@penni/engine';
-import { ResourceError, lataaKartta, tasoTyypista, vertaaVakioviitteita } from '@penni/engine';
+import {
+  ResourceError,
+  lataaKartta,
+  numeroiLasku,
+  tarkistaKertahyvitys,
+  tasoTyypista,
+  varattuTunniste,
+  vertaaVakioviitteita,
+} from '@penni/engine';
 import type {
   BudjettiRivi,
   Kohdennus,
@@ -18,6 +26,7 @@ import type {
   LiiteMeta,
   Toisto,
   TositeVienti,
+  TunnisteVaraus,
   Tuote,
   UusiKohdennus,
   UusiKumppani,
@@ -110,6 +119,29 @@ export function createMemoryStorage(seed: MemorySeed = {}): Storage {
     return e;
   }
 
+  /** Lokeron (tilikausi, sarja) kirjatut tositteet. */
+  function lokerossa(alkaa: string, loppuu: string, sarja: string | null): StoredTosite[] {
+    return [...vouchers.values()].filter(
+      (v) =>
+        v.tila >= KIRJANPIDOSSA &&
+        v.pvm >= alkaa &&
+        v.pvm <= loppuu &&
+        (v.sarja ?? '') === (sarja ?? ''),
+    );
+  }
+  const suurin = (rivit: readonly StoredTosite[]): number =>
+    rivit.reduce((m, v) => Math.max(m, v.tunniste), 0);
+
+  /** Varaa tositenumeron; synkroninen, joten rinnakkainen pyyntö ei ehdi väliin. */
+  function varaaTunniste(v: TunnisteVaraus, id: number | undefined): number {
+    const rivit = lokerossa(v.alkaa, v.loppuu, v.sarja);
+    return varattuTunniste(v, {
+      tallessa: (id !== undefined && vouchers.get(id)) || null,
+      suurinTunniste: suurin(rivit),
+      mieluinenVarattu: rivit.some((r) => r.id !== id && r.tunniste === v.mieluiten),
+    });
+  }
+
   const storage: Storage = {
     async getTosite(id) {
       const v = vouchers.get(id);
@@ -145,7 +177,34 @@ export function createMemoryStorage(seed: MemorySeed = {}): Storage {
       return out;
     },
 
-    async saveTosite(t, audit) {
+    async saveTosite(syote, audit, valinnat = {}) {
+      let t = syote;
+      const { tunniste: varaus, laskunumero, kertaHyvitys } = valinnat;
+      if (kertaHyvitys)
+        tarkistaKertahyvitys(
+          t,
+          [...vouchers.values()].filter((v) => v.tila >= KIRJANPIDOSSA && v.tyyppi === t.tyyppi),
+        );
+      if (varaus) t = { ...t, tunniste: varaaTunniste(varaus, t.id) };
+      if (laskunumero) {
+        const arvo = (avain: string) => asetukset.get(avain)?.arvo ?? '';
+        const { tosite, laskuri } = numeroiLasku(
+          t,
+          laskunumero,
+          (t.id !== undefined && vouchers.get(t.id)) || null,
+          {
+            asetukset: {
+              LaskuSeuraavaId: arvo('LaskuSeuraavaId'),
+              LaskuNumerointialkaa: arvo('LaskuNumerointialkaa'),
+            },
+            kaytetyt: [...vouchers.values()]
+              .filter((v) => v.tyyppi >= 210 && v.tyyppi <= 219)
+              .map((v) => v.numero),
+          },
+        );
+        t = tosite;
+        asetukset.set('LaskuSeuraavaId', { arvo: laskuri, muokattu: true });
+      }
       const id = t.id ?? nextId++;
       const { id: _omit, ...rest } = t;
       const stored: StoredTosite = { ...clone(rest), id };
@@ -154,9 +213,10 @@ export function createMemoryStorage(seed: MemorySeed = {}): Storage {
       return clone(stored);
     },
 
-    async patchTositeTila(id, tila, tunniste, audit, data) {
+    async patchTositeTila(id, tila, numero, audit, data) {
       const v = vouchers.get(id);
       if (!v) throw new ResourceError('EITOSITETTA', `Tositetta ${id} ei ole`);
+      const tunniste = typeof numero === 'number' ? numero : varaaTunniste(numero, id);
       const updated: StoredTosite = { ...v, tila, tunniste };
       vouchers.set(id, updated);
       loki.push(entry(id, tila, audit, data === undefined ? null : clone(data)));
@@ -171,14 +231,7 @@ export function createMemoryStorage(seed: MemorySeed = {}): Storage {
     },
 
     async maxTunniste(alkaa, loppuu, sarja) {
-      let max = 0;
-      for (const v of vouchers.values()) {
-        if (v.tila < KIRJANPIDOSSA) continue;
-        if (v.pvm < alkaa || v.pvm > loppuu) continue;
-        const sameBucket = sarja === null ? v.sarja === '' || v.sarja == null : v.sarja === sarja;
-        if (sameBucket && v.tunniste > max) max = v.tunniste;
-      }
-      return max;
+      return suurin(lokerossa(alkaa, loppuu, sarja));
     },
 
     async querySaldot(q: SaldoQuery) {

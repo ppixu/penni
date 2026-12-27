@@ -15,7 +15,10 @@ import {
   ResourceError,
   type Storage,
   type StoredTosite,
+  type TallennusValinnat,
+  type Tilikausi,
   type TositeFilter,
+  type TunnisteVaraus,
 } from './storage.js';
 
 /** Kauden lukituksen rajapäivä (TilitPaatetty) tai null (mirroring context.ts). */
@@ -88,13 +91,33 @@ export async function listaaTositteet(
 export type TositeSyote = Omit<Tosite, 'tila' | 'tunniste'> & {
   id?: number;
   tila?: number;
+  /** Ohitetaan: numeron antaa aina moottori (tuonti kirjoittaa numerot suoraan saveTositteella). */
   tunniste?: number;
 };
+
+/** Numeron varaus lokerosta (tilikausi, sarja), johon päivä osuu; ilman tilikautta EITILIKAUTTA. */
+function tunnisteVaraus(
+  kaudet: readonly Tilikausi[],
+  pvm: IsoDate,
+  sarja: string,
+  mieluiten: number | undefined,
+): TunnisteVaraus {
+  const kausi = tilikausiPaivalle(kaudet, pvm);
+  if (!kausi)
+    throw new ResourceError('EITILIKAUTTA', `Päivälle ${pvm} ei ole avointa tilikautta`);
+  return {
+    alkaa: kausi.alkaa,
+    loppuu: kausi.loppuu,
+    sarja: sarja === '' ? null : sarja,
+    ...(mieluiten ? { mieluiten } : {}),
+  };
+}
 
 export async function tallennaTosite(
   storage: Storage,
   syote: TositeSyote,
   env: ResourceEnv,
+  valinnat: Pick<TallennusValinnat, 'laskunumero' | 'kertaHyvitys'> = {},
 ): Promise<StoredTosite> {
   const tila = syote.tila ?? TositeTila.KIRJANPIDOSSA;
   const sarja = syote.sarja ?? '';
@@ -102,31 +125,23 @@ export async function tallennaTosite(
   const vanha = syote.id !== undefined ? await storage.getTosite(syote.id) : null;
   tarkistaEiLukittu(vanha, await haeLukitusraja(storage));
 
-  // Numbering policy (unifies tositeroute.cpp:212-234).
-  // Päivitys ilman tunnistetta säilyttää tallennetun numeron — muuten numerointiin jäisi aukko.
-  let tunniste = syote.tunniste ?? vanha?.tunniste ?? 0;
-  if (syote.id !== undefined && tunniste) {
-    if (
-      !vanha ||
-      pitaakoNumeroUusiksi({
-        vanhaPvm: vanha.pvm,
-        vanhaSarja: vanha.sarja,
-        uusiPvm: syote.pvm,
-        uusiSarja: sarja,
-        kaudet,
-      })
-    ) {
-      tunniste = 0;
-    }
-  }
-  if (!onKirjanpidossa(tila)) tunniste = 0;
-  if (!tunniste && onKirjanpidossa(tila)) {
-    const kausi = tilikausiPaivalle(kaudet, syote.pvm);
-    if (!kausi)
-      throw new ResourceError('EITILIKAUTTA', `Päivälle ${syote.pvm} ei ole avointa tilikautta`);
-    tunniste =
-      (await storage.maxTunniste(kausi.alkaa, kausi.loppuu, sarja === '' ? null : sarja)) + 1;
-  }
+  // Numerointi (tositeroute.cpp:212-234): kirjattu tosite pitää numeronsa samassa lokerossa, muuten
+  // numero varataan vasta tallennuksen transaktiossa. Syötteen numeroa ei koskaan käytetä.
+  const samaLokero =
+    vanha !== null &&
+    !pitaakoNumeroUusiksi({
+      vanhaPvm: vanha.pvm,
+      vanhaSarja: vanha.sarja,
+      uusiPvm: syote.pvm,
+      uusiSarja: sarja,
+      kaudet,
+    });
+  const vanhaTunniste = samaLokero ? vanha.tunniste : 0;
+  const kirjataan = onKirjanpidossa(tila);
+  const sailyy = vanha !== null && onKirjanpidossa(vanha.tila) && vanhaTunniste > 0;
+  const tunniste = kirjataan && sailyy ? vanhaTunniste : 0;
+  const varaus =
+    kirjataan && !sailyy ? tunnisteVaraus(kaudet, syote.pvm, sarja, vanhaTunniste) : undefined;
 
   // Listan johdetut kentät (ListattuTosite: liitemäärä, alkuperä) eivät kuulu tositteeseen — pudota, jos listattu
   // rivi tallennetaan sellaisenaan takaisin (InProcessClient välittää olion koskemattomana).
@@ -156,7 +171,10 @@ export async function tallennaTosite(
     throw new ResourceError('EIVALMISTU', `Tositetta ei voi kirjata: ${estavat.join(', ')}`);
   }
 
-  return storage.saveTosite(voucher, auditTiedot(env));
+  return storage.saveTosite(voucher, auditTiedot(env), {
+    ...valinnat,
+    ...(varaus ? { tunniste: varaus } : {}),
+  });
 }
 
 export async function muutaTositteenTila(
@@ -169,19 +187,12 @@ export async function muutaTositteenTila(
   if (!vanha) throw new ResourceError('EITOSITETTA', `Tositetta ${id} ei ole`);
   tarkistaEiLukittu(vanha, await haeLukitusraja(storage));
 
-  let tunniste = vanha.tunniste;
-  if (!tunniste && onKirjanpidossa(tila)) {
-    const kaudet = await storage.getTilikaudet();
-    const kausi = tilikausiPaivalle(kaudet, vanha.pvm);
-    if (!kausi)
-      throw new ResourceError('EITILIKAUTTA', `Päivälle ${vanha.pvm} ei ole avointa tilikautta`);
-    tunniste =
-      (await storage.maxTunniste(
-        kausi.alkaa,
-        kausi.loppuu,
-        vanha.sarja === '' ? null : vanha.sarja,
-      )) + 1;
-  }
+  // Kirjanpidossa oleva pitää numeronsa. Kirjanpidosta välillä pois otetun numero on voitu antaa
+  // jo toiselle, joten se varataan uudelleen (sama numero, jos se on yhä vapaa).
+  const tunniste =
+    onKirjanpidossa(tila) && !(onKirjanpidossa(vanha.tila) && vanha.tunniste > 0)
+      ? tunnisteVaraus(await storage.getTilikaudet(), vanha.pvm, vanha.sarja, vanha.tunniste)
+      : vanha.tunniste;
 
   // Re-validate against the stored voucher before finalizing.
   if (onKirjanpidossa(tila)) {

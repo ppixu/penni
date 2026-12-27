@@ -72,6 +72,29 @@ export interface AuditCtx {
   lahde?: string;
 }
 
+/** Pyyntö: varaa tositenumero lokerosta (tilikausi, sarja) tallennuksen transaktiossa. */
+export interface TunnisteVaraus {
+  alkaa: IsoDate;
+  loppuu: IsoDate;
+  /** null = sarjaton lokero. */
+  sarja: string | null;
+  /** Tositteen aiempi numero samassa lokerossa: säilytetään, jos se on yhä vapaa. */
+  mieluiten?: number;
+}
+
+/**
+ * saveTositteen valinnat. Pelkkää dataa (ei takaisinkutsuja), koska OPFS-adapteri välittää
+ * kutsun Workerille. Kaikki tapahtuu tallennuksen kanssa samassa transaktiossa.
+ */
+export interface TallennusValinnat {
+  /** Varaa tositenumero; tositteen oma `tunniste` ohitetaan. */
+  tunniste?: TunnisteVaraus;
+  /** Varaa laskunumero yhteisestä sarjasta ja siirrä laskuria; `viite`: laske myös viitenumero. */
+  laskunumero?: { viite: boolean };
+  /** Hylkää (JOHYVITETTY), jos samalle `alkuperainenTosite`lle on jo kirjattu samantyyppinen tosite. */
+  kertaHyvitys?: true;
+}
+
 /** One append-only audit-log row (Tositeloki). `data` is a full snapshot, or null on delete. */
 export interface AuditEntry {
   tosite: number;
@@ -111,9 +134,9 @@ export interface InitPatch {
 
 /**
  * The storage port. Local (in-memory/SQLite-WASM) and cloud (Postgres) all implement this.
- * Single-writer-per-book is assumed (the transport serializes writers), so maxTunniste +
- * saveTosite need not share one transaction in the in-memory adapter; SQL adapters make the
- * save path atomic internally.
+ * Several writers may share a book (the desktop app and `penni mcp` open the same file), so numbers
+ * are never read first and written later: saveTosite / patchTositeTila allocate them inside their
+ * own write transaction (TunnisteVaraus, TallennusValinnat; rules in numerovaraus.ts).
  */
 export interface Storage {
   // --- vouchers ---
@@ -122,13 +145,21 @@ export interface Storage {
   listViennit(filter: { alkupvm?: IsoDate; loppupvm?: IsoDate; tili?: number }): Promise<
     TositeVienti[]
   >;
-  /** Upsert (insert if no id) + append a full-snapshot audit entry. Returns the stored voucher. */
-  saveTosite(t: Tosite & { id?: number }, audit: AuditCtx): Promise<StoredTosite>;
-  /** Update only tila+tunniste + append an audit entry with the given snapshot `data`. */
+  /**
+   * Upsert (insert if no id) + append a full-snapshot audit entry. Returns the stored voucher.
+   * Without `valinnat` the voucher is written verbatim, its `tunniste` included — the import path.
+   */
+  saveTosite(
+    t: Tosite & { id?: number },
+    audit: AuditCtx,
+    valinnat?: TallennusValinnat,
+  ): Promise<StoredTosite>;
+  /** Update only tila+tunniste (a given number, or one allocated in the same transaction) +
+   *  append an audit entry with the given snapshot `data`. */
   patchTositeTila(
     id: number,
     tila: number,
-    tunniste: number,
+    tunniste: number | TunnisteVaraus,
     audit: AuditCtx,
     data: unknown,
   ): Promise<StoredTosite>;

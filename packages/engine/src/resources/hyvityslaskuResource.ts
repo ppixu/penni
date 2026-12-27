@@ -1,4 +1,3 @@
-import { kasvataLaskunumeroa, lueSeuraavaLaskunumero } from '../laskutus/seuraavaLaskunumero.js';
 import { Maksutapa, TositeTila, TositeTyyppi } from '../vouchers/enums.js';
 import type { IsoDate, TositeVienti } from '../vouchers/types.js';
 import { type ResourceEnv, ResourceError, type Storage, type StoredTosite } from './storage.js';
@@ -42,9 +41,7 @@ export async function tallennaHyvityslasku(
 
   // Myynnin hyvityslasku jatkaa myyntilaskujen numerosarjaa ja perii alkuperäisen viitteen
   // (tositeroute.cpp:236-265, laskudialogitehdas.cpp:141-177).
-  const numero = myynti ? lueSeuraavaLaskunumero(await storage.getAsetukset()) : undefined;
-
-  const tallennettu = await tallennaTosite(
+  return tallennaTosite(
     storage,
     {
       pvm: syote.pvm,
@@ -53,14 +50,11 @@ export async function tallennaHyvityslasku(
       sarja: '',
       viennit,
       alkuperainenTosite: syote.alkuperainenTosite,
-      ...(numero !== undefined ? { numero } : {}),
       ...(myynti && alkup.viite !== undefined ? { viite: alkup.viite } : {}),
       ...(alkup.kumppani !== undefined ? { kumppani: alkup.kumppani } : {}),
       ...(syote.otsikko !== undefined ? { otsikko: syote.otsikko } : {}),
     },
     env,
+    myynti ? { laskunumero: { viite: false } } : {},
   );
-  // Laskuri etenee vasta onnistuneen kirjauksen jälkeen, ettei hylätty kirjaus polta numeroa.
-  if (numero !== undefined) await kasvataLaskunumeroa(storage, numero);
-  return tallennettu;
 }

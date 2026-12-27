@@ -28,7 +28,10 @@ export function luoBetterSqliteAjuriDb(db: Database.Database): SqliteAjuri {
   };
   return {
     ...kysely,
-    transaction: <T>(fn: (tx: SqliteKysely) => T): T => db.transaction(() => fn(kysely))(),
+    // IMMEDIATE: kirjoituslukko heti alussa, jotta toinen prosessi (työpöytä + penni mcp) ei ehdi
+    // väliin transaktion luvun ja kirjoituksen välissä. Varattua lukkoa odotetaan (busy timeout).
+    transaction: <T>(fn: (tx: SqliteKysely) => T): T =>
+      db.transaction(() => fn(kysely)).immediate(),
     close: () => db.close(),
   };
 }

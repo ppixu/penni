@@ -57,7 +57,7 @@ const kasittelijat: Record<string, (...a: any[]) => unknown> = {
   getTosite: (id) => vaadiStorage().getTosite(id),
   listTositteet: (f) => vaadiStorage().listTositteet(f),
   listViennit: (f) => vaadiStorage().listViennit(f),
-  saveTosite: (t, a) => vaadiStorage().saveTosite(t, a),
+  saveTosite: (t, a, v) => vaadiStorage().saveTosite(t, a, v),
   patchTositeTila: (id, tila, tun, a, d) => vaadiStorage().patchTositeTila(id, tila, tun, a, d),
   softDeleteTosite: (id, a) => vaadiStorage().softDeleteTosite(id, a),
   maxTunniste: (al, lo, sa) => vaadiStorage().maxTunniste(al, lo, sa),
