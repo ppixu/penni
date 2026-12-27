@@ -110,7 +110,7 @@ describe('poimiCamt: summat', () => {
     expect(poimiCamt(minimi(merkinta(amt, 'DBIT'))).tapahtumat[0]?.maara).toBe(-sentit);
   });
 
-  it.each(['abc', '12,50', '', '-5.00', '1.234'])(
+  it.each(['abc', '12,50', '', '-5.00', '1.234', '99999999999999993.00', '9'.repeat(400)])(
     'virheellinen summa "%s" → VAARA_MUOTO',
     (amt) => {
       expect(virhe(() => poimiCamt(minimi(merkinta(amt)))).koodi).toBe('VAARA_MUOTO');

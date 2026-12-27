@@ -18,6 +18,7 @@ import { tositeEditorille } from '@/editori/tositeEditorille';
 import type { TositeEditoriTila } from '@/editori/types';
 import {
   mitatoiTallennuksenKyselyt,
+  onMuuttunutMuualla,
   tallennusVirhe,
   tyypinVaihtoSyote,
   useTositeTallennus,
@@ -28,6 +29,7 @@ import type { LadattavaLiite } from '@/liitteet/LiitteidenLataus.js';
 import { LiitteidenLataus } from '@/liitteet/LiitteidenLataus.js';
 import { avaaLiiteErikseen } from '@/liitteet/avaaLiite.js';
 import { laskeSha } from '@/liitteet/laskeSha.js';
+import { vahvistaLiitteenPoisto } from '@/liitteet/vahvistaPoisto.js';
 import { TallennuksenTila } from '@/tallennus/TallennuksenTila';
 import {
   type TallennuksenPysaytys,
@@ -143,6 +145,7 @@ function TositeMuokkaus({
     vertailuun: tositeVertailuun,
     este: tallennus.este,
     kuvaaVirhe: tallennusVirhe,
+    onLopullinen: onMuuttunutMuualla,
   });
   const varoitus = useTallentamatonVaroitus(auto.onkoMenossaHukkaan);
   const kirjattu = onKirjanpidossa(tosite.tila);
@@ -304,8 +307,9 @@ function TositeNaytto() {
     });
   }
 
-  /** Poista liite; virhe näytetään eikä jää käsittelemättömäksi hylkäykseksi. */
+  /** Poista liite vahvistuksen jälkeen; virhe näytetään eikä jää käsittelemättömäksi hylkäykseksi. */
   async function poistaLiite(liiteId: number) {
+    if (!vahvistaLiitteenPoisto(liitteet, liiteId)) return;
     setLiiteVirhe(null);
     try {
       await poista(liiteId);
@@ -386,14 +390,15 @@ function TositeNaytto() {
     <LiitePaneeli
       liitteet={liitteet ?? []}
       onAvaaErikseen={(liiteId) => void avaaLiite(liiteId)}
-      onPoista={(liiteId) => void poistaLiite(liiteId)}
+      // Lukitun kauden aineisto on lopullinen: liitteitä ei poisteta eikä lisätä.
+      onPoista={lukittu ? undefined : (liiteId) => void poistaLiite(liiteId)}
     >
       {liiteVirhe ? (
         <p role="alert" className="text-[12.5px] text-[var(--danger)]">
           {liiteVirhe}
         </p>
       ) : null}
-      <LiitteidenLataus onLataa={lataaLiite} />
+      {lukittu ? null : <LiitteidenLataus onLataa={lataaLiite} />}
     </LiitePaneeli>
   );
 

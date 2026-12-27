@@ -29,6 +29,11 @@ export interface AutotallennusAsetukset<T> {
   este?: ((tila: T) => string | null) | undefined;
   /** Virheen syy tilariville. */
   kuvaaVirhe: (virhe: unknown) => string;
+  /**
+   * Virhe, jota uusi yritys ei korjaa (tosite kirjattiin tai poistettiin muualla): automaattinen
+   * tallennus pysähtyy, ja tilarivi näyttää syyn, kunnes lomake avataan uudelleen.
+   */
+  onLopullinen?: ((virhe: unknown) => boolean) | undefined;
 }
 
 /** Poisto pysäyttää tallennuksen, jottei odottava muutos kirjoita poistettua takaisin. */
@@ -76,6 +81,8 @@ function luoKone<T>(nyt: () => Nykyiset<T>, nakyma: Nakyma) {
   let viimeisin: { arvo: T } | null = null;
   let pohja: { projektio: unknown } | null = null;
   let epaonnistui = false;
+  /** Lopullisen virheen syy (`onLopullinen`): tästä lomakkeesta ei enää tallenneta. */
+  let pysaytys: string | null = null;
   let lopetettu = false;
   let autoJonossa = false;
   let kaynnissa = false;
@@ -121,6 +128,10 @@ function luoKone<T>(nyt: () => Nykyiset<T>, nakyma: Nakyma) {
     const alku = haeViimeisin();
     if (alku === null || lopetettu || (irrotettu && !irrotusYritys)) return false;
     const { arvo } = alku;
+    if (pysaytys !== null) {
+      nayta('eiKelpaa', pysaytys);
+      return false;
+    }
     if (!pakota && sama(arvo)) {
       nayta('tallennettu');
       return true;
@@ -140,7 +151,14 @@ function luoKone<T>(nyt: () => Nykyiset<T>, nakyma: Nakyma) {
       kaynnissa = false;
       if (irrotettu || lopetettu) return false; // ei uusintaa, ei tilarivin päivitystä
       epaonnistui = true;
-      nayta('virhe', nyt().asetukset.kuvaaVirhe(virhe));
+      const kuvaus = nyt().asetukset.kuvaaVirhe(virhe);
+      if (nyt().asetukset.onLopullinen?.(virhe)) {
+        pysaytys = kuvaus;
+        peruAjastimet();
+        nayta('eiKelpaa', kuvaus);
+        return false;
+      }
+      nayta('virhe', kuvaus);
       if (uusinta !== null) clearTimeout(uusinta);
       uusinta = setTimeout(laukaise, nyt().ajat.uudelleenyritys);
       return false;
@@ -182,7 +200,7 @@ function luoKone<T>(nyt: () => Nykyiset<T>, nakyma: Nakyma) {
       pohja = { projektio: nyt().asetukset.vertailuun(arvo) };
       return;
     }
-    if (lopetettu) return;
+    if (lopetettu || pysaytys !== null) return;
     if (sama(arvo)) {
       if (ajastin !== null) clearTimeout(ajastin);
       ajastin = null;
@@ -215,7 +233,7 @@ function luoKone<T>(nyt: () => Nykyiset<T>, nakyma: Nakyma) {
 
   function jatkaOdottavaa() {
     const uusin = haeViimeisin();
-    if (lopetettu || uusin === null || sama(uusin.arvo)) return;
+    if (lopetettu || pysaytys !== null || uusin === null || sama(uusin.arvo)) return;
     if (ajastin === null && !autoJonossa) ajasta();
   }
 
@@ -228,6 +246,7 @@ function luoKone<T>(nyt: () => Nykyiset<T>, nakyma: Nakyma) {
 
   function asetaPohja(arvo: T) {
     pohja = { projektio: nyt().asetukset.vertailuun(arvo) };
+    pysaytys = null;
     const uusin = haeViimeisin();
     if (uusin === null || sama(uusin.arvo)) {
       peruAjastimet();
@@ -272,6 +291,7 @@ function luoKone<T>(nyt: () => Nykyiset<T>, nakyma: Nakyma) {
 
   function jatka() {
     lopetettu = false;
+    if (pysaytys !== null) return;
     const uusin = haeViimeisin();
     if (uusin !== null && !sama(uusin.arvo)) {
       nayta('tallennetaan');
@@ -305,7 +325,7 @@ function luoKone<T>(nyt: () => Nykyiset<T>, nakyma: Nakyma) {
  * Lomakkeen automaattinen tallennus: noin sekunti viimeisen muutoksen jälkeen, heti kentästä
  * poistuttaessa ja sivulta poistuttaessa (irrotus, pagehide, beforeunload). Yksi tallennus
  * kerrallaan; jonossa odottava lukee viimeisimmän tilan. Epäonnistunut yritetään uudelleen
- * seuraavasta muutoksesta tai 5 s kuluttua. Ei tiedä lomakkeen rakenteesta mitään (T).
+ * seuraavasta muutoksesta tai 5 s kuluttua, paitsi lopullinen virhe (`onLopullinen`). Ei tiedä lomakkeen rakenteesta mitään (T).
  */
 export function useAutomaattinenTallennus<T>(
   asetukset: AutotallennusAsetukset<T>,

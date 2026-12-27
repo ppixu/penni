@@ -10,7 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { alustaTila, uusiRivi } from './reducer.js';
 import { CHART, LEHTI_SIEMEN } from './testHelpers.js';
 import type { TositeEditoriTila } from './types.js';
-import { useTositeTallennus } from './useTositeTallennus.js';
+import { onMuuttunutMuualla, tallennusVirhe, useTositeTallennus } from './useTositeTallennus.js';
 
 function lomake(selite: string, kredit = 1_000, paiva = '2026-06-01'): TositeEditoriTila {
   return alustaTila({
@@ -199,5 +199,23 @@ describe('useTositeTallennus', () => {
       await result.current.luoLuonnos(lomake('Toka'));
     });
     expect(await client.listaaTositteet({ bucket: 'luonnos' })).toHaveLength(2);
+  });
+
+  it('vanhentunut välilehti ei palauta toisessa kirjattua luonnosta luonnokseksi', async () => {
+    const { client, wrapper } = ymparisto();
+    const luonnos = await client.luoTosite({
+      pvm: '2026-06-01',
+      tyyppi: TositeTyyppi.MENO,
+      sarja: '',
+      tila: 50,
+      otsikko: 'Luonnos',
+      viennit: [],
+    });
+    const { result } = renderHook(() => useTositeTallennus(CHART, luonnos), { wrapper });
+    const kirjattu = await client.paivitaTosite(luonnos.id, { ...luonnos, tila: 100 }); // toinen välilehti
+    const virhe = await result.current.paivita(lomake('Vanha')).catch((e: unknown) => e);
+    expect(onMuuttunutMuualla(virhe)).toBe(true);
+    expect(tallennusVirhe(virhe)).toMatch(/kirjattu/);
+    expect(await client.haeTosite(luonnos.id)).toEqual(kirjattu);
   });
 });

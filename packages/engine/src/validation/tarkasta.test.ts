@@ -290,3 +290,28 @@ describe('tarkasta', () => {
     ]);
   });
 });
+
+describe('SUMMAVIRHE: vain tarkat kokonaiset sentit', () => {
+  const pari = (n: number) =>
+    tosite({
+      viennit: [vienti({ debet: c(n) }), vienti({ tili: 3000, kredit: c(n) })],
+    });
+
+  it.each([Number.POSITIVE_INFINITY, Number.NaN, 0.5, 2 ** 53])('%s estää kirjauksen', (n) => {
+    const rikkeet = tarkasta(pari(n), ctx());
+    expect(rikkeet.map((r) => r.code)).toContain('SUMMAVIRHE');
+    expect(voiValmistua(rikkeet)).toBe(false);
+  });
+
+  it('epätarkaksi kasvava yhteissumma estää kirjauksen', () => {
+    const n = Number.MAX_SAFE_INTEGER;
+    const t = pari(n);
+    t.viennit.push(...pari(n).viennit);
+    expect(tarkasta(t, ctx()).map((r) => r.code)).toContain('SUMMAVIRHE');
+  });
+
+  it('negatiivinen vienti ja suurin tarkka summa kelpaavat', () => {
+    expect(tarkasta(pari(-100), ctx())).toEqual([]);
+    expect(tarkasta(pari(Number.MAX_SAFE_INTEGER), ctx())).toEqual([]);
+  });
+});

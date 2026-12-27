@@ -5,13 +5,7 @@ import {
 } from '@penni/storage-sqlite-core';
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { luoOo1Ajuri } from './ajuri-oo1.js';
-
-interface Pyynto {
-  id: number;
-  metodi: string;
-  args: unknown[];
-}
-type Vastaus = { id: number; ok: true; arvo: unknown } | { id: number; ok: false; virhe: string };
+import { type Pyynto, type Vastaus, virheVastaus } from './viestit.js';
 
 let storage: SqliteCoreStorage | undefined;
 // biome-ignore lint/suspicious/noExplicitAny: SAHPool-poolin tyyppi tulee ajonaikaisesta moduulista
@@ -57,9 +51,10 @@ const kasittelijat: Record<string, (...a: any[]) => unknown> = {
   getTosite: (id) => vaadiStorage().getTosite(id),
   listTositteet: (f) => vaadiStorage().listTositteet(f),
   listViennit: (f) => vaadiStorage().listViennit(f),
-  saveTosite: (t, a) => vaadiStorage().saveTosite(t, a),
-  patchTositeTila: (id, tila, tun, a, d) => vaadiStorage().patchTositeTila(id, tila, tun, a, d),
-  softDeleteTosite: (id, a) => vaadiStorage().softDeleteTosite(id, a),
+  saveTosite: (t, a, v) => vaadiStorage().saveTosite(t, a, v),
+  patchTositeTila: (id, tila, tun, a, d, o) =>
+    vaadiStorage().patchTositeTila(id, tila, tun, a, d, o),
+  softDeleteTosite: (id, a, o) => vaadiStorage().softDeleteTosite(id, a, o),
   maxTunniste: (al, lo, sa) => vaadiStorage().maxTunniste(al, lo, sa),
   querySaldot: (q) => vaadiStorage().querySaldot(q),
   queryErat: (q) => vaadiStorage().queryErat(q),
@@ -110,11 +105,7 @@ self.addEventListener('message', async (ev: MessageEvent<Pyynto>) => {
     const arvo = tulos instanceof Map ? Array.from(tulos.entries()) : tulos;
     self.postMessage({ id, ok: true, arvo } satisfies Vastaus);
   } catch (e) {
-    self.postMessage({
-      id,
-      ok: false,
-      virhe: e instanceof Error ? e.message : String(e),
-    } satisfies Vastaus);
+    self.postMessage(virheVastaus(id, e) satisfies Vastaus);
   }
 });
 

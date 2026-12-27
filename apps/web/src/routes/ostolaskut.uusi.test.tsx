@@ -106,6 +106,18 @@ describe('Uusi ostolasku -lomake', () => {
     expect(screen.getByRole('button', { name: 'Tallenna' })).toBeEnabled();
   });
 
+  it('liian suuri määrä estää tallennuksen ja kertoo rivin', async () => {
+    const { user } = await renderRoute('/ostolaskut/uusi', { seed: SEED });
+    await screen.findByLabelText('ostolaskulomake');
+    await user.type(screen.getByLabelText('À-hinta, rivi 1'), '100');
+    await user.tab();
+    const kpl = screen.getByLabelText('Kpl, rivi 1');
+    await user.clear(kpl);
+    await user.type(kpl, '1000000000000');
+    expect(screen.getByRole('alert')).toHaveTextContent('Rivi 1: määrä on virheellinen');
+    expect(screen.getByRole('button', { name: 'Tallenna' })).toBeDisabled();
+  });
+
   it('rivin lisäys ja poisto pitävät aina vähintään yhden rivin', async () => {
     const { user } = await renderRoute('/ostolaskut/uusi', { seed: SEED });
     await screen.findByLabelText('ostolaskulomake');

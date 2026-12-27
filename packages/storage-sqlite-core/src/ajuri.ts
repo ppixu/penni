@@ -29,7 +29,11 @@ export interface SqliteKysely {
 
 /** Yhteys: kyselyt + synkroninen transaktio + sulkeminen. Ydin on kirjoitettu tätä vasten. */
 export interface SqliteAjuri extends SqliteKysely {
-  /** Aja fn atomisesti; fn:n paluuarvo palautetaan. Synkroninen (yksi atominen vuoro). */
+  /**
+   * Aja fn atomisesti; fn:n paluuarvo palautetaan. Synkroninen (yksi atominen vuoro). Jos toinen
+   * yhteys voi kirjoittaa samaan kantaan, ajurin on otettava kirjoituslukko jo ennen fn:n
+   * ensimmäistä lukua (BEGIN IMMEDIATE): tosite- ja laskunumerot luetaan ja varataan fn:n sisällä.
+   */
   transaction<T>(fn: (tx: SqliteKysely) => T): T;
   close(): void;
 }

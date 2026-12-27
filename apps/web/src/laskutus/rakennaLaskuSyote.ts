@@ -1,3 +1,4 @@
+import { WireRiviSyoteSchema, encodeRivi } from '@penni/contract';
 import {
   type MyyntilaskuSyote,
   type StoredTosite,
@@ -57,9 +58,32 @@ export function luonnoksenSailytettavat(t: StoredTosite): Partial<MyyntilaskuSyo
   };
 }
 
-/** Lomakkeen tallennuksen estävä virhe laskutusjaksosta (molemmat päivät tai ei kumpaakaan,
- *  loppu ei ennen alkua), tai null. Sama sääntö kuin moottorin validoiJakso. */
+const KENTAN_NIMI: Record<string, string> = {
+  myyntikpl: 'määrä',
+  ahinta: 'à-hinta',
+  alvprosentti: 'alv-prosentti',
+  aleprosentti: 'alennus',
+  euroalennus: 'alennus',
+};
+
+/** Ensimmäinen rivi, jonka luku ei mahdu palvelimen rajoihin, tai null. Rajat tulevat pyynnön
+ *  skeemasta, joten paikallinen kirja ja palvelin hylkäävät samat luvut. */
+export function rivienLukuVirhe(rivit: readonly LomakeRivi[]): string | null {
+  for (const [i, rivi] of rivit.entries()) {
+    if (riviHinnaton(rivi)) continue;
+    const tulos = WireRiviSyoteSchema.safeParse(encodeRivi(riviTositeRiviksi(rivi)));
+    if (tulos.success) continue;
+    const kentta = KENTAN_NIMI[String(tulos.error.issues[0]?.path[0])] ?? 'jokin luku';
+    return `Rivi ${i + 1}: ${kentta} on virheellinen tai liian suuri`;
+  }
+  return null;
+}
+
+/** Lomakkeen tallennuksen estävä virhe, tai null: rivin luku yli rajojen tai laskutusjakso
+ *  (molemmat päivät tai ei kumpaakaan, loppu ei ennen alkua; kuten moottorin validoiJakso). */
 export function laskuLomakeVirhe(tila: LaskuTila): string | null {
+  const lukuvirhe = rivienLukuVirhe(tila.rivit);
+  if (lukuvirhe !== null) return lukuvirhe;
   if (tila.jaksoAlkaa === '' && tila.jaksoLoppuu === '') return null;
   if (tila.jaksoAlkaa === '' || tila.jaksoLoppuu === '')
     return 'Laskutusjaksolta puuttuu alku- tai loppupäivä';

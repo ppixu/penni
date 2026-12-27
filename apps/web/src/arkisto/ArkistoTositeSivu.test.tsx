@@ -92,6 +92,14 @@ describe('ArkistoTositeSivu', () => {
     expect(avaa[0]?.getAttribute('href')).toBe('../liitteet/2025--00000007_01.csv');
   });
 
+  it('ei upota SVG-kuvaa, joka voi sisältää skriptejä', () => {
+    const c = piirra(tosite(), false, [
+      { nimi: 'kuva.svg', tyyppi: 'image/svg+xml', tiedosto: '2025--00000007_01.svg.txt' },
+    ]);
+    expect(c.querySelector('iframe')).toBeNull();
+    expect(c.querySelector('a[target=liite]')).toBeNull();
+  });
+
   it('listaa liitteet target="liite" -linkkeinä ja Avaa-linkkeinä ilman targetia', () => {
     const c = piirra(tosite());
     const nimet = Array.from(c.querySelectorAll('a[target=liite]'));

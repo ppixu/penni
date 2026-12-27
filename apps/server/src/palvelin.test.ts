@@ -180,6 +180,31 @@ describe('voucher lifecycle over HTTP', () => {
   });
 });
 
+describe('liian suuret summat', () => {
+  it.each(['99999999999999993.00', '9'.repeat(400), 1e308])(
+    'POST /tositteet summalla %s -> 400, ei 500 eikä kirjausta',
+    async (summa) => {
+      const a = app();
+      const res = await a.inject({
+        method: 'POST',
+        url: '/tositteet',
+        payload: {
+          pvm: '2026-03-01',
+          tyyppi: 0,
+          sarja: '',
+          viennit: [
+            { tili: 1900, debet: summa, pvm: '2026-03-01' },
+            { tili: 3000, kredit: summa, pvm: '2026-03-01' },
+          ],
+        },
+      });
+      expect(res.statusCode).toBe(400);
+      expect((await a.inject({ method: 'GET', url: '/tositteet' })).json()).toEqual([]);
+      await a.close();
+    },
+  );
+});
+
 describe('saldot + viennit over HTTP', () => {
   it('GET /saldot returns account -> "N.NN" after a posting', async () => {
     const a = app();

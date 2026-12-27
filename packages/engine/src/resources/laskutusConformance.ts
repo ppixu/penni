@@ -4,6 +4,7 @@ import { AlvKoodi } from '../alv/koodit.js';
 import type { ToistoPohja } from '../laskutus/toisto.js';
 import { TositeTila, TositeTyyppi } from '../vouchers/enums.js';
 import { CONFORMANCE_SEED, type ConformanceSeed } from './conformance.js';
+import { tallennaHyvityslasku } from './hyvityslaskuResource.js';
 import { kirjaaLaskuluonnos } from './laskuluonnosResource.js';
 import { luoMaksumuistutukset } from './maksumuistutusResource.js';
 import { paivitaAsetukset, putTili } from './masterData.js';
@@ -12,6 +13,7 @@ import {
   tallennaMyyntilasku,
   tallennaSuoritus,
 } from './myyntilaskuResource.js';
+import { tallennaOstolasku } from './ostolaskuResource.js';
 import type { AuditCtx, Storage } from './storage.js';
 
 const c = (n: number): Cents => n as Cents;
@@ -111,6 +113,115 @@ export function runLaskutusConformance(
       expect(luettu?.viennit.find((v) => v.tili === 1701)?.era).toBe(luonnos.id);
       expect((await s.getAsetukset()).LaskuSeuraavaId).toBe('2');
       expect(await s.listTositteet({ bucket: 'luonnos' })).toEqual([]);
+    });
+
+    const laskutettava = async () => {
+      const s = await fresh();
+      await putTili(s, 1701, { numero: 1701, tyyppi: 'AS', nimi: { fi: 'Myyntisaamiset' } });
+      await paivitaAsetukset(s, { LaskuSaatavaTili: '1701', OletusMyyntitili: '3000' });
+      return s;
+    };
+    const lasku = (s: Storage) =>
+      tallennaMyyntilasku(
+        s,
+        { pvm: '2026-06-01', rivit: [{ myyntiKpl: 1, aNetto: 10, alvKoodi: 0, alvProsentti: 0 }] },
+        audit,
+      );
+
+    it('laskunumero: rinnakkaiset laskut saavat eri numerot ja viitteet, laskuri pysyy perässä', async () => {
+      const s = await laskutettava();
+      const laskut = await Promise.all(Array.from({ length: 5 }, () => lasku(s)));
+      const numerot = laskut.map((l) => Number(l.numero)).sort((a, b) => a - b);
+      expect(numerot).toEqual([1, 2, 3, 4, 5]);
+      expect(new Set(laskut.map((l) => l.viite)).size).toBe(5);
+      expect((await s.getAsetukset()).LaskuSeuraavaId).toBe('6');
+      for (const l of laskut)
+        expect(await s.getTosite(l.id)).toMatchObject({ numero: l.numero, viite: l.viite });
+    });
+
+    it('laskunumero: taaksepäin siirretty tai kelvoton laskuri ei anna käytettyä numeroa', async () => {
+      const s = await laskutettava();
+      await lasku(s);
+      await lasku(s);
+      for (const [laskuri, numero] of [
+        ['1', '3'],
+        ['Infinity', '4'],
+        ['1.5', '5'],
+        ['1e30', '6'],
+      ] as const) {
+        await paivitaAsetukset(s, { LaskuSeuraavaId: laskuri });
+        expect((await lasku(s)).numero).toBe(numero);
+      }
+      expect((await s.getAsetukset()).LaskuSeuraavaId).toBe('7');
+    });
+
+    it('laskunumero: ohjausmerkki aiemman laskun tekstissä ei estä laskutusta', async () => {
+      const s = await laskutettava();
+      const selite = 'Rivi\u0000 ja \ud800';
+      const eka = await tallennaMyyntilasku(
+        s,
+        {
+          pvm: '2026-06-01',
+          rivit: [{ selite, myyntiKpl: 1, aNetto: 10, alvKoodi: 0, alvProsentti: 0 }],
+        },
+        audit,
+      );
+      expect((await s.getTosite(eka.id))?.rivit?.[0]?.selite).toBe(selite);
+      expect((await lasku(s)).numero).toBe('2');
+    });
+
+    it('laskunumero: saman luonnoksen toinen kirjaus hylätään eikä polta numeroa', async () => {
+      const s = await laskutettava();
+      const luonnos = await tallennaMyyntilasku(
+        s,
+        {
+          pvm: '2026-06-01',
+          luonnos: true,
+          rivit: [{ myyntiKpl: 1, aNetto: 10, alvKoodi: 0, alvProsentti: 0 }],
+        },
+        audit,
+      );
+      const tulokset = await Promise.allSettled([
+        kirjaaLaskuluonnos(s, luonnos.id, audit),
+        kirjaaLaskuluonnos(s, luonnos.id, audit),
+      ]);
+      expect(tulokset.map((t) => t.status).sort()).toEqual(['fulfilled', 'rejected']);
+      expect(await s.getTosite(luonnos.id)).toMatchObject({ numero: '1', tunniste: 1 });
+      expect((await s.getAsetukset()).LaskuSeuraavaId).toBe('2');
+    });
+
+    it('hyvitys: saman laskun toinen ja rinnakkainen hyvitys hylätään (myynti ja osto)', async () => {
+      const s = await laskutettava();
+      await putTili(s, 4000, { numero: 4000, tyyppi: 'D', nimi: { fi: 'Ostot' } });
+      await putTili(s, 2870, { numero: 2870, tyyppi: 'BO', nimi: { fi: 'Ostovelat' } });
+      await paivitaAsetukset(s, { OstoVelkaTili: '2870', OletusMenotili: '4000' });
+      const osto = () =>
+        tallennaOstolasku(
+          s,
+          {
+            pvm: '2026-06-01',
+            rivit: [{ myyntiKpl: 1, aNetto: 10, alvKoodi: 0, alvProsentti: 0, tili: 4000 }],
+          },
+          audit,
+        );
+      for (const luo of [() => lasku(s), osto]) {
+        const alkuperainen = await luo();
+        const hyvita = () =>
+          tallennaHyvityslasku(
+            s,
+            { alkuperainenTosite: alkuperainen.id, pvm: '2026-06-02' },
+            audit,
+          );
+        const tulokset = await Promise.allSettled([hyvita(), hyvita(), hyvita()]);
+        expect(tulokset.map((t) => t.status).sort()).toEqual(['fulfilled', 'rejected', 'rejected']);
+        await expect(hyvita()).rejects.toMatchObject({ code: 'JOHYVITETTY' });
+        const hyvitykset = (await s.listTositteet({})).filter(
+          (t) => t.alkuperainenTosite === alkuperainen.id,
+        );
+        expect(hyvitykset).toHaveLength(1);
+      }
+      // Hylätyt eivät polttaneet numeroita: lasku 1, hyvitys 2.
+      expect((await s.getAsetukset()).LaskuSeuraavaId).toBe('3');
     });
 
     it('muistutus + maksu nollaa alkuperäisen erän', async () => {

@@ -10,6 +10,7 @@ export type VirheKoodi =
   | 'PVMPUUTTUU'
   | 'PVMLUKITTU'
   | 'PVMALV'
+  | 'SUMMAVIRHE'
   | 'EITASMAA'
   | 'TILIPUUTTUU'
   | 'EIAVOINTAKUTTA'
@@ -37,6 +38,7 @@ const SEVERITY: Record<VirheKoodi, Severity> = {
   PVMPUUTTUU: 'block',
   PVMLUKITTU: 'block',
   PVMALV: 'block',
+  SUMMAVIRHE: 'block',
   EITASMAA: 'block',
   TILIPUUTTUU: 'block',
   EIAVOINTAKUTTA: 'block',
@@ -52,6 +54,7 @@ const ORDER: VirheKoodi[] = [
   'PVMLUKITTU',
   'TILIPUUTTUU',
   'PVMALV',
+  'SUMMAVIRHE',
   'EITASMAA',
   'EITASMAAPVM',
   'ALVITON_ALVKIRJAUS',
@@ -112,12 +115,19 @@ export function tarkasta(t: Tosite, ctx: ValidationContext): Violation[] {
 
     if (eraIlmanErittelya(v.era, tili)) loydetyt.add('ERA_ILMAN_ERITTELYA');
 
+    // Rahan on oltava tarkkoja kokonaisia senttejä: Infinity täsmäisi Infinityyn, ja yli 2^53:n
+    // summissa eri luvut ovat samoja. Negatiivinen summa on sallittu.
+    if (!Number.isSafeInteger(v.debet) || !Number.isSafeInteger(v.kredit))
+      loydetyt.add('SUMMAVIRHE');
+
     debetYht = Euro.add(debetYht, v.debet);
     kreditYht = Euro.add(kreditYht, v.kredit);
     const aiempi = erotusPaivittain.get(v.pvm) ?? (0 as Cents);
     erotusPaivittain.set(v.pvm, Euro.sub(Euro.add(aiempi, v.debet), v.kredit));
   }
 
+  if (!Number.isSafeInteger(debetYht) || !Number.isSafeInteger(kreditYht))
+    loydetyt.add('SUMMAVIRHE');
   if (debetYht !== kreditYht && t.tyyppi !== TositeTyyppi.TILINAVAUS) loydetyt.add('EITASMAA');
   for (const erotus of erotusPaivittain.values()) {
     if (erotus !== 0) {

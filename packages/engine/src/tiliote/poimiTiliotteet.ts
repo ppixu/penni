@@ -1,6 +1,8 @@
+import { EuroParseError } from '@penni/euro';
 import type { IsoDate } from '../vouchers/types.js';
 import { type Tiliote, onkoKuukausitiliote, poimiKuukausitiliote } from './poimiKuukausitiliote.js';
 import { poimiTiliote } from './poimiTiliote.js';
+import { TiliotetiedostoVirhe } from './tiedosto/yhteiset.js';
 
 const TAPAHTUMAT_KAUSI =
   /Tapahtumat\s+(\d{1,2})\.(\d{1,2})\.(\d{4})\s*[-–—]\s*(\d{1,2})\.(\d{1,2})\.(\d{4})/;
@@ -15,6 +17,16 @@ function iso(v: string | undefined, kk: string | undefined, d: string | undefine
  * tahansa tuetun PDF:n tekstin samaan funktioon.
  */
 export function poimiTiliotteet(teksti: string): Tiliote {
+  try {
+    return poimi(teksti);
+  } catch (e) {
+    if (e instanceof EuroParseError)
+      throw new TiliotetiedostoVirhe('VAARA_MUOTO', 'Tiliotteen summaa ei voi lukea');
+    throw e;
+  }
+}
+
+function poimi(teksti: string): Tiliote {
   if (onkoKuukausitiliote(teksti)) return poimiKuukausitiliote(teksti);
   const tulos: Tiliote = { muoto: 'tapahtumat', tapahtumat: poimiTiliote(teksti) };
   const k = TAPAHTUMAT_KAUSI.exec(teksti.replace(/\s+/g, ' '));

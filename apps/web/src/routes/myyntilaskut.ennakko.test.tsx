@@ -1,7 +1,8 @@
 import { renderRoute } from '@/test/renderRoute';
 import type { KpClient } from '@penni/asiakas';
-import { Maksutapa, type TositeRivi } from '@penni/engine';
-import { screen, waitFor, within } from '@testing-library/react';
+import { AlvKoodi, Maksutapa, type TositeRivi } from '@penni/engine';
+import type { QueryClient } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -267,6 +268,84 @@ describe('Luonnoksen vähennysrivi', () => {
     await user.type(maara, '900');
     await user.tab();
     expect(await screen.findByLabelText('Ennakon vähennys, rivi 2')).toHaveValue('100,00');
+  });
+
+  /** Asiakkaan (id 1) avoimet ennakot on haettu ja näkymä päivitetty. */
+  const ennakotLadattu = (queryClient: QueryClient) =>
+    waitFor(() => expect(queryClient.getQueryData(['ennakot', 1])).toBeDefined());
+
+  /** Ennakkolasku annetuin nollakannan koodein ja vanha luonnos, jonka vähennysrivillä on koodi 11. */
+  const vanhaLuonnos = (koodit: number[]) => async (c: KpClient) => {
+    const asiakas = await c.tallennaKumppani({ nimi: 'Ennakko Oy' });
+    const ennakko = await c.tallennaMyyntilasku({
+      pvm: '2026-06-01',
+      kumppani: asiakas.id,
+      maksutapa: Maksutapa.ENNAKKOLASKU,
+      rivit: koodit.map((alvKoodi) => ({ ...rivi(100), alvKoodi, alvProsentti: 0 })),
+    });
+    await c.tallennaMyyntilasku({
+      pvm: '2026-06-10',
+      kumppani: asiakas.id,
+      luonnos: true,
+      rivit: [
+        rivi(300),
+        {
+          ...rivi(-40),
+          alvProsentti: 0,
+          selite: 'Ennakkolaskun 1 hyvitys',
+          tili: 2861,
+          ennakkoTosite: ennakko.id,
+        },
+      ],
+    });
+  };
+
+  it('vanhan luonnoksen väärä alv-koodi korjataan ennakon koodiksi, eikä ennakkoa tarjota toiseen kertaan', async () => {
+    const { user, client, queryClient } = await renderRoute('/myyntilaskut/2', {
+      seed: SEED,
+      arrange: vanhaLuonnos([AlvKoodi.EIALV]),
+    });
+    await screen.findByLabelText('Ennakon vähennys, rivi 2');
+    await ennakotLadattu(queryClient);
+    expect(screen.queryByRole('button', { name: 'Hyvitä ennakko' })).not.toBeInTheDocument();
+    // Määrää voi nostaa luonnoksen 40 eurosta: rivi tunnistaa ennakon avoimen summan.
+    await user.clear(screen.getByLabelText('Ennakon vähennys, rivi 2'));
+    await user.type(screen.getByLabelText('Ennakon vähennys, rivi 2'), '60');
+    await user.tab();
+    expect(screen.getByLabelText('Ennakon vähennys, rivi 2')).toHaveValue('60,00');
+
+    await user.click(screen.getByRole('button', { name: 'Tallenna' }));
+    await waitFor(async () =>
+      expect((await client.haeTosite(2))?.rivit?.[1]).toMatchObject({
+        aNetto: -60,
+        alvKoodi: AlvKoodi.EIALV,
+        alvProsentti: 0,
+      }),
+    );
+  });
+
+  it('koodin korjaus ei tee avatusta luonnoksesta tallentamatonta', async () => {
+    const { router, queryClient } = await renderRoute('/myyntilaskut/2', {
+      seed: SEED,
+      arrange: vanhaLuonnos([AlvKoodi.EIALV]),
+    });
+    await screen.findByLabelText('Ennakon vähennys, rivi 2');
+    await ennakotLadattu(queryClient);
+    await act(() => router.navigate({ to: '/tositteet' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/tositteet'));
+  });
+
+  it('usean koodin ennakkoa ei tarjota, kun luonnos jo vähentää sitä tuntemattomalla koodilla', async () => {
+    const { user, queryClient } = await renderRoute('/myyntilaskut/2', {
+      seed: SEED,
+      arrange: vanhaLuonnos([AlvKoodi.EIALV, AlvKoodi.RAKENNUSPALVELU_MYYNTI]),
+    });
+    await screen.findByLabelText('Ennakon vähennys, rivi 2');
+    await ennakotLadattu(queryClient);
+    expect(screen.queryByRole('button', { name: 'Hyvitä ennakko' })).not.toBeInTheDocument();
+    // Rivin poiston jälkeen ennakon voi valita uudelleen oikealla koodilla.
+    await user.click(screen.getByRole('button', { name: 'Poista rivi 2' }));
+    expect(await screen.findByRole('button', { name: 'Hyvitä ennakko' })).toBeInTheDocument();
   });
 });
 

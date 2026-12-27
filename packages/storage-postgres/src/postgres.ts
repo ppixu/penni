@@ -1,4 +1,13 @@
-import { ResourceError, lataaKartta, tasoTyypista, vertaaVakioviitteita } from '@penni/engine';
+import {
+  ResourceError,
+  lataaKartta,
+  numeroiLasku,
+  tarkistaKertahyvitys,
+  tarkistaOdotettu,
+  tasoTyypista,
+  varattuTunniste,
+  vertaaVakioviitteita,
+} from '@penni/engine';
 import type {
   Asetukset,
   AuditEntry,
@@ -6,6 +15,7 @@ import type {
   Kohdennus,
   Kumppani,
   LiiteMeta,
+  OdotettuTila,
   SaldoQuery,
   Storage,
   StoredTosite,
@@ -14,6 +24,8 @@ import type {
   Toisto,
   TositeFilter,
   TositeVienti,
+  TositteenLokero,
+  TunnisteVaraus,
   Tuote,
   UusiKohdennus,
   UusiKumppani,
@@ -66,6 +78,77 @@ function bucketEhto(bucket: TositeFilter['bucket']): string {
     case 'poistetut':
       return 'tila = 0';
   }
+}
+
+/** MAX(tunniste) lokeron kirjatuista tositteista; null-sarja = sarjaton lokero. */
+async function suurinTunniste(
+  kysely: PgKysely,
+  alkaa: string,
+  loppuu: string,
+  sarja: string | null,
+): Promise<number> {
+  const sarjaEhto = sarja === null ? "(sarja = '' OR sarja IS NULL)" : 'sarja = $3';
+  const { rows } = await kysely.query(
+    `SELECT MAX(tunniste) AS m FROM tosite WHERE tila >= ${KIRJANPIDOSSA} AND pvm >= $1 AND pvm <= $2 AND ${sarjaEhto}`,
+    sarja === null ? [alkaa, loppuu] : [alkaa, loppuu, sarja],
+  );
+  return Number(rows[0]?.m ?? 0);
+}
+
+/**
+ * Numeron varaavat transaktiot jonottavat toisiaan (READ COMMITTED ei yksin estä kahta yhteyttä
+ * lukemasta samaa MAX-arvoa). Lukko otetaan transaktion ensimmäisenä lauseena; lukijat eivät odota.
+ */
+async function lukitseNumerointi(tx: PgKysely): Promise<void> {
+  await tx.query('LOCK TABLE tosite IN SHARE ROW EXCLUSIVE MODE');
+}
+
+async function haeTallessa(tx: PgKysely, id: number | undefined): Promise<TositteenLokero | null> {
+  if (id === undefined) return null;
+  const { rows } = await tx.query('SELECT tila, tunniste, pvm, sarja FROM tosite WHERE id = $1', [
+    id,
+  ]);
+  const r = rows[0];
+  return r
+    ? {
+        tila: Number(r.tila),
+        tunniste: Number(r.tunniste),
+        pvm: r.pvm as string,
+        sarja: (r.sarja ?? '') as string,
+      }
+    : null;
+}
+
+/** Vertaa odotettua tilaa kantaan kirjoitustransaktiossa (MUUTTUNUT); taulu on jo lukittu. */
+async function vertaaOdotettuun(
+  tx: PgKysely,
+  odotettu: OdotettuTila,
+  id: number | undefined,
+): Promise<void> {
+  const { rows } = await tx.query("SELECT arvo FROM asetus WHERE avain = 'TilitPaatetty'");
+  tarkistaOdotettu(odotettu, await haeTallessa(tx, id), rows[0]?.arvo as string | undefined);
+}
+
+/** Varaa tositenumeron kirjoitustransaktiossa (sääntö: engine/numerovaraus). */
+async function varaaTunniste(
+  tx: PgKysely,
+  v: TunnisteVaraus,
+  id: number | undefined,
+  tallessa: TositteenLokero | null,
+): Promise<number> {
+  let mieluinenVarattu = false;
+  if (v.mieluiten !== undefined) {
+    const { rows } = await tx.query(
+      `SELECT id FROM tosite WHERE tila >= ${KIRJANPIDOSSA} AND tunniste = $1 AND pvm >= $2 AND pvm <= $3 AND id <> $4 AND COALESCE(sarja, '') = $5 LIMIT 1`,
+      [v.mieluiten, v.alkaa, v.loppuu, id ?? -1, v.sarja ?? ''],
+    );
+    mieluinenVarattu = rows.length > 0;
+  }
+  return varattuTunniste(v, {
+    tallessa,
+    suurinTunniste: await suurinTunniste(tx, v.alkaa, v.loppuu, v.sarja),
+    mieluinenVarattu,
+  });
 }
 
 export async function createPostgresStorage(
@@ -155,9 +238,48 @@ export async function createPostgresStorage(
       return out;
     },
 
-    async saveTosite(t, audit) {
+    async saveTosite(syote, audit, valinnat = {}) {
       return ajuri.transaction(async (tx): Promise<StoredTosite> => {
+        let t = syote;
         let id = t.id;
+        const { tunniste: varaus, laskunumero, kertaHyvitys, odotettu } = valinnat;
+        if (varaus || laskunumero || kertaHyvitys || odotettu) await lukitseNumerointi(tx);
+        if (odotettu) await vertaaOdotettuun(tx, odotettu, id);
+        const tallessa = varaus || laskunumero ? await haeTallessa(tx, id) : null;
+        if (kertaHyvitys) {
+          const { rows } = await tx.query(
+            `SELECT json FROM tosite WHERE tila >= ${KIRJANPIDOSSA} AND tyyppi = $1`,
+            [t.tyyppi],
+          );
+          tarkistaKertahyvitys(
+            t,
+            rows.map((r) => JSON.parse(r.json as string) as StoredTosite),
+          );
+        }
+        if (varaus) t = { ...t, tunniste: await varaaTunniste(tx, varaus, id, tallessa) };
+        if (laskunumero) {
+          const asetusrivit = await tx.query(
+            "SELECT avain, arvo FROM asetus WHERE avain IN ('LaskuSeuraavaId', 'LaskuNumerointialkaa')",
+          );
+          // JSON jäsennetään täällä: jsonb-muunnos kaatuisi tekstissä olevaan \u0000-merkkiin.
+          const laskurivit = await tx.query(
+            'SELECT json FROM tosite WHERE tyyppi BETWEEN 210 AND 219',
+          );
+          const { tosite, laskuri } = numeroiLasku(t, laskunumero, tallessa, {
+            asetukset: Object.fromEntries(
+              asetusrivit.rows.map((r) => [r.avain as string, r.arvo as string]),
+            ),
+            kaytetyt: laskurivit.rows.map(
+              (r) => (JSON.parse(r.json as string) as StoredTosite).numero,
+            ),
+          });
+          t = tosite;
+          await tx.query(
+            `INSERT INTO asetus (avain, arvo, muokattu) VALUES ($1, $2, 1)
+             ON CONFLICT (avain) DO UPDATE SET arvo = EXCLUDED.arvo, muokattu = 1`,
+            ['LaskuSeuraavaId', laskuri],
+          );
+        }
         if (id === undefined) {
           // Claim an IDENTITY id with a placeholder row; the ON CONFLICT below fills the real data.
           const { rows } = await tx.query(
@@ -243,11 +365,17 @@ export async function createPostgresStorage(
       });
     },
 
-    async patchTositeTila(id, tila, tunniste, audit, data) {
+    async patchTositeTila(id, tila, numero, audit, data, odotettu) {
       return ajuri.transaction(async (tx): Promise<StoredTosite> => {
+        if (typeof numero !== 'number' || odotettu) await lukitseNumerointi(tx);
         const { rows } = await tx.query('SELECT json FROM tosite WHERE id = $1', [id]);
         const row = rows[0];
         if (!row) throw new ResourceError('EITOSITETTA', `Tositetta ${id} ei ole`);
+        if (odotettu) await vertaaOdotettuun(tx, odotettu, id);
+        const tunniste =
+          typeof numero === 'number'
+            ? numero
+            : await varaaTunniste(tx, numero, id, await haeTallessa(tx, id));
         const updated: StoredTosite = {
           ...(JSON.parse(row.json as string) as StoredTosite),
           tila,
@@ -274,11 +402,13 @@ export async function createPostgresStorage(
       });
     },
 
-    async softDeleteTosite(id, audit) {
+    async softDeleteTosite(id, audit, odotettu) {
       await ajuri.transaction(async (tx) => {
+        if (odotettu) await lukitseNumerointi(tx);
         const { rows } = await tx.query('SELECT json FROM tosite WHERE id = $1', [id]);
         const row = rows[0];
         if (!row) throw new ResourceError('EITOSITETTA', `Tositetta ${id} ei ole`);
+        if (odotettu) await vertaaOdotettuun(tx, odotettu, id);
         const updated: StoredTosite = {
           ...(JSON.parse(row.json as string) as StoredTosite),
           tila: 0,
@@ -295,14 +425,7 @@ export async function createPostgresStorage(
     },
 
     async maxTunniste(alkaa, loppuu, sarja) {
-      const sarjaEhto = sarja === null ? "(sarja = '' OR sarja IS NULL)" : 'sarja = $3';
-      const params: unknown[] = sarja === null ? [alkaa, loppuu] : [alkaa, loppuu, sarja];
-      const { rows } = await ajuri.query(
-        `SELECT MAX(tunniste) AS m FROM tosite WHERE tila >= ${KIRJANPIDOSSA} AND pvm >= $1 AND pvm <= $2 AND ${sarjaEhto}`,
-        params,
-      );
-      const m = rows[0]?.m;
-      return m === null || m === undefined ? 0 : Number(m);
+      return suurinTunniste(ajuri, alkaa, loppuu, sarja);
     },
 
     async querySaldot(q: SaldoQuery) {

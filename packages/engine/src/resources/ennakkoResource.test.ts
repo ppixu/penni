@@ -465,7 +465,7 @@ describe('haeAvoimetEnnakot', () => {
     const k = await asiakas(s);
     const e = await ennakko(s, k.id);
     expect(await haeAvoimetEnnakot(s, k.id)).toEqual([
-      { tosite: e.id, numero: '1', alvProsentti: 25.5, netto: 100000, avoin: 100000 },
+      { tosite: e.id, numero: '1', alvKoodi: 11, alvProsentti: 25.5, netto: 100000, avoin: 100000 },
     ]);
 
     await tallennaMyyntilasku(
@@ -474,7 +474,7 @@ describe('haeAvoimetEnnakot', () => {
       env,
     );
     expect(await haeAvoimetEnnakot(s, k.id)).toEqual([
-      { tosite: e.id, numero: '1', alvProsentti: 25.5, netto: 100000, avoin: 60000 },
+      { tosite: e.id, numero: '1', alvKoodi: 11, alvProsentti: 25.5, netto: 100000, avoin: 60000 },
     ]);
 
     await tallennaMyyntilasku(
@@ -504,8 +504,8 @@ describe('haeAvoimetEnnakot', () => {
     const k = await asiakas(s);
     const e = await ennakko(s, k.id, { rivit: [rivi(1000), rivi(200, { alvProsentti: 14 })] });
     expect(await haeAvoimetEnnakot(s, k.id)).toEqual([
-      { tosite: e.id, numero: '1', alvProsentti: 14, netto: 20000, avoin: 20000 },
-      { tosite: e.id, numero: '1', alvProsentti: 25.5, netto: 100000, avoin: 100000 },
+      { tosite: e.id, numero: '1', alvKoodi: 11, alvProsentti: 14, netto: 20000, avoin: 20000 },
+      { tosite: e.id, numero: '1', alvKoodi: 11, alvProsentti: 25.5, netto: 100000, avoin: 100000 },
     ]);
   });
 
@@ -571,5 +571,120 @@ describe('ennakkolasku listoilla ja muistutuksessa', () => {
     const e = await ennakko(s, k.id);
     expect(onMuistutettava(e, c(125500), '2026-04-01')).toBe(true);
     expect(onMuistutettava(e, c(125500), '2026-03-10')).toBe(false);
+  });
+});
+
+describe('vähennysrivin alv-koodi seuraa ennakkoa', () => {
+  const loppulasku = (s: Storage, kumppani: number, rivit: TositeRivi[]) =>
+    tallennaMyyntilasku(s, { pvm: '2026-06-01', kumppani, rivit }, env);
+
+  it('koodiksi annettu 0 korvataan ennakon koodilla, joten ennakon vero peruuntuu', async () => {
+    const s = seed();
+    const k = await asiakas(s);
+    const e = await ennakko(s, k.id);
+    const l = await loppulasku(s, k.id, [
+      rivi(3000),
+      { ...vahennys(e.id), alvKoodi: AlvKoodi.EIALV },
+    ]);
+    // (3000 − 1000) × 25,5 % = 510 €
+    expect(l.viennit.find((v) => v.tili === 2939)?.kredit).toBe(51000);
+    expect(l.rivit?.[1]).toMatchObject({ alvKoodi: AlvKoodi.MYYNNIT_NETTO, ennakkoTosite: e.id });
+    expect(await haeAvoimetEnnakot(s, k.id)).toEqual([]);
+  });
+
+  it('kahden koodin ennakosta vähennetään koodeittain; vieras koodi hylätään', async () => {
+    const s = seed();
+    const k = await asiakas(s);
+    const e = await ennakko(s, k.id, {
+      rivit: [
+        rivi(1000, { alvKoodi: AlvKoodi.EIALV, alvProsentti: 0 }),
+        rivi(500, { alvKoodi: AlvKoodi.RAKENNUSPALVELU_MYYNTI, alvProsentti: 0 }),
+      ],
+    });
+    expect(
+      (await haeAvoimetEnnakot(s, k.id)).map(({ alvKoodi, avoin }) => ({ alvKoodi, avoin })),
+    ).toEqual([
+      { alvKoodi: AlvKoodi.EIALV, avoin: 100000 },
+      { alvKoodi: AlvKoodi.RAKENNUSPALVELU_MYYNTI, avoin: 50000 },
+    ]);
+    const vah = (alvKoodi: number, netto: number) => ({
+      ...vahennys(e.id, netto),
+      alvKoodi,
+      alvProsentti: 0,
+    });
+    for (const rikkova of [
+      vah(AlvKoodi.MYYNNIT_NETTO, -100),
+      vah(AlvKoodi.RAKENNUSPALVELU_MYYNTI, -600),
+    ])
+      await expect(loppulasku(s, k.id, [rivi(3000), rikkova])).rejects.toMatchObject({
+        code: 'EIENNAKKOA',
+      });
+    await loppulasku(s, k.id, [rivi(3000), vah(AlvKoodi.RAKENNUSPALVELU_MYYNTI, -500)]);
+    expect((await haeAvoimetEnnakot(s, k.id)).map((a) => a.alvKoodi)).toEqual([AlvKoodi.EIALV]);
+  });
+
+  describe('vanha vähennysrivi, jonka koodia ei ole ennakolla', () => {
+    /** Ennakko, jolla on kaksi 100 €:n riviä 0 %:n kannalla eri koodein. */
+    const kahdenKoodinEnnakko = (s: Storage, kumppani: number) =>
+      ennakko(s, kumppani, {
+        rivit: [
+          rivi(100, { alvKoodi: AlvKoodi.EIALV, alvProsentti: 0 }),
+          rivi(100, { alvKoodi: AlvKoodi.RAKENNUSPALVELU_MYYNTI, alvProsentti: 0 }),
+        ],
+      });
+    /** Ennen tarkistuksia tallennettu loppulasku: suoraan varastoon, koodia ei korjata. */
+    const vanhaLoppulasku = (s: Storage, kumppani: number, rivit: TositeRivi[]) =>
+      s.saveTosite(
+        {
+          pvm: '2026-06-01',
+          tyyppi: TositeTyyppi.MYYNTILASKU,
+          tila: TositeTila.KIRJANPIDOSSA,
+          sarja: '',
+          tunniste: 90,
+          kumppani,
+          rivit: [rivi(1000), ...rivit],
+          viennit: [],
+        },
+        env,
+      );
+    const vieras = (id: number, netto: number): TositeRivi => ({
+      ...vahennys(id, netto),
+      alvKoodi: AlvKoodi.MYYNNIT_NETTO,
+      alvProsentti: 0,
+    });
+    const avoimet = async (s: Storage, kumppani: number) =>
+      (await haeAvoimetEnnakot(s, kumppani)).map(({ alvKoodi, avoin }) => ({ alvKoodi, avoin }));
+
+    it('koko ennakon vähentänyt rivi kuluttaa kannan kaikki ryhmät', async () => {
+      const s = seed();
+      const k = await asiakas(s);
+      const e = await kahdenKoodinEnnakko(s, k.id);
+      await vanhaLoppulasku(s, k.id, [vieras(e.id, -200)]);
+      expect(await avoimet(s, k.id)).toEqual([]);
+    });
+
+    it('osa vähennyksestä täyttää ryhmät järjestyksessä, kunkin enintään nettoonsa', async () => {
+      const s = seed();
+      const k = await asiakas(s);
+      const e = await kahdenKoodinEnnakko(s, k.id);
+      await vanhaLoppulasku(s, k.id, [vieras(e.id, -150)]);
+      expect(await avoimet(s, k.id)).toEqual([
+        { alvKoodi: AlvKoodi.RAKENNUSPALVELU_MYYNTI, avoin: 5000 },
+      ]);
+    });
+
+    it('oikealla koodilla vähennetty osuus otetaan huomioon ennen jakoa', async () => {
+      const s = seed();
+      const k = await asiakas(s);
+      const e = await kahdenKoodinEnnakko(s, k.id);
+      await vanhaLoppulasku(s, k.id, [
+        vieras(e.id, -120),
+        { ...vieras(e.id, -70), alvKoodi: AlvKoodi.EIALV },
+      ]);
+      // 70 € ensimmäisestä koodilla; 120 €: 30 € ensimmäiseen, 90 € toiseen.
+      expect(await avoimet(s, k.id)).toEqual([
+        { alvKoodi: AlvKoodi.RAKENNUSPALVELU_MYYNTI, avoin: 1000 },
+      ]);
+    });
   });
 });

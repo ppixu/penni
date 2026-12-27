@@ -527,7 +527,13 @@ export function laskuVirheViesti(e: unknown): string {
       case 'EIALVTILIA':
         return 'ALV-tili puuttuu tilikartasta';
       case 'EIHYVITETTAVAA':
-        return 'Laskua ei voi hyvittää (ei erää)';
+        return e.message;
+      case 'MUUTTUNUT':
+        return e.message;
+      case 'EPAKELPO_SYOTE':
+        return e.message;
+      case 'JOHYVITETTY':
+        return 'Lasku on jo hyvitetty';
       case 'ENNAKKOLASKU':
         return 'Ennakkolaskusta ei voi tehdä hyvityslaskua — hyvitä ennakko loppulaskulla';
       case 'EIKUMPPANIA':
@@ -557,7 +563,7 @@ export function laskuVirheViesti(e: unknown): string {
       case 'EIKUUKAUSIA':
         return 'Toistovälin on oltava vähintään yksi kuukausi';
       case 'EITOISTOPVM':
-        return 'Toiston päivät ovat virheelliset (päättymispäivä ei voi olla ennen ensimmäistä laskua)';
+        return 'Toiston päivät ovat virheelliset (päättymispäivä ei voi olla ennen ensimmäistä laskua, eikä ensimmäinen lasku yli 60 laskutuskertaa menneisyydessä)';
       case 'TUNTEMATON':
         return 'Odottamaton virhe';
       case 'EITILIA':
@@ -1218,6 +1224,8 @@ export function alvVirheViesti(e: unknown): string {
         return 'Päivälle ei ole tilikautta';
       case 'EITOSITETTA':
         return 'Tositetta ei löydy';
+      case 'EPAKELPO_SYOTE':
+        return e.message;
       default:
         return `Toiminto epäonnistui (${e.code})`;
     }
@@ -1396,6 +1404,8 @@ export function tilinpaatosVirheViesti(e: unknown): string {
         return 'Tilikautta ei löytynyt.';
       case 'EIRAPORTTIA':
         return 'Tilinpäätöskaavaa ei löytynyt.';
+      case 'EPAKELPO_SYOTE':
+        return e.message;
       default:
         return `Toiminto epäonnistui (${e.code}).`;
     }

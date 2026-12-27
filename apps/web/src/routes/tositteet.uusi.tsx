@@ -13,7 +13,11 @@ import { oletusPankkitili } from '@/editori/oletusPankkitili';
 import { onTyhjaRivi } from '@/editori/reducer';
 import { tositeEditorille } from '@/editori/tositeEditorille';
 import type { TositeEditoriTila } from '@/editori/types';
-import { tallennusVirhe, useTositeTallennus } from '@/editori/useTositeTallennus';
+import {
+  onMuuttunutMuualla,
+  tallennusVirhe,
+  useTositeTallennus,
+} from '@/editori/useTositeTallennus';
 import { KuitinLukuIlmoitus } from '@/kuitit/KuitinLukuIlmoitus';
 import { kuittiTaytto } from '@/kuitit/kuittiTaytto';
 import { useKuitinLuku } from '@/kuitit/useKuitinLuku';
@@ -22,6 +26,7 @@ import { LiitePaneeli } from '@/liitteet/LiitePaneeli';
 import { type LadattavaLiite, LiitteidenLataus } from '@/liitteet/LiitteidenLataus';
 import { avaaLiiteErikseen } from '@/liitteet/avaaLiite';
 import { laskeSha } from '@/liitteet/laskeSha';
+import { vahvistaLiitteenPoisto } from '@/liitteet/vahvistaPoisto';
 import { TallennuksenTila } from '@/tallennus/TallennuksenTila';
 import { useAutomaattinenTallennus } from '@/tallennus/useAutomaattinenTallennus';
 import { useTallentamatonVaroitus } from '@/tallentamaton/useTallentamatonVaroitus';
@@ -188,6 +193,7 @@ function UusiTositeLomake({
     vertailuun: tositeVertailuun,
     este: tallennus.este,
     kuvaaVirhe: tallennusVirhe,
+    onLopullinen: onMuuttunutMuualla,
   });
   const varoitus = useTallentamatonVaroitus(auto.onkoMenossaHukkaan);
 
@@ -285,6 +291,7 @@ function UusiTositeLomake({
   }
 
   async function poistaLiite(liiteId: number) {
+    if (!vahvistaLiitteenPoisto(liitteet, liiteId)) return;
     setLiiteVirhe(null);
     if (liiteId === luettava.current) {
       luku.peru();

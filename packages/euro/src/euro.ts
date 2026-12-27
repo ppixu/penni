@@ -30,7 +30,8 @@ export const Euro = {
   /**
    * Parse a money string. Comma or dot decimal; internal whitespace ignored;
    * optional single leading +/-; >2 decimals rounded half away from zero;
-   * empty -> 0; otherwise throws EuroParseError.
+   * empty -> 0; otherwise throws EuroParseError. An amount whose cents cannot be represented
+   * exactly (beyond Number.MAX_SAFE_INTEGER) is an error too, never silently rounded.
    */
   fromString(s: string): Cents {
     let t = s.trim();
@@ -47,7 +48,9 @@ export const Euro = {
     const whole = (intPart === '' ? 0 : Number.parseInt(intPart, 10)) * 100;
     let fracCents = Number.parseInt(fracPart.slice(0, 2).padEnd(2, '0'), 10);
     if (fracPart.length > 2 && fracPart.charCodeAt(2) >= 53 /* '5' */) fracCents += 1;
-    return (sign * (whole + fracCents) || 0) as Cents;
+    const cents = whole + fracCents;
+    if (!Number.isSafeInteger(cents)) throw new EuroParseError(s);
+    return (sign * cents || 0) as Cents;
   },
 
   add(x: Cents, y: Cents): Cents {

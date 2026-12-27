@@ -32,6 +32,11 @@ export function tallennusVirhe(e: unknown): string {
   return 'Tallennus epäonnistui.';
 }
 
+/** Tosite kirjattiin, poistettiin tai lukittiin muualla: saman lomakkeen uusi tallennus ei auta. */
+export function onMuuttunutMuualla(e: unknown): boolean {
+  return e instanceof ResourceError && e.code === 'MUUTTUNUT';
+}
+
 /**
  * Tallennetun tositteen päivityssyöte: editorin kentät (päivä, tyyppi, sarja, otsikko, viennit)
  * tallennetun päälle, muut kentät (kumppani, viite, eräpäivä…) ja tila säilyvät. Tunniste jää

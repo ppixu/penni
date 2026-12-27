@@ -1,6 +1,7 @@
 import { tositteenAlkupera } from '../alv/alkupera.js';
 import { normalisoiMerkkaukset } from '../kohdennukset/kohdennus.js';
-import type { LiiteMeta, UusiLiite } from '../liitteet/liite.js';
+import type { Liite, LiiteMeta, UusiLiite } from '../liitteet/liite.js';
+import { liitteenTarkiste } from '../liitteet/tiiviste.js';
 import { etsiKumppaniNimella } from '../partners/kumppaninTunnistus.js';
 import { tarkasta, voiValmistua } from '../validation/tarkasta.js';
 import { TositeTila, onKirjanpidossa } from '../vouchers/enums.js';
@@ -8,12 +9,17 @@ import type { IsoDate, Tosite, TositeRivi, TositeVienti } from '../vouchers/type
 import { rakennaValidointiKonteksti } from './context.js';
 import { pitaakoNumeroUusiksi, tilikausiPaivalle } from './numbering.js';
 import {
+  type AuditCtx,
   type ListattuTosite,
   type ResourceEnv,
   ResourceError,
   type Storage,
   type StoredTosite,
+  type TallennusValinnat,
+  type Tilikausi,
   type TositeFilter,
+  type TositteenLokero,
+  type TunnisteVaraus,
 } from './storage.js';
 
 /** Kauden lukituksen rajapäivä (TilitPaatetty) tai null (mirroring context.ts). */
@@ -36,6 +42,36 @@ function tarkistaEiLukittu(vanha: StoredTosite | null, lukitusraja: IsoDate | nu
   if (osuuLukkoon) {
     throw new ResourceError('PVMLUKITTU', 'Tosite osuu lukittuun tilikauteen');
   }
+}
+
+/**
+ * Tallennus ei ota kirjattua tositetta pois kirjanpidosta eikä palauta poistettua. Sellainen syöte
+ * tulee vanhentuneesta näkymästä (toinen ikkuna ehti kirjata tai poistaa), ja se jättäisi
+ * numerosarjaan aukon. Tila vaihdetaan muutaTositteenTila-kutsulla.
+ */
+function tarkistaEiVanhentunut(vanha: StoredTosite | null, tila: number): void {
+  if (vanha === null) return;
+  if (vanha.tila === TositeTila.POISTETTU && tila !== TositeTila.POISTETTU)
+    throw new ResourceError('MUUTTUNUT', 'Tosite on poistettu, joten muutoksia ei voi tallentaa.');
+  if (onKirjanpidossa(vanha.tila) && !onKirjanpidossa(tila))
+    throw new ResourceError(
+      'MUUTTUNUT',
+      'Tosite on jo kirjattu, joten sitä ei voi tallentaa luonnoksena. Avaa tosite uudelleen.',
+    );
+}
+
+/** Numeroinnin ja lukituksen kannalta olennaiset kentät — näitä verrataan kirjoitettaessa. */
+function lokero(t: StoredTosite | null): TositteenLokero | null {
+  return t && { tila: t.tila, tunniste: t.tunniste, pvm: t.pvm, sarja: t.sarja };
+}
+
+/** Lokirivin aika ja tekijä pyynnön ympäristöstä. */
+function auditTiedot(env: ResourceEnv): AuditCtx {
+  return {
+    aika: env.aika,
+    ...(env.userId !== undefined ? { userId: env.userId } : {}),
+    ...(env.lahde !== undefined ? { lahde: env.lahde } : {}),
+  };
 }
 
 /** Merkkauslista kanoniseen muotoon (nouseva, uniikki; tyhjä => avain pois). Ilman avainta palauttaa
@@ -77,45 +113,58 @@ export async function listaaTositteet(
 export type TositeSyote = Omit<Tosite, 'tila' | 'tunniste'> & {
   id?: number;
   tila?: number;
+  /** Ohitetaan: numeron antaa aina moottori (tuonti kirjoittaa numerot suoraan saveTositteella). */
   tunniste?: number;
 };
+
+/** Numeron varaus lokerosta (tilikausi, sarja), johon päivä osuu; ilman tilikautta EITILIKAUTTA. */
+function tunnisteVaraus(
+  kaudet: readonly Tilikausi[],
+  pvm: IsoDate,
+  sarja: string,
+  mieluiten: number | undefined,
+): TunnisteVaraus {
+  const kausi = tilikausiPaivalle(kaudet, pvm);
+  if (!kausi) throw new ResourceError('EITILIKAUTTA', `Päivälle ${pvm} ei ole avointa tilikautta`);
+  return {
+    alkaa: kausi.alkaa,
+    loppuu: kausi.loppuu,
+    sarja: sarja === '' ? null : sarja,
+    ...(mieluiten ? { mieluiten } : {}),
+  };
+}
 
 export async function tallennaTosite(
   storage: Storage,
   syote: TositeSyote,
   env: ResourceEnv,
+  valinnat: Pick<TallennusValinnat, 'laskunumero' | 'kertaHyvitys'> = {},
 ): Promise<StoredTosite> {
   const tila = syote.tila ?? TositeTila.KIRJANPIDOSSA;
   const sarja = syote.sarja ?? '';
   const kaudet = await storage.getTilikaudet();
   const vanha = syote.id !== undefined ? await storage.getTosite(syote.id) : null;
-  tarkistaEiLukittu(vanha, await haeLukitusraja(storage));
+  const lukitusraja = await haeLukitusraja(storage);
+  tarkistaEiLukittu(vanha, lukitusraja);
+  tarkistaEiVanhentunut(vanha, tila);
 
-  // Numbering policy (unifies tositeroute.cpp:212-234).
-  // Päivitys ilman tunnistetta säilyttää tallennetun numeron — muuten numerointiin jäisi aukko.
-  let tunniste = syote.tunniste ?? vanha?.tunniste ?? 0;
-  if (syote.id !== undefined && tunniste) {
-    if (
-      !vanha ||
-      pitaakoNumeroUusiksi({
-        vanhaPvm: vanha.pvm,
-        vanhaSarja: vanha.sarja,
-        uusiPvm: syote.pvm,
-        uusiSarja: sarja,
-        kaudet,
-      })
-    ) {
-      tunniste = 0;
-    }
-  }
-  if (!onKirjanpidossa(tila)) tunniste = 0;
-  if (!tunniste && onKirjanpidossa(tila)) {
-    const kausi = tilikausiPaivalle(kaudet, syote.pvm);
-    if (!kausi)
-      throw new ResourceError('EITILIKAUTTA', `Päivälle ${syote.pvm} ei ole avointa tilikautta`);
-    tunniste =
-      (await storage.maxTunniste(kausi.alkaa, kausi.loppuu, sarja === '' ? null : sarja)) + 1;
-  }
+  // Numerointi (tositeroute.cpp:212-234): kirjattu tosite pitää numeronsa samassa lokerossa, muuten
+  // numero varataan vasta tallennuksen transaktiossa. Syötteen numeroa ei koskaan käytetä.
+  const samaLokero =
+    vanha !== null &&
+    !pitaakoNumeroUusiksi({
+      vanhaPvm: vanha.pvm,
+      vanhaSarja: vanha.sarja,
+      uusiPvm: syote.pvm,
+      uusiSarja: sarja,
+      kaudet,
+    });
+  const vanhaTunniste = samaLokero ? vanha.tunniste : 0;
+  const kirjataan = onKirjanpidossa(tila);
+  const sailyy = vanha !== null && onKirjanpidossa(vanha.tila) && vanhaTunniste > 0;
+  const tunniste = kirjataan && sailyy ? vanhaTunniste : 0;
+  const varaus =
+    kirjataan && !sailyy ? tunnisteVaraus(kaudet, syote.pvm, sarja, vanhaTunniste) : undefined;
 
   // Listan johdetut kentät (ListattuTosite: liitemäärä, alkuperä) eivät kuulu tositteeseen — pudota, jos listattu
   // rivi tallennetaan sellaisenaan takaisin (InProcessClient välittää olion koskemattomana).
@@ -140,15 +189,19 @@ export async function tallennaTosite(
   if (rikkeet.some((r) => r.code === 'PVMLUKITTU')) {
     throw new ResourceError('PVMLUKITTU', 'Tosite osuu lukittuun tilikauteen');
   }
+  // Epätarkkaa summaa (esim. Infinity) ei voi tallentaa luonnokseenkaan: se muuttuisi kannassa.
+  if (rikkeet.some((r) => r.code === 'SUMMAVIRHE')) {
+    throw new ResourceError('EIVALMISTU', 'Tositteen summa on virheellinen: SUMMAVIRHE');
+  }
   if (onKirjanpidossa(tila) && !voiValmistua(rikkeet)) {
     const estavat = rikkeet.filter((r) => r.severity === 'block').map((r) => r.code);
     throw new ResourceError('EIVALMISTU', `Tositetta ei voi kirjata: ${estavat.join(', ')}`);
   }
 
-  return storage.saveTosite(voucher, {
-    aika: env.aika,
-    ...(env.userId !== undefined ? { userId: env.userId } : {}),
-    ...(env.lahde !== undefined ? { lahde: env.lahde } : {}),
+  return storage.saveTosite(voucher, auditTiedot(env), {
+    ...valinnat,
+    odotettu: { tosite: lokero(vanha), lukitusraja },
+    ...(varaus ? { tunniste: varaus } : {}),
   });
 }
 
@@ -160,21 +213,15 @@ export async function muutaTositteenTila(
 ): Promise<StoredTosite> {
   const vanha = await storage.getTosite(id);
   if (!vanha) throw new ResourceError('EITOSITETTA', `Tositetta ${id} ei ole`);
-  tarkistaEiLukittu(vanha, await haeLukitusraja(storage));
+  const lukitusraja = await haeLukitusraja(storage);
+  tarkistaEiLukittu(vanha, lukitusraja);
 
-  let tunniste = vanha.tunniste;
-  if (!tunniste && onKirjanpidossa(tila)) {
-    const kaudet = await storage.getTilikaudet();
-    const kausi = tilikausiPaivalle(kaudet, vanha.pvm);
-    if (!kausi)
-      throw new ResourceError('EITILIKAUTTA', `Päivälle ${vanha.pvm} ei ole avointa tilikautta`);
-    tunniste =
-      (await storage.maxTunniste(
-        kausi.alkaa,
-        kausi.loppuu,
-        vanha.sarja === '' ? null : vanha.sarja,
-      )) + 1;
-  }
+  // Kirjanpidossa oleva pitää numeronsa. Kirjanpidosta välillä pois otetun numero on voitu antaa
+  // jo toiselle, joten se varataan uudelleen (sama numero, jos se on yhä vapaa).
+  const tunniste =
+    onKirjanpidossa(tila) && !(onKirjanpidossa(vanha.tila) && vanha.tunniste > 0)
+      ? tunnisteVaraus(await storage.getTilikaudet(), vanha.pvm, vanha.sarja, vanha.tunniste)
+      : vanha.tunniste;
 
   // Re-validate against the stored voucher before finalizing.
   if (onKirjanpidossa(tila)) {
@@ -188,30 +235,28 @@ export async function muutaTositteenTila(
     }
   }
 
-  const audit = {
-    aika: env.aika,
-    ...(env.userId !== undefined ? { userId: env.userId } : {}),
-    ...(env.lahde !== undefined ? { lahde: env.lahde } : {}),
-  };
-  return storage.patchTositeTila(id, tila, tunniste, audit, { tila });
+  return storage.patchTositeTila(
+    id,
+    tila,
+    tunniste,
+    auditTiedot(env),
+    { tila },
+    { tosite: lokero(vanha), lukitusraja },
+  );
 }
 
 export async function poistaTosite(storage: Storage, id: number, env: ResourceEnv): Promise<void> {
   const vanha = await storage.getTosite(id);
   if (!vanha) throw new ResourceError('EITOSITETTA', `Tositetta ${id} ei ole`);
-  tarkistaEiLukittu(vanha, await haeLukitusraja(storage));
-  const audit = {
-    aika: env.aika,
-    ...(env.userId !== undefined ? { userId: env.userId } : {}),
-    ...(env.lahde !== undefined ? { lahde: env.lahde } : {}),
-  };
-  await storage.softDeleteTosite(id, audit);
+  const lukitusraja = await haeLukitusraja(storage);
+  tarkistaEiLukittu(vanha, lukitusraja);
+  await storage.softDeleteTosite(id, auditTiedot(env), { tosite: lokero(vanha), lukitusraja });
 }
 
 /**
  * Liittää uuden liitteen (kuitti, lasku) tositteelle kirjattuna muutoksena — agenttirajapinnan
- * (CLI) polku. Sovelluksen oma liitelataus käyttää suoraa tallennaLiite-kutsua; tämä lisää sen
- * päälle kaksi sääntöä:
+ * (CLI) polku. Sovelluksen oma liitelataus käyttää tallennaLiite-kutsua, jossa on sama
+ * lukitustarkistus ja lokimerkintä; tämä on vain-lisäävä ja tarkistaa myös tositteen tilan:
  *
  * - Liitteen saa vain LUONNOKSELLE (tila 50) tai kirjatulle (tila >= 100) tositteelle, ja
  *   kirjatulle vain, jos se ei osu lukittuun kauteen (sama sääntö kuin poistossa/muokkauksessa:
@@ -240,16 +285,83 @@ export async function lisaaLiite(
   tarkistaEiLukittu(tosite, await haeLukitusraja(storage));
 
   const { id: _id, roolinimi: _rooli, ...uusi } = liite;
-  const meta = await storage.saveLiite(uusi);
-  const audit = {
-    aika: env.aika,
-    ...(env.userId !== undefined ? { userId: env.userId } : {}),
-    ...(env.lahde !== undefined ? { lahde: env.lahde } : {}),
-  };
-  await storage.patchTositeTila(tosite.id, tosite.tila, tosite.tunniste, audit, {
-    liite: { id: meta.id, nimi: meta.nimi, tyyppi: meta.tyyppi, sha: meta.sha ?? null },
-  });
+  const meta = await storage.saveLiite(await tarkisteella(uusi));
+  await kirjaaLiiteloki(storage, tosite, env, { liite: lokinLiite(meta, meta.sha) });
   return meta;
+}
+
+/** Korvaa kutsujan ilmoittaman tarkisteen tavuista lasketulla. */
+async function tarkisteella(liite: UusiLiite): Promise<UusiLiite> {
+  const { sha: _ilmoitettu, ...muut } = liite;
+  const sha = await liitteenTarkiste(liite.data);
+  return sha === undefined ? muut : { ...muut, sha };
+}
+
+/** Liitteen tiedot lokirivillä (ei tavuja). `sha` on aina moottorin laskema, muuten null. */
+function lokinLiite(l: LiiteMeta, sha: string | undefined) {
+  return { id: l.id, nimi: l.nimi, tyyppi: l.tyyppi, sha: sha ?? null };
+}
+
+/** Kannasta poistuvan liitteen lokitiedot: tarkiste sen tavuista, ei tallennetusta kentästä. */
+async function poistuvanTiedot(l: Liite) {
+  return lokinLiite(l, await liitteenTarkiste(l.data));
+}
+
+/** Liitemuutos tositteen lokiin. Vain lokirivi: tositetta ei kirjoiteta, jottei samaan aikaan
+ *  kirjattu tosite palaisi aiempaan tilaansa. */
+async function kirjaaLiiteloki(
+  storage: Storage,
+  tosite: StoredTosite,
+  env: ResourceEnv,
+  data: unknown,
+): Promise<void> {
+  await storage.tuoLoki([{ ...auditTiedot(env), tosite: tosite.id, tila: tosite.tila, data }]);
+}
+
+/**
+ * Sovelluksen liitelataus: uusi liite, tai id:llä / roolinimellä olemassa olevan korvaus. Lukitun
+ * kauden kirjatun tositteen aineisto on lopullinen (PVMLUKITTU) — myös silloin, kun annettu id
+ * kuuluu toisen, lukitun tositteen liitteelle. Muutos jää tositelokiin; korvatun liitteen tiedot
+ * ovat lokirivin kentässä `korvattuLiite`.
+ */
+export async function tallennaLiite(
+  storage: Storage,
+  liite: UusiLiite,
+  env: ResourceEnv,
+): Promise<LiiteMeta> {
+  const lukitusraja = await haeLukitusraja(storage);
+  const tosite = await storage.getTosite(liite.tosite);
+  tarkistaEiLukittu(tosite, lukitusraja);
+
+  const korvattavanId =
+    liite.id ??
+    (liite.roolinimi
+      ? (await storage.getLiitteet(liite.tosite)).find((l) => l.roolinimi === liite.roolinimi)?.id
+      : undefined);
+  const korvattava = korvattavanId !== undefined ? await storage.getLiite(korvattavanId) : null;
+  const siirto = korvattava !== null && korvattava.tosite !== liite.tosite;
+  const lahto = siirto ? await storage.getTosite(korvattava.tosite) : null;
+  tarkistaEiLukittu(lahto, lukitusraja);
+  const poistuva = korvattava ? await poistuvanTiedot(korvattava) : undefined;
+
+  const meta = await storage.saveLiite(await tarkisteella(liite));
+  if (lahto) await kirjaaLiiteloki(storage, lahto, env, { poistettuLiite: poistuva });
+  if (tosite)
+    await kirjaaLiiteloki(storage, tosite, env, {
+      liite: lokinLiite(meta, meta.sha),
+      ...(poistuva && !siirto ? { korvattuLiite: poistuva } : {}),
+    });
+  return meta;
+}
+
+/** Poistaa liitteen: lukitun kauden kirjatulta tositteelta ei (PVMLUKITTU); poisto jää lokiin. */
+export async function poistaLiite(storage: Storage, id: number, env: ResourceEnv): Promise<void> {
+  const liite = await storage.getLiite(id);
+  const tosite = liite ? await storage.getTosite(liite.tosite) : null;
+  tarkistaEiLukittu(tosite, await haeLukitusraja(storage));
+  await storage.deleteLiite(id);
+  if (liite && tosite)
+    await kirjaaLiiteloki(storage, tosite, env, { poistettuLiite: await poistuvanTiedot(liite) });
 }
 
 export async function listaaViennit(

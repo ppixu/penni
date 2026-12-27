@@ -12,7 +12,7 @@ import type { IsoDate, TositeRivi } from '../vouchers/types.js';
 import { kirjaaLaskuluonnos } from './laskuluonnosResource.js';
 import { tallennaMyyntilasku } from './myyntilaskuResource.js';
 import type { Storage, StoredTosite } from './storage.js';
-import { luoErantyneetToistot, luoToistoLaskusta } from './toistoResource.js';
+import { luoErantyneetToistot, luoToistoLaskusta, tallennaToisto } from './toistoResource.js';
 import { poistaTosite } from './tositeResource.js';
 
 const env = { aika: '2026-06-01T00:00:00.000Z' };
@@ -508,6 +508,48 @@ describe('luoToistoLaskusta: rivitön lähde ja päivät', () => {
       env,
     );
     expect(sama).toMatchObject({ seuraava: '2026-05-01', loppuu: '2026-05-01' });
+  });
+});
+
+describe('liian vanha aloituspäivä', () => {
+  it('luonti ja tallennus hylätään, kun laskuja erääntyisi heti yli 60', async () => {
+    const s = seed();
+    const lasku = await tallennaMyyntilasku(s, { pvm: '2026-01-31', rivit: [rivi] }, env);
+    for (const seuraava of ['0001-01-01', '2021-05-01'])
+      await expect(
+        luoToistoLaskusta(s, { tosite: lasku.id, kuukausia: 1, seuraava }, env),
+        seuraava,
+      ).rejects.toMatchObject({ code: 'EITOISTOPVM' });
+    const t = await luoToistoLaskusta(
+      s,
+      { tosite: lasku.id, kuukausia: 1, seuraava: '2021-07-01' },
+      env,
+    );
+    for (const muutos of [
+      { seuraava: '0001-01-01' },
+      { seuraava: '2026-02-30' },
+      { seuraava: '2026-05-01', loppuu: '2026-04-31' },
+    ])
+      await expect(tallennaToisto(s, { ...t, ...muutos }, env)).rejects.toMatchObject({
+        code: 'EITOISTOPVM',
+      });
+    expect(await haeToisto(s, t.id)).toEqual(t);
+    // Harva väli ja päättynyt tai keskeytetty toisto eivät tuota laskuvyöryä.
+    await tallennaToisto(s, { ...t, kuukausia: 12, seuraava: '2000-01-01' }, env);
+    await tallennaToisto(s, { ...t, seuraava: '2000-01-01', loppuu: '2000-06-01' }, env);
+    await tallennaToisto(s, { ...t, seuraava: '2000-01-01', aktiivinen: false }, env);
+  });
+
+  it('kirjassa jo oleva vanha toisto ei luo yhtään luonnosta, muut luodaan', async () => {
+    const s = seed();
+    const vanha = await toisto(s, { seuraava: '0001-01-01' });
+    const ehja = await toisto(s, { seuraava: '2026-03-01' });
+    const tulos = await luoErantyneetToistot(s, '2026-03-05', env);
+    expect(tulos.luodut).toHaveLength(1);
+    expect(tulos.epaonnistuneet).toEqual([{ toisto: vanha.id, virhe: 'EITOISTOPVM' }]);
+    expect(await toistonLuonnokset(s, vanha.id)).toEqual([]);
+    expect(await toistonLuonnokset(s, ehja.id)).toHaveLength(1);
+    expect(await haeToisto(s, vanha.id)).toMatchObject({ seuraava: '0001-01-01' });
   });
 });
 

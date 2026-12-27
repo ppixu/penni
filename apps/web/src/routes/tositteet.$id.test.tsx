@@ -160,9 +160,53 @@ describe('Tositenäyttö', () => {
     });
     await waitFor(() => expect(screen.getAllByText('kuitti.pdf')).toHaveLength(1));
     vi.spyOn(client, 'poistaLiite').mockRejectedValue(new Error('verkkovirhe'));
+    const vahvistus = vi.spyOn(window, 'confirm').mockReturnValue(true);
     await user.click(screen.getByRole('button', { name: 'Poista kuitti.pdf' }));
+    vahvistus.mockRestore();
     expect(await screen.findByRole('alert')).toHaveTextContent('Liitteen poisto epäonnistui.');
   });
+
+  /** Kirjattu myynti, jolla on yksi liite. */
+  async function luoLiitteellinen(c: KpClient) {
+    const t = await luoMyynti(c);
+    await c.tallennaLiite({
+      tosite: t.id,
+      nimi: 'kuitti.pdf',
+      tyyppi: 'application/pdf',
+      luotu: '2026-04-01T00:00:00.000Z',
+      data: new Uint8Array([1, 2, 3]),
+    });
+  }
+
+  it('liitteen poisto kysyy vahvistuksen', async () => {
+    const { user, client } = await renderRoute('/tositteet/1', {
+      seed: SEED,
+      arrange: luoLiitteellinen,
+    });
+    const poista = await screen.findByRole('button', { name: 'Poista kuitti.pdf' });
+    const vahvistus = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    await user.click(poista);
+    expect(vahvistus).toHaveBeenCalledWith(expect.stringContaining('kuitti.pdf'));
+    expect(await client.haeLiitteet(1)).toHaveLength(1);
+    vahvistus.mockReturnValue(true);
+    await user.click(poista);
+    await waitFor(async () => expect(await client.haeLiitteet(1)).toHaveLength(0));
+    vahvistus.mockRestore();
+  });
+
+  it('lukitun kauden tositteen liitteen voi avata, mutta ei poistaa eikä lisätä', async () => {
+    await renderRoute('/tositteet/1', {
+      seed: SEED,
+      arrange: async (c) => {
+        await luoLiitteellinen(c);
+        await c.paivitaAsetukset({ TilitPaatetty: '2026-04-30' });
+      },
+    });
+    expect(await screen.findByRole('button', { name: 'Avaa kuitti.pdf' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Poista kuitti.pdf' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Lisää liite')).not.toBeInTheDocument();
+  });
+
   it('liitteet listataan kerran, lisäys on pudotusalue', async () => {
     await renderRoute('/tositteet/1', {
       seed: SEED,

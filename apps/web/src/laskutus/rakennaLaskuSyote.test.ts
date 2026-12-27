@@ -1,7 +1,12 @@
 import { Maksutapa, type StoredTosite, nettoYhteensaCents } from '@penni/engine';
 import { Euro } from '@penni/euro';
 import { describe, expect, it } from 'vitest';
-import { alustaLaskuTila, alustaLaskuTilaLuonnoksesta, laskuReducer } from './laskuReducer.js';
+import {
+  type LomakeRivi,
+  alustaLaskuTila,
+  alustaLaskuTilaLuonnoksesta,
+  laskuReducer,
+} from './laskuReducer.js';
 import {
   laskuLomakeVirhe,
   luonnoksenSailytettavat,
@@ -127,6 +132,42 @@ describe('rakennaLaskuSyote', () => {
     const rivi = rakennaLaskuSyote(tila).rivit[0] ?? {};
     expect('kohdennus' in rivi).toBe(false);
     expect('merkkaukset' in rivi).toBe(false);
+  });
+
+  describe('rivin lukujen rajat (samat kuin palvelimella)', () => {
+    const rivilla = (muutos: Partial<LomakeRivi>) => {
+      let tila = laskuReducer(pohja(), { type: 'lisaaRivi' });
+      const avain = tila.rivit[1]?.avain ?? 0;
+      tila = laskuReducer(tila, {
+        type: 'setRivi',
+        avain,
+        muutos: { aNettoSnt: Euro.fromCents(1000), ...muutos },
+      });
+      return tila;
+    };
+
+    it.each([
+      [{ myyntiKpl: 1e12 }, /^Rivi 2: määrä/],
+      [{ myyntiKpl: Number.POSITIVE_INFINITY }, /^Rivi 2: määrä/],
+      [{ aNettoSnt: Euro.fromCents(200_000_000_000) }, /^Rivi 2: à-hinta/],
+      [{ alvProsentti: 101 }, /^Rivi 2: alv-prosentti/],
+      [{ lisat: { aleProsentti: 200 } }, /^Rivi 2: alennus/],
+      [{ lisat: { euroAlennus: 1e12 } }, /^Rivi 2: alennus/],
+    ])('%j estää tallennuksen ja kertoo rivin', (muutos, viesti) => {
+      const tila = rivilla(muutos);
+      expect(laskuLomakeVirhe(tila)).toMatch(viesti);
+      expect(() => rakennaLaskuSyote(tila)).toThrow(viesti);
+    });
+
+    it('rajalla oleva ja negatiivinen luku kelpaavat, eikä hinnaton rivi estä', () => {
+      for (const muutos of [
+        { myyntiKpl: 1_000_000_000 },
+        { aNettoSnt: Euro.fromCents(-100_000_000_000) },
+        { lisat: { aleProsentti: 100 } },
+        { aNettoSnt: Euro.fromCents(0), myyntiKpl: 1e12 },
+      ])
+        expect(laskuLomakeVirhe(rivilla(muutos))).toBeNull();
+    });
   });
 
   describe('laskutusjakso', () => {

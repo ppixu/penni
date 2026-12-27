@@ -1,5 +1,5 @@
 import { laskeViite, tarkistaViite } from '@penni/validator';
-import type { Toisto, UusiToisto } from '../laskutus/toisto.js';
+import type { Toisto } from '../laskutus/toisto.js';
 import type { Tuote, UusiTuote } from '../laskutus/tuote.js';
 import type { Vakioviite } from '../laskutus/vakioviite.js';
 import { ResourceError, type Storage } from './storage.js';
@@ -87,10 +87,6 @@ export async function poistaVakioviite(storage: Storage, viite: string): Promise
 
 export async function haeToistot(storage: Storage): Promise<Toisto[]> {
   return storage.getToistot();
-}
-
-export async function tallennaToisto(storage: Storage, toisto: UusiToisto): Promise<Toisto> {
-  return storage.saveToisto(toisto);
 }
 
 export async function poistaToisto(storage: Storage, id: number): Promise<void> {

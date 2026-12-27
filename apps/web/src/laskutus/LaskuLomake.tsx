@@ -17,7 +17,7 @@ import { useTallentamatonVaroitus } from '@/tallentamaton/useTallentamatonVaroit
 import { laskuVertailuun } from '@/tallentamaton/vertailu';
 import { Maksutapa, type StoredTosite, laskuSummat, tiliAsetuksesta } from '@penni/engine';
 import { muotoileEuro } from '@penni/euro';
-import { useMemo, useReducer, useState } from 'react';
+import { useEffect, useMemo, useReducer, useState } from 'react';
 import { KumppaniDialog } from './KumppaniDialog.js';
 import { KumppaniValitsin } from './KumppaniValitsin.js';
 import { LaskuriviTaulukko } from './LaskuriviTaulukko.js';
@@ -27,6 +27,7 @@ import {
   alustaLaskuTila,
   alustaLaskuTilaLuonnoksesta,
   laskuReducer,
+  valittavatEnnakot,
 } from './laskuReducer.js';
 import {
   laskuLomakeVirhe,
@@ -140,6 +141,17 @@ export function LaskuLomake({
   const { onkoLikainen, asetaPohja } = useMuutosseuranta(seurattava, lomakeVertailuun);
   const varoitus = useTallentamatonVaroitus(onkoLikainen);
 
+  // Vanhan luonnoksen vähennysrivillä voi olla muu alv-koodi kuin ennakolla. Se korjataan, kun
+  // ennakot on ladattu; pelkkä korjaus ei tee luonnoksesta tallentamatonta.
+  useEffect(() => {
+    if (!avoimetEnnakot) return;
+    const korjaus = { type: 'korjaaVahennystenKoodit', avoimet: avoimetEnnakot } as const;
+    const korjattu = laskuReducer(tila, korjaus);
+    if (korjattu === tila) return;
+    if (!onkoLikainen()) asetaPohja({ tila: korjattu, vastaanottajat });
+    dispatch(korjaus);
+  }, [avoimetEnnakot, tila, vastaanottajat, onkoLikainen, asetaPohja]);
+
   const summat = useMemo(() => laskuSummat(tila.rivit.map(riviTositeRiviksi)), [tila.rivit]);
 
   // Estosäännöt (spec §3.3): ei summallista riviä TAI LASKU ilman asiakasta TAI kesken.
@@ -154,16 +166,8 @@ export function LaskuLomake({
   const asiakasPuuttuu = saatava && tila.kumppani === undefined;
   const erapvmPuuttuu = saatava && tila.erapvm === '';
   const onEnnakkolasku = tila.maksutapa === Maksutapa.ENNAKKOLASKU;
-  // "Hyvitä ennakko": vain muulla kuin ennakkolaskulla; asiakkaan avoimista ennakoista ne, joita
-  // ei vielä ole vähennetty tällä laskulla (yksi vähennysrivi per ennakko ja verokanta).
-  const valittavatEnnakot = onEnnakkolasku
-    ? []
-    : (avoimetEnnakot ?? []).filter(
-        (e) =>
-          !tila.rivit.some(
-            (r) => r.lisat?.ennakkoTosite === e.tosite && r.alvProsentti === e.alvProsentti,
-          ),
-      );
+  // "Hyvitä ennakko": vain muulla kuin ennakkolaskulla.
+  const hyvitettavat = onEnnakkolasku ? [] : valittavatEnnakot(tila, avoimetEnnakot ?? []);
   const lomakeVirhe = laskuLomakeVirhe(tila);
   const tyossa = tallentaa || tallentaaRyhmaa || kirjaamassa || poistaa;
   // Luonnos on keskeneräinen työ: se tarvitsee vain summallisen rivin ja kelvollisen jakson.
@@ -347,7 +351,7 @@ export function LaskuLomake({
           alvVelvollinen={tila.alvVelvollinen}
           ennakot={avoimetEnnakot ?? []}
           lisatoiminnot={
-            !ryhmalasku && valittavatEnnakot.length > 0 ? (
+            !ryhmalasku && hyvitettavat.length > 0 ? (
               <div className="relative">
                 <Button
                   variant="sec"
@@ -365,7 +369,7 @@ export function LaskuLomake({
                     aria-label="Avoimet ennakot"
                     className="absolute left-0 top-full z-10 mt-1 flex min-w-[320px] flex-col gap-1 rounded-[var(--radius-input)] border border-[var(--border-strong)] bg-[var(--surface)] p-2 shadow-md"
                   >
-                    {valittavatEnnakot.map((e) => (
+                    {hyvitettavat.map((e) => (
                       <li key={`${e.tosite}/${e.alvProsentti}`}>
                         <Button
                           variant="ghost"

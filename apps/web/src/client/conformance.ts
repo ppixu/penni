@@ -1,6 +1,7 @@
 import type { KpClient } from '@penni/asiakas';
 import { Euro } from '@penni/euro';
 import { describe, expect, it } from 'vitest';
+import { laskeSha } from '../liitteet/laskeSha.js';
 import { runLaskutusClientConformance } from './laskutusConformance.js';
 
 /** Seed shape shared by both client factories (mirrors the engine ConformanceSeed). */
@@ -339,6 +340,9 @@ export function runClientConformance(name: string, makeClient: MakeClient): void
       };
       const meta = await c.lisaaLiite(uusi);
       expect(meta).toMatchObject({ tosite: luonnos.id, nimi: 'kuitti.pdf' });
+      // Ilmoitettu sha ohitetaan; moottori laskee tarkisteen tavuista.
+      expect(meta.sha).toBe(await laskeSha(tavut));
+      expect((await c.haeLiite(meta.id))?.sha).toBe(meta.sha);
       expect((await c.haeLiite(meta.id))?.data).toEqual(tavut);
       expect((await c.haeTosite(luonnos.id))?.tila).toBe(50);
 
@@ -348,6 +352,25 @@ export function runClientConformance(name: string, makeClient: MakeClient): void
         code: 'PVMLUKITTU',
       });
       expect(await c.haeLiitteet(vanha.id)).toHaveLength(0);
+    });
+
+    it('lukitun kauden liitettä ei voi korvata eikä poistaa kummallakaan transportilla', async () => {
+      const c = await fresh();
+      const vanha = await c.luoTosite(tasapainoinen('2025-06-01', 5000));
+      const liite = {
+        tosite: vanha.id,
+        nimi: 'kuitti.pdf',
+        tyyppi: 'application/pdf',
+        luotu: '2026-06-01T00:00:00.000Z',
+        data: new Uint8Array([1, 2]),
+      };
+      const meta = await c.tallennaLiite(liite);
+      await c.paataTilikausi('2025-01-01');
+      const lukittu = { code: 'PVMLUKITTU' };
+      await expect(c.tallennaLiite({ ...liite, id: meta.id })).rejects.toMatchObject(lukittu);
+      await expect(c.tallennaLiite(liite)).rejects.toMatchObject(lukittu);
+      await expect(c.poistaLiite(meta.id)).rejects.toMatchObject(lukittu);
+      expect((await c.haeLiite(meta.id))?.data).toEqual(liite.data);
     });
 
     it('posts a sales invoice (three-leg, numbered, referenced) identically on both transports', async () => {

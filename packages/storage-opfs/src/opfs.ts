@@ -10,9 +10,11 @@ import type {
   Kumppani,
   Liite,
   LiiteMeta,
+  OdotettuTila,
   SaldoQuery,
   Storage,
   StoredTosite,
+  TallennusValinnat,
   Tili,
   TiliData,
   Tilikausi,
@@ -20,6 +22,7 @@ import type {
   Tosite,
   TositeFilter,
   TositeVienti,
+  TunnisteVaraus,
   Tuote,
   UusiKohdennus,
   UusiKumppani,
@@ -30,13 +33,7 @@ import type {
 } from '@penni/engine';
 import type { Cents } from '@penni/euro';
 import type { SqliteCoreSeed } from '@penni/storage-sqlite-core';
-
-interface Pyynto {
-  id: number;
-  metodi: string;
-  args: unknown[];
-}
-type Vastaus = { id: number; ok: true; arvo: unknown } | { id: number; ok: false; virhe: string };
+import { type Pyynto, type Vastaus, virheVastauksesta } from './viestit.js';
 
 /** OPFS-pohjainen Storage + close + nollaa (velhon uudelleensiemennys). */
 export interface OpfsStorage extends Storage {
@@ -61,7 +58,7 @@ export async function createOpfsStorage(
     if (!p) return;
     odottavat.delete(ev.data.id);
     if (ev.data.ok) p.resolve(ev.data.arvo);
-    else p.reject(new Error(ev.data.virhe));
+    else p.reject(virheVastauksesta(ev.data));
   });
 
   const kutsu = <T>(metodi: string, ...args: unknown[]): Promise<T> =>
@@ -78,11 +75,18 @@ export async function createOpfsStorage(
     listTositteet: (filter: TositeFilter) => kutsu<StoredTosite[]>('listTositteet', filter),
     listViennit: (filter: { alkupvm?: IsoDate; loppupvm?: IsoDate; tili?: number }) =>
       kutsu<TositeVienti[]>('listViennit', filter),
-    saveTosite: (t: Tosite & { id?: number }, audit: AuditCtx) =>
-      kutsu<StoredTosite>('saveTosite', t, audit),
-    patchTositeTila: (id: number, tila: number, tunniste: number, audit: AuditCtx, data: unknown) =>
-      kutsu<StoredTosite>('patchTositeTila', id, tila, tunniste, audit, data),
-    softDeleteTosite: (id: number, audit: AuditCtx) => kutsu<void>('softDeleteTosite', id, audit),
+    saveTosite: (t: Tosite & { id?: number }, audit: AuditCtx, valinnat?: TallennusValinnat) =>
+      kutsu<StoredTosite>('saveTosite', t, audit, valinnat),
+    patchTositeTila: (
+      id: number,
+      tila: number,
+      tunniste: number | TunnisteVaraus,
+      audit: AuditCtx,
+      data: unknown,
+      odotettu?: OdotettuTila,
+    ) => kutsu<StoredTosite>('patchTositeTila', id, tila, tunniste, audit, data, odotettu),
+    softDeleteTosite: (id: number, audit: AuditCtx, odotettu?: OdotettuTila) =>
+      kutsu<void>('softDeleteTosite', id, audit, odotettu),
     maxTunniste: (alkaa: IsoDate, loppuu: IsoDate, sarja: string | null) =>
       kutsu<number>('maxTunniste', alkaa, loppuu, sarja),
     querySaldot: async (q: SaldoQuery) => {

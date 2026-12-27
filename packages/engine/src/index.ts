@@ -1,6 +1,7 @@
 export * from './accounts/luonne.js';
 export * from './accounts/tili.js';
 export * from './liitteet/liite.js';
+export { sha256Heksa } from './liitteet/tiiviste.js';
 export * from './partners/kumppani.js';
 export * from './partners/kumppaninTunnistus.js';
 export * from './kohdennukset/kohdennus.js';
@@ -18,6 +19,7 @@ export * from './laskutus/paivat.js';
 export * from './validation/tarkasta.js';
 export * from './resources/storage.js';
 export * from './resources/numbering.js';
+export * from './resources/numerovaraus.js';
 export * from './resources/context.js';
 export * from './resources/tositeResource.js';
 export * from './resources/myyntilaskuResource.js';

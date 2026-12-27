@@ -180,6 +180,7 @@ describe('ennakon hyvitys (laskuReducer)', () => {
   const ennakko = (muutos: Partial<AvoinEnnakko> = {}): AvoinEnnakko => ({
     tosite: 5,
     numero: '3',
+    alvKoodi: AlvKoodi.MYYNNIT_NETTO,
     alvProsentti: 25.5,
     netto: 10_000 as Cents,
     avoin: 8_000 as Cents,
@@ -203,6 +204,15 @@ describe('ennakon hyvitys (laskuReducer)', () => {
     });
   });
 
+  it('vähennysrivi saa ennakon alv-koodin, ei oletuskoodia', () => {
+    const tila = laskuReducer(pohja(), {
+      type: 'lisaaEnnakonHyvitys',
+      ennakko: ennakko({ alvKoodi: AlvKoodi.EIALV, alvProsentti: 0 }),
+      tili: 2861,
+    });
+    expect(tila.rivit.at(-1)).toMatchObject({ alvKoodi: AlvKoodi.EIALV, alvProsentti: 0 });
+  });
+
   it('sama (ennakko, kanta) lisätään vain kerran; eri kanta samasta ennakosta on oma rivinsä', () => {
     let tila = laskuReducer(pohja(), {
       type: 'lisaaEnnakonHyvitys',
@@ -217,6 +227,29 @@ describe('ennakon hyvitys (laskuReducer)', () => {
       tili: 2861,
     });
     expect(tila.rivit.filter((r) => r.lisat?.ennakkoTosite === 5)).toHaveLength(2);
+  });
+
+  it('korjaaVahennystenKoodit: vieras koodi vaihtuu ennakon ainoaan avoimeen koodiin, muuten tila ei muutu', () => {
+    const nolla = (alvKoodi: number) => ennakko({ alvKoodi, alvProsentti: 0 });
+    const vieras = laskuReducer(pohja(), {
+      type: 'lisaaEnnakonHyvitys',
+      ennakko: nolla(AlvKoodi.MYYNNIT_NETTO),
+      tili: 2861,
+    });
+    const korjaa = (tila: LaskuTila, avoimet: AvoinEnnakko[]) =>
+      laskuReducer(tila, { type: 'korjaaVahennystenKoodit', avoimet });
+
+    const korjattu = korjaa(vieras, [nolla(AlvKoodi.EIALV), ennakko()]);
+    expect(korjattu.rivit.at(-1)).toMatchObject({
+      alvKoodi: AlvKoodi.EIALV,
+      alvProsentti: 0,
+      aNettoSnt: -8_000,
+    });
+    // Oikea koodi, useampi vaihtoehto tai jo käytetty ennakko: sama tilaolio.
+    expect(korjaa(korjattu, [nolla(AlvKoodi.EIALV)])).toBe(korjattu);
+    const kaksi = [nolla(AlvKoodi.EIALV), nolla(AlvKoodi.RAKENNUSPALVELU_MYYNTI)];
+    expect(korjaa(vieras, kaksi)).toBe(vieras);
+    expect(korjaa(vieras, [])).toBe(vieras);
   });
 
   it('ennakkoa ilman numeroa kuvataan tosite-id:llä', () => {

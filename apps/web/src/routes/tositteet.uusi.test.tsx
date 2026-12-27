@@ -574,7 +574,9 @@ describe('Uusi tosite — liitteet', () => {
     const { user, client } = await renderUusi();
     await user.upload(await screen.findByLabelText('Lisää liite'), kuitti());
     await screen.findByRole('region', { name: 'liitteet' });
+    const vahvistus = vi.spyOn(window, 'confirm').mockReturnValue(true);
     await user.click(await screen.findByRole('button', { name: 'Poista kuitti.pdf' }));
+    vahvistus.mockRestore();
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: 'liitteet' })).not.toBeInTheDocument(),
     );
@@ -692,7 +694,9 @@ describe('uusi tosite — kuitin automaattinen luku', () => {
     const { user } = await renderUusi(r);
     await user.upload(await screen.findByLabelText('Lisää liite'), kuitti());
     await waitFor(() => expect(r.pdfTeksti).toHaveBeenCalledTimes(1));
+    const vahvistus = vi.spyOn(window, 'confirm').mockReturnValue(true);
     await user.click(await screen.findByRole('button', { name: 'Poista kuitti.pdf' }));
+    vahvistus.mockRestore();
     await act(async () => vapauta(KUITTI_TEKSTI)); // hylätyn luvun tulos saapuu
     expect(screen.queryByText(/Täytetty kuitista/)).not.toBeInTheDocument();
     // Synkronointipiste: uusi liite luetaan; vuotanut vanha tulos antaisi selitteeksi "Kahvila Aamu Oy".
