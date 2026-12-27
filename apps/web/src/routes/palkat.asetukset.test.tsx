@@ -1,6 +1,7 @@
+import { kiinnitaTanaan } from '@/lib/tanaan';
 import { renderRoute } from '@/test/renderRoute';
 import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 const TILIT = [
   { numero: 1900, tyyppi: 'ARP', nimi: { fi: 'Pankkitili' } },
@@ -15,6 +16,8 @@ const SEED = {
 };
 
 const MAKSUTILILLA = { ...SEED, asetukset: { Nimi: 'Demo Oy', LaskuMaksutili: '1900' } };
+
+afterEach(() => kiinnitaTanaan(null));
 
 describe('/palkat/asetukset — palkkatilit', () => {
   it('tallentaa koko tilikartan: TL 2931, MP kirjan maksutilistä, Kitsas-koodit säilyvät', async () => {
@@ -163,11 +166,25 @@ describe('/palkat/asetukset — palkkataulukko', () => {
     });
   });
 
-  it('näyttää lähteen linkkinä ja puuttuvan arvon merkinnän', async () => {
+  it('vuosi ilman taulukkoa: arvot on merkitty vahvistamattomiksi', async () => {
+    kiinnitaTanaan('2027-06-01'); // valittavana myös ensi vuosi 2028
+    const { user } = await renderRoute('/palkat/asetukset', { seed: MAKSUTILILLA });
+    await user.selectOptions(await screen.findByLabelText('Vuosi'), '2028');
+    const osio = await screen.findByLabelText('palkkataulukko');
+    const sava = within(osio)
+      .getByLabelText('Oma arvo: Sairausvakuutusmaksu (sava)')
+      .closest('tr') as HTMLElement;
+    expect(sava).toHaveTextContent('Ei vielä vahvistettu');
+  });
+
+  it('näyttää vuoden 2027 arvot ja lähteet linkkeinä', async () => {
     const { user } = await renderRoute('/palkat/asetukset', { seed: MAKSUTILILLA });
     await user.selectOptions(await screen.findByLabelText('Vuosi'), '2027');
     const osio = await screen.findByLabelText('palkkataulukko'); // vuoden vaihto mounttaa osion uudelleen
-    expect(within(osio).getAllByText('Ei vielä vahvistettu').length).toBeGreaterThan(0);
+    const sava = within(osio)
+      .getByLabelText('Oma arvo: Sairausvakuutusmaksu (sava)')
+      .closest('tr') as HTMLElement;
+    expect(sava).toHaveTextContent('1,87 %');
     expect(within(osio).getAllByRole('link', { name: 'Lähde' })[0]).toHaveAttribute(
       'href',
       expect.stringMatching(/^https:\/\//),

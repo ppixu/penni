@@ -1,6 +1,42 @@
 {
   "vuosi": 2027,
   "kentat": {
+    "tyelTyontekijaBp": {
+      "arvo": 730,
+      "lahde": "https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/being-an-employer/social-insurance-contributions/"
+    },
+    "tyelOletusKokonaisBp": {
+      "arvo": 2496,
+      "lahde": "https://www.elo.fi/en/employer/tyel-insurance/are-you-a-contract-or-temporary-employer"
+    },
+    "tyelTilapainenKokonaisBp": {
+      "arvo": 2596,
+      "lahde": "https://www.elo.fi/en/employer/tyel-insurance/are-you-a-contract-or-temporary-employer"
+    },
+    "tyelAlarajaKk": {
+      "arvo": 7427,
+      "lahde": "https://www.ilmarinen.fi/en/employer/managing-tyel-insurance/employers-social-security-contributions/"
+    },
+    "tvrTyontekijaBp": {
+      "arvo": 74,
+      "lahde": "https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/being-an-employer/social-insurance-contributions/"
+    },
+    "tvrTyonantajaBp": {
+      "arvo": 26,
+      "lahde": "https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/being-an-employer/social-insurance-contributions/"
+    },
+    "tvrOsaomistajaTyontekijaBp": {
+      "arvo": 35,
+      "lahde": "https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/being-an-employer/social-insurance-contributions/"
+    },
+    "tvrOsaomistajaTyonantajaBp": {
+      "arvo": 26,
+      "lahde": "https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/being-an-employer/social-insurance-contributions/"
+    },
+    "savaBp": {
+      "arvo": 187,
+      "lahde": "https://www.vero.fi/en/businesses-and-corporations/taxes-and-charges/being-an-employer/social-insurance-contributions/"
+    },
     "kmKorvaus": {
       "arvo": 58,
       "lahde": "https://www.vero.fi/en/About-us/newsroom/news/uutiset/2026/tax-exempt-allowances-in-2027-for-business-travel/"
@@ -16,6 +52,22 @@
     "ateriakorvaus": {
       "arvo": 1375,
       "lahde": "https://www.vero.fi/en/About-us/newsroom/news/uutiset/2026/tax-exempt-allowances-in-2027-for-business-travel/"
+    },
+    "puhelinetuKk": {
+      "arvo": 2000,
+      "lahde": "https://www.vero.fi/en/detailed-guidance/decisions/47380/in-kind-benefits-fringe-benefits-2027/"
+    },
+    "ravintoetu": {
+      "arvo": 900,
+      "lahde": "https://www.vero.fi/en/detailed-guidance/decisions/47380/in-kind-benefits-fringe-benefits-2027/"
+    },
+    "ravintoetuYlaraja": {
+      "arvo": 1440,
+      "lahde": "https://www.vero.fi/en/detailed-guidance/decisions/47380/in-kind-benefits-fringe-benefits-2027/"
+    },
+    "eiVerokorttiaBp": {
+      "arvo": 6000,
+      "lahde": "https://www.vero.fi/syventavat-vero-ohjeet/ohje-hakusivu/48735/ennakonpidatyksen-toimittaminen11/"
     }
   }
 }

@@ -49,10 +49,10 @@ describe('/palkat/uusi', () => {
   it('puuttuvat taulukkoarvot: viesti ja linkki palkka-asetuksiin esikatselun sijaan', async () => {
     await renderRoute('/palkat/uusi', { seed: palkkaSiemen(VAIN_A) });
     await screen.findByLabelText('Maksupäivä');
-    asetaPaivat('2027-01-31', '2027-01-01', '2027-01-31');
+    asetaPaivat('2028-01-31', '2028-01-01', '2028-01-31');
 
     const viesti = await screen.findByRole('alert', { name: 'Palkkataulukko puuttuu' });
-    expect(viesti).toHaveTextContent('Vuoden 2027 palkkataulukosta puuttuu arvoja');
+    expect(viesti).toHaveTextContent('Vuoden 2028 palkkataulukosta puuttuu arvoja');
     expect(viesti).toHaveTextContent('savaBp');
     expect(within(viesti).getByRole('link', { name: /palkka-asetuksiin/ })).toHaveAttribute(
       'href',
