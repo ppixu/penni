@@ -1,6 +1,7 @@
 import { TopBar } from '@/components/shell/TopBar';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { siivoaIpcVirhe } from '@/tasmays/ipcVirhe';
 import { type Cents, muotoileEuro, muotoilePvm } from '@penni/euro';
 import type {
   KitsasYhteenveto,
@@ -70,7 +71,7 @@ export function TuontiNakyma(): React.ReactElement {
       const tulos = await annaSilta().valitseJaLue();
       if (tulos) setValittu(tulos);
     } catch (e) {
-      setVirhe((e as Error).message);
+      setVirhe(siivoaIpcVirhe((e as Error).message));
     }
   }
 
@@ -82,7 +83,7 @@ export function TuontiNakyma(): React.ReactElement {
       const tulos = await annaSilta().tuo(valittu.polku, setEdistyminen);
       if (tulos) setTulos(tulos);
     } catch (e) {
-      setVirhe((e as Error).message);
+      setVirhe(siivoaIpcVirhe((e as Error).message));
     } finally {
       setKesken(false);
       setEdistyminen(null);
@@ -94,7 +95,7 @@ export function TuontiNakyma(): React.ReactElement {
     try {
       await annaSilta().avaaKirja(kohde);
     } catch (e) {
-      setVirhe((e as Error).message);
+      setVirhe(siivoaIpcVirhe((e as Error).message));
     }
   }
 

@@ -1,9 +1,11 @@
+import { dirname } from 'node:path';
 import type { KitsasYhteenveto, TuontiEdistyminen } from '@penni/tuonti';
 import { lueKitsas, yhteenveto } from '@penni/tuonti';
 import { dialog, ipcMain } from 'electron';
 import { type IpcLahettaja, ValitutPolut, tarkistaLahettaja } from './ipcRajaus.js';
 import { muistavaDialogi } from './muistavaDialogi.js';
 import { type TuonninTulos, tuoKirja } from './tuoKirja.js';
+import { ehdotaVapaataPolkua, varmistaVapaaKohde } from './vapaaKohde.js';
 
 /** Se osa Electronin dialog-moduulista jota tuonti tarvitsee — injektoitavissa testiä varten. */
 export interface TuontiDialogi {
@@ -26,6 +28,8 @@ export interface TuontiTapahtuma extends IpcLahettaja {
 export interface TuontiRiippuvuudet {
   /** Avoimen kirjan paikallisen palvelimen osoite — ainoa alkuperä jolta kutsut hyväksytään. */
   annaOsoite: () => string | null | undefined;
+  /** Parhaillaan avoimen kirjan polku tai null: sen päälle ei tuoda. */
+  avoinKirja: () => string | null;
   /** Vaihtaa sovelluksen näyttämään annettua kirjaa (paa.ts:n avaaKirja). */
   avaaKirja: (polku: string) => Promise<void>;
   esikatsele?: (polku: string) => KitsasYhteenveto;
@@ -33,6 +37,7 @@ export interface TuontiRiippuvuudet {
     lahde: string,
     kohde: string,
     edistyminen: (e: TuontiEdistyminen) => void,
+    avoinKirja: () => string | null,
   ) => Promise<TuonninTulos>;
   /**
    * Kääre Kitsas-lähteen lukemiselle (MAS: kopio säiliöön, ellei lähteen kansioon ole lupaa).
@@ -50,7 +55,7 @@ export interface TuontiRiippuvuudet {
  * sivun skripti voisi lukea tai (SQLite-migraatioilla) muokata mitä tahansa käyttäjän tiedostoa.
  */
 export function tuontiKasittelijat(dialogi: TuontiDialogi, riippuvuudet: TuontiRiippuvuudet) {
-  const { annaOsoite, avaaKirja } = riippuvuudet;
+  const { annaOsoite, avoinKirja, avaaKirja } = riippuvuudet;
   const esikatsele = riippuvuudet.esikatsele ?? ((polku) => yhteenveto(lueKitsas(polku)));
   const tuo = riippuvuudet.tuo ?? tuoKirja;
   const lueLahde =
@@ -81,14 +86,16 @@ export function tuontiKasittelijat(dialogi: TuontiDialogi, riippuvuudet: TuontiR
       await lahteet.varmista(polku);
       const valinta = await dialogi.showSaveDialog({
         title: 'Tallenna kirjanpito nimellä',
-        defaultPath: 'kirjanpito.penni',
+        defaultPath: await ehdotaVapaataPolkua(dirname(polku), 'kirjanpito'),
         filters: [{ name: 'Penni-kirjanpito', extensions: ['penni'] }],
       });
       if (valinta.canceled || !valinta.filePath) return null;
       const kohde = valinta.filePath;
+      // Lupa ensin: vasta sen kanssa kansion sisältö näkyy varmasti hiekkalaatikossa.
       await riippuvuudet.varmistaKohde?.(kohde);
+      await varmistaVapaaKohde(kohde, avoinKirja(), 'Tuonti');
       const tulos = await lueLahde(polku, (luettava) =>
-        tuo(luettava, kohde, (e) => tapahtuma.sender.send('tuonti:edistyminen', e)),
+        tuo(luettava, kohde, (e) => tapahtuma.sender.send('tuonti:edistyminen', e), avoinKirja),
       );
       await tuodut.lisaaTiedosto(tulos.kohde);
       return tulos;

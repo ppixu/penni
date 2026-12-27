@@ -74,6 +74,9 @@ Run the apps:
 
 ```bash
 pnpm --filter @penni/web dev          # browser app at http://localhost:5173
+# The self-hosted server has no login: anyone who can reach it can read and change the book.
+# It listens on 127.0.0.1 only. For other machines or from inside a container, set HOST (for
+# example HOST=0.0.0.0) and put a firewall or an authenticating reverse proxy in front of it.
 PORT=3000 PENNI_DB=./kirjanpito.db \
   pnpm --filter @penni/server start   # self-hosted server (after pnpm build)
 pnpm --filter @penni/pilvi dev        # Cloudflare backend, local workerd

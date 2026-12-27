@@ -1,8 +1,13 @@
 import { existsSync, linkSync, rmSync } from 'node:fs';
 import type { Storage } from '@penni/engine';
-import { type SqliteCoreSeed, createSqliteCoreStorage } from '@penni/storage-sqlite-core';
+import {
+  SCHEMA_VERSIONS,
+  type SqliteAjuri,
+  type SqliteCoreSeed,
+  createSqliteCoreStorage,
+} from '@penni/storage-sqlite-core';
 import Database from 'better-sqlite3';
-import { luoBetterSqliteAjuri } from './ajuri-better.js';
+import { luoBetterSqliteAjuri, luoLukevaBetterSqliteAjuri } from './ajuri-better.js';
 
 /** Seed-data tuoreelle tietokannalle (sama muoto kuin conformance/memory-siemen). */
 export type SqliteSeed = SqliteCoreSeed;
@@ -10,6 +15,41 @@ export type SqliteSeed = SqliteCoreSeed;
 export interface SqliteOptions {
   /** Tiedostopolku; oletus ':memory:'. */
   tiedosto?: string;
+  /**
+   * Avaa olemassa oleva `tiedosto` vain luettavaksi: kirjoitukset hylätään, eikä kirjaa luoda,
+   * siemennetä tai päivitetä. Heittää VanhaKirjaVirheen, jos kirja pitäisi ensin päivittää.
+   */
+  vainLuku?: boolean;
+}
+
+/** Vain luettavaksi avattava kirja on vanhempaa tallennusmuotoa, eikä sitä voi lukea päivittämättä. */
+export class VanhaKirjaVirhe extends Error {
+  override name = 'VanhaKirjaVirhe';
+  constructor() {
+    super(
+      'Kirja on tallennettu vanhemmalla Pennin versiolla, eikä sitä voi päivittää, kun se avataan vain luettavaksi. Avaa kirja kerran Penni-sovelluksessa ja yritä sitten uudelleen.',
+    );
+  }
+}
+
+/** Onko kirjassa kaikki tämän version tarvitsemat migraatiot. Ei kirjoita mitään. */
+function onAjanTasalla(ajuri: SqliteAjuri): boolean {
+  if (!ajuri.get("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'migraatio'"))
+    return false;
+  const tehdyt = new Set(ajuri.all('SELECT versio FROM migraatio').map((r) => Number(r.versio)));
+  return SCHEMA_VERSIONS.every((_sql, versio) => tehdyt.has(versio));
+}
+
+function avaaLukeva(tiedosto: string | undefined): SqliteAjuri {
+  if (tiedosto === undefined) throw new Error('vainLuku vaatii tiedoston');
+  const ajuri = luoLukevaBetterSqliteAjuri(tiedosto);
+  try {
+    if (!onAjanTasalla(ajuri)) throw new VanhaKirjaVirhe();
+  } catch (virhe) {
+    ajuri.close();
+    throw virhe;
+  }
+  return ajuri;
 }
 
 /** Storage-toteutus + close()-kahva yhteydelle. */
@@ -30,8 +70,10 @@ export function createSqliteStorage(
   seed: SqliteSeed = {},
   options: SqliteOptions = {},
 ): SqliteStorage {
-  const ajuri = luoBetterSqliteAjuri(options.tiedosto ?? ':memory:');
-  const storage = createSqliteCoreStorage(ajuri, seed);
+  const ajuri = options.vainLuku
+    ? avaaLukeva(options.tiedosto)
+    : luoBetterSqliteAjuri(options.tiedosto ?? ':memory:');
+  const storage = createSqliteCoreStorage(ajuri, options.vainLuku ? {} : seed);
   return Object.assign(storage, {
     varmuuskopioi(kohde: string): void {
       if (existsSync(kohde)) throw new Error(`Varmuuskopiota ei tehty: ${kohde} on jo olemassa.`);

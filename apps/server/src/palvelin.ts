@@ -5,6 +5,7 @@ import { ResourceError, type Storage } from '@penni/engine';
 import { type RouterImplementation, initServer } from '@ts-rest/fastify';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { luoAuthKasittelijat } from './authKasittelijat.js';
+import { type PaikallinenSuoja, lisaaPaikallinenSuoja } from './paikallinenSuoja.js';
 import { luoKasittelijat } from './reititin.js';
 import { tunnistusALS } from './tunnistusKonteksti.js';
 import { tunnistusKoodiHttp, virheKoodiHttp } from './virheet.js';
@@ -33,6 +34,12 @@ export interface PalvelinOptions {
    * annettava oman lähdekoodinsa osoite; oletus on Pennin oma repo.
    */
   lahdekoodiUrl?: string;
+  /**
+   * Työpöytäsovelluksen suojaus: palvelin vastaa vain omaan osoitteeseensa tehtyihin pyyntöihin,
+   * ja API vaatii istunnon tunnisteen. Vaatii apiEtuliitteen. Itse ylläpidetty palvelin ei käytä
+   * tätä: siihen otetaan yhteys millä tahansa isäntänimellä.
+   */
+  paikallinenSuoja?: PaikallinenSuoja;
 }
 
 /** Build a Fastify server exposing the @penni/contract over the given Storage. */
@@ -61,8 +68,16 @@ export function luoPalvelin(storage: Storage, options: PalvelinOptions = {}): Fa
   if (options.staattinenHakemisto && !apiEtuliite) {
     throw new Error('staattinenHakemisto vaatii apiEtuliitteen');
   }
+  if (options.paikallinenSuoja && !apiEtuliite) {
+    throw new Error('paikallinenSuoja vaatii apiEtuliitteen');
+  }
   const kello = options.kello ?? (() => new Date().toISOString());
   const app = Fastify({ logger: options.logger ?? false });
+
+  // Ennen kaikkia reittejä: koukku koskee vain sen jälkeen rekisteröityjä.
+  if (options.paikallinenSuoja && apiEtuliite) {
+    lisaaPaikallinenSuoja(app, options.paikallinenSuoja, apiEtuliite);
+  }
 
   // ResourceError -> HTTP status; everything else -> 500.
   app.setErrorHandler((error, _request, reply) => {

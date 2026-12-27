@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -155,6 +156,41 @@ describe('penni mcp', () => {
     const { tools } = await client.listTools();
     expect(tools.every((t) => t.annotations?.readOnlyHint)).toBe(true);
     expect((await kutsu(client, 'luonnos_poisto', { id: 2 })).tulos.koodi).toBe('TYOKALU');
+  });
+
+  it('--vain-luku reads every kind of data without changing the book file', async () => {
+    const ennen = readFileSync(kirja);
+    const client = await yhdista({ kirja, kansiot: [kansio], vainLuku: true });
+    const { tools } = await client.listTools();
+    const syotteet: Record<string, Record<string, unknown>> = {
+      tosite: { id: 1 },
+      liitteet: { tosite: 1 },
+      raportti: { muoto: 'tulos/yleinen', pvm: '2026-12-31' },
+      tilit_haku: { haku: 'pankki' },
+    };
+    for (const { name } of tools) {
+      const { virhe, tulos } = await kutsu(client, name, syotteet[name] ?? {});
+      expect(virhe, `${name}: ${JSON.stringify(tulos)}`).toBe(false);
+    }
+    expect((await kutsu(client, 'tositteet_haku', {})).tulos.lukumaara).toBeGreaterThan(0);
+    expect(readFileSync(kirja).equals(ennen)).toBe(true);
+  });
+
+  it('--vain-luku explains an old book instead of migrating it', async () => {
+    // better-sqlite3 on storage-sqliten riippuvuus, ei tämän paketin.
+    const Database = createRequire(new URL('../../storage-sqlite/package.json', import.meta.url))(
+      'better-sqlite3',
+    );
+    const db = new Database(kirja);
+    db.exec('DELETE FROM migraatio WHERE versio > 0');
+    db.close();
+    const ennen = readFileSync(kirja);
+    const client = await yhdista({ kirja, kansiot: [], vainLuku: true });
+    const { virhe, tulos } = await kutsu(client, 'perustiedot');
+    expect(virhe).toBe(true);
+    expect(tulos.koodi).toBe('KIRJA');
+    expect(tulos.virhe).toMatch(/^Kirja on tallennettu vanhemmalla Pennin versiolla/);
+    expect(readFileSync(kirja).equals(ennen)).toBe(true);
   });
 
   it('serves over stdio as a real process and exits when the client leaves', async () => {

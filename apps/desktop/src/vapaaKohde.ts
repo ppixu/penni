@@ -58,3 +58,17 @@ export async function varmistaVapaaKohde(
     }
   }
 }
+
+/**
+ * Tallennusdialogin ehdotus: `<perus>.penni` tai ensimmäinen vapaa `<perus>-2.penni`, `-3`…
+ * kansiossa `kansio`. Jos vapaata ei löydy (tai kansiota ei saa tutkia, MAS), ehdotus on perusnimi;
+ * varsinainen tarkistus on aina `varmistaVapaaKohde`.
+ */
+export async function ehdotaVapaataPolkua(kansio: string, perus: string): Promise<string> {
+  for (let n = 1; n < 100; n++) {
+    const polku = join(kansio, `${perus}${n === 1 ? '' : `-${n}`}.penni`);
+    const varattu = await Promise.all([polku, ...SISARUKSET.map((p) => polku + p)].map(onOlemassa));
+    if (!varattu.includes(true)) return polku;
+  }
+  return join(kansio, `${perus}.penni`);
+}

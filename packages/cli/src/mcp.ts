@@ -9,7 +9,7 @@ import {
   type Tool,
 } from '@modelcontextprotocol/sdk/types.js';
 import { InProcessClient } from '@penni/asiakas';
-import { createSqliteStorage } from '@penni/storage-sqlite';
+import { type SqliteStorage, VanhaKirjaVirhe, createSqliteStorage } from '@penni/storage-sqlite';
 import {
   type Tyokalu,
   TyokaluVirhe,
@@ -27,7 +27,7 @@ export interface McpAsetukset {
   kirja: string;
   /** Kansiot, joista palvelin saa lukea kuitteja ja tiliotteita. Tyhjä = ei mistään. */
   kansiot: readonly string[];
-  /** Vain lukutyökalut. */
+  /** Vain lukutyökalut, ja kirja avataan vain luettavaksi. */
   vainLuku?: boolean;
 }
 
@@ -139,6 +139,15 @@ function kuvaaTyokalu(t: Tyokalu): Tool {
   };
 }
 
+function avaaKirja({ kirja, vainLuku = false }: McpAsetukset): SqliteStorage {
+  try {
+    return createSqliteStorage({}, { tiedosto: kirja, vainLuku });
+  } catch (virhe) {
+    if (virhe instanceof VanhaKirjaVirhe) throw new TyokaluVirhe('KIRJA', virhe.message);
+    throw virhe;
+  }
+}
+
 /** Rakentaa palvelimen ilman kuljetusta (testit yhdistävät sen muistissa). */
 export function luoMcpPalvelin(asetukset: McpAsetukset): Server {
   const tyokalut = asetukset.vainLuku ? [...lueTyokalut, ...muutLueTyokalut] : kaikkiTyokalut;
@@ -161,7 +170,7 @@ export function luoMcpPalvelin(asetukset: McpAsetukset): Server {
         ? await tiedosto.rakenna(raaka, (p) => sallittuPolku(p, asetukset.kansiot))
         : raaka;
       // Kirja avataan kutsun ajaksi kuten komentorivillä, jotta työpöytäsovellus voi olla auki.
-      const storage = createSqliteStorage({}, { tiedosto: asetukset.kirja });
+      const storage = avaaKirja(asetukset);
       try {
         const asiakas = palvelin.getClientVersion()?.name;
         const client = new InProcessClient(

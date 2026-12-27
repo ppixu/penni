@@ -51,7 +51,8 @@ Claude Desktop (`claude_desktop_config.json`):
 - `--kansio <path>` — a folder the server may read statements and receipts from; repeat for
   several. Without it no file can be read. Symlinks are resolved first, so a link cannot lead
   outside. Relative paths are resolved from the first folder.
-- `--vain-luku` — read tools only.
+- `--vain-luku` — read tools only, and the book is opened for reading only. A book saved by an older
+  Penni version must first be opened once in the app: this mode never upgrades it.
 
 `liite_lisays` and `tiliote` take a file path (`polku`, `kuittikansio`) here instead of file content;
 the other tools have the schema shown by `penni ohje --json`. Errors come back as a tool error with

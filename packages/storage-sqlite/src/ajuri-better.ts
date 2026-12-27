@@ -40,3 +40,15 @@ export function luoBetterSqliteAjuri(tiedosto = ':memory:'): SqliteAjuri {
   db.pragma('foreign_keys = ON');
   return luoBetterSqliteAjuriDb(db);
 }
+
+/**
+ * Avaa olemassa olevan kirjan vain luettavaksi: `query_only` hylkää kaikki kirjoitukset.
+ *
+ * SQLiten oma readonly-avaus jättäisi WAL-tilaisen kirjan viereen tyhjät `-wal`- ja
+ * `-shm`-tiedostot, koska vain lukeva yhteys ei saa siivota niitä sulkiessaan.
+ */
+export function luoLukevaBetterSqliteAjuri(tiedosto: string): SqliteAjuri {
+  const db = new Database(tiedosto, { fileMustExist: true });
+  db.pragma('query_only = ON');
+  return luoBetterSqliteAjuriDb(db);
+}
