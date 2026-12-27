@@ -36,6 +36,7 @@ function renderShell(polku = '/', palkat = false) {
         '/toistot',
         '/tuotteet',
         '/vakioviitteet',
+        '/palkat',
         '/palkat/uusi',
         '/palkat/tyontekijat',
       ].map(reitti),
@@ -104,10 +105,14 @@ describe('AppShell', () => {
     await screen.findByText('Penni');
     expect(screen.queryByRole('link', { name: 'Palkat' })).not.toBeInTheDocument();
     unmount();
-    renderShell('/palkat/tyontekijat', true);
-    const palkat = await screen.findByRole('link', { name: 'Palkat' });
-    expect(palkat).toHaveAttribute('href', '/palkat/uusi');
-    expect(palkat).toHaveClass('font-semibold');
+    for (const polku of ['/palkat', '/palkat/uusi', '/palkat/tyontekijat']) {
+      const { unmount: sulje } = renderShell(polku, true);
+      const palkat = await screen.findByRole('link', { name: 'Palkat' });
+      expect(palkat).toHaveAttribute('href', '/palkat');
+      expect(palkat).toHaveClass('font-semibold');
+      expect(palkat).toHaveAttribute('aria-current', 'page');
+      sulje();
+    }
   });
 
   it('lets content flow over several pages in print', async () => {

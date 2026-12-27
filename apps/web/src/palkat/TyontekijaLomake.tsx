@@ -30,7 +30,7 @@ function korttiRiviksi(v: Verokortti): KorttiRivi {
     alkaa: v.alkaa,
     paattyy: v.paattyy,
     perus: muotoileBp(v.perusBp),
-    lisa: v.lisaBp === 0 ? '' : muotoileBp(v.lisaBp),
+    lisa: muotoileBp(v.lisaBp),
     tuloraja: v.tuloraja,
     aiemmin: v.aiemminMaksettu,
   };
@@ -59,13 +59,15 @@ function kokoaKortit(rivit: KorttiRivi[]): { kortit: Verokortti[]; virheet: stri
   rivit.forEach((r, i) => {
     const n = i + 1;
     const perusBp = parsiBp(r.perus);
-    const lisaBp = r.lisa.trim() === '' ? 0 : parsiBp(r.lisa);
+    const lisaBp = parsiBp(r.lisa);
     if (r.alkaa === '' || r.paattyy === '' || r.alkaa > r.paattyy) {
       virheet.push(`Verokortti ${n}: tarkista voimassaolon päivämäärät`);
     } else if (perusBp === null) {
       virheet.push(`Verokortti ${n}: tarkista perusprosentti`);
     } else if (lisaBp === null) {
-      virheet.push(`Verokortti ${n}: tarkista lisäprosentti`);
+      virheet.push(`Verokortti ${n}: anna lisäprosentti`);
+    } else if (r.tuloraja <= 0) {
+      virheet.push(`Verokortti ${n}: anna tuloraja`);
     } else {
       kortit.push({
         ...r.alkuperainen,

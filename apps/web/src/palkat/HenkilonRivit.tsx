@@ -135,6 +135,7 @@ export function HenkilonRivit({
   tilit,
   oletusKulutili,
   onMuutos,
+  onEuroVirhe,
 }: {
   nimi: string;
   rivit: LomakeRivi[];
@@ -145,6 +146,8 @@ export function HenkilonRivit({
   tilit: readonly Tili[];
   oletusKulutili: number | undefined;
   onMuutos: (rivit: LomakeRivi[]) => void;
+  /** Rivin eurokentän teksti muuttui virheelliseksi tai kelvolliseksi (rivi poistuu → kelvollinen). */
+  onEuroVirhe: (avain: number, virhe: boolean) => void;
 }) {
   const muuta = (avain: number, muutos: Partial<LomakeRivi>) =>
     onMuutos(rivit.map((r) => (r.avain === avain ? { ...r, ...muutos } : r)));
@@ -221,6 +224,7 @@ export function HenkilonRivit({
                         onCommit={(snt) =>
                           muuta(r.avain, tieto.summa ? { summa: snt } : { ahinta: snt })
                         }
+                        onVirheMuuttui={(v) => onEuroVirhe(r.avain, v)}
                       />
                     </div>
                   ) : null}

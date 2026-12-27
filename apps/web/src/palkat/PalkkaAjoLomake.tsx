@@ -19,6 +19,8 @@ import {
   haePalkkaAjot,
   laskeHenkilo,
   luePalkkatiedot,
+  paallekkaisetAjot,
+  palkkaAjotKysely,
   tarkistaLuonnos,
 } from '@/palkat/palkkaAjoTiedot';
 import { tallennaPalkkaAjo } from '@/palkat/tallennaPalkkaAjo';
@@ -29,6 +31,7 @@ import {
   type Tili,
   lataaKartta,
 } from '@penni/engine';
+import { muotoilePvm } from '@penni/euro';
 import {
   PalkatVirhe,
   type SyoteRivi,
@@ -119,6 +122,13 @@ function onPuuttuvaTaulukko(x: unknown): x is PuuttuvaTaulukko {
   );
 }
 
+function kaksoismaksuKysymys(samat: ReturnType<typeof paallekkaisetAjot>): string {
+  const luettelo = samat
+    .map((a) => `Palkanmaksu ${muotoilePvm(a.pvm)}: ${a.nimet.join(', ')}`)
+    .join('\n');
+  return `Samalle palkkakaudelle on jo tallennettu palkkaa:\n\n${luettelo}\n\nTallennetaanko tämä palkanmaksu silti?`;
+}
+
 function virheTeksti(e: unknown): string {
   if (e instanceof PalkkaAjoVirhe || e instanceof PalkatVirhe) return e.message;
   if (e instanceof Error && e.message) return `Tallennus epäonnistui: ${e.message}`;
@@ -135,10 +145,7 @@ export function PalkkaAjoLomake({
 }) {
   const client = useKpClient();
   const { data: init } = useInit();
-  const ajot = useQuery({
-    queryKey: ['tositteet', 'palkka-ajot'],
-    queryFn: () => haePalkkaAjot(client),
-  });
+  const ajot = useQuery(palkkaAjotKysely(client));
   const luku = useMemo(() => {
     if (!init) return null;
     try {
@@ -229,6 +236,16 @@ function Lomake({
   const [virhe, setVirhe] = useState<string | null>(null);
   /** Tosite luotiin, mutta tallennus jäi kesken: ei uutta tallennusta (kaksoiskappale). */
   const [kesken, setKesken] = useState<{ id: number; viesti: string } | null>(null);
+  /** Rivit (`LomakeRivi.avain`), joiden eurokentän teksti on virheellinen eikä siksi ole arvona. */
+  const [euroVirheet, setEuroVirheet] = useState<ReadonlySet<number>>(new Set());
+  const euroVirhe = (avain: number, virheellinen: boolean) =>
+    setEuroVirheet((nyt) => {
+      if (nyt.has(avain) === virheellinen) return nyt;
+      const uusi = new Set(nyt);
+      if (virheellinen) uusi.add(avain);
+      else uusi.delete(avain);
+      return uusi;
+    });
   const oletusKulutili = useMemo(() => viimeisinKulutili(ajot), [ajot]);
 
   // Valittavissa: aktiiviset + ajossa jo olevat (muokattaessa myös käytöstä poistetut).
@@ -261,7 +278,11 @@ function Lomake({
     let puuttuva: PuuttuvaTaulukko | null = null;
     const tulokset: HenkilonTulos[] = valitut.map((id) => {
       const tyontekija = tiedot.tyontekijat.get(id);
-      const muunnokset = (tila.rivit[id] ?? []).map(lomakkeestaSyotteeksi);
+      const muunnokset = (tila.rivit[id] ?? []).map((r) =>
+        euroVirheet.has(r.avain)
+          ? { virhe: 'Tarkista summa: kirjoita euromäärä muodossa 3500,00.' }
+          : lomakkeestaSyotteeksi(r),
+      );
       const rivivirheet = muunnokset.map((m) => ('virhe' in m ? m.virhe : null));
       const tulos: HenkilonTulos = { id, tyontekija, rivivirheet };
       if (!tyontekija) {
@@ -303,7 +324,7 @@ function Lomake({
         for (const k of kaikki.puuttuvat) if (!p.puuttuvat.includes(k)) p.puuttuvat.push(k);
     }
     return { tulokset, puuttuva: p };
-  }, [valitut, tila, tiedot, edeltavat, paivaVirhe]);
+  }, [valitut, tila, tiedot, edeltavat, paivaVirhe, euroVirheet]);
 
   const lasketut = tulokset.flatMap((t) => (t.henkilo ? [t.henkilo] : []));
   const kaikkiLaskettu = tulokset.length > 0 && lasketut.length === tulokset.length;
@@ -345,6 +366,13 @@ function Lomake({
     setVirhe(null);
     let tallennettu: StoredTosite;
     try {
+      // Tuore haku: edellinen tallennus on voinut onnistua, vaikka vastaus katosi matkalla.
+      const samat = paallekkaisetAjot(await haePalkkaAjot(client), luonnos, olemassaOlevaId);
+      if (samat.length > 0 && !window.confirm(kaksoismaksuKysymys(samat))) {
+        await qc.invalidateQueries({ queryKey: ['tositteet'] });
+        setTallentaa(false);
+        return;
+      }
       tallennettu = await tallennaPalkkaAjo(client, luonnos, olemassaOlevaId);
     } catch (e) {
       if (e instanceof PalkkaAjoVirhe && e.koodi === 'KESKEN' && e.tositeId !== undefined) {
@@ -490,6 +518,7 @@ function Lomake({
               lasketut={t.henkilo?.rivit}
               tilit={tilit}
               oletusKulutili={oletusKulutili}
+              onEuroVirhe={euroVirhe}
               onMuutos={(rivit) => setTila((s) => ({ ...s, rivit: { ...s.rivit, [t.id]: rivit } }))}
             />
             {t.henkilo && !puuttuva && !ajotVirhe ? <HenkilonLaskelma henkilo={t.henkilo} /> : null}

@@ -1,7 +1,8 @@
 import { useKpClient } from '@/app/KpClientProvider';
 import { useInit, usePaivitaAsetukset } from '@/app/kysely';
-import type { Asetukset } from '@penni/engine';
-import { tiliAsetuksesta } from '@penni/engine';
+import type { Asetukset, IsoDate } from '@penni/engine';
+import { onkoPvmValidi, tiliAsetuksesta } from '@penni/engine';
+import type { Cents } from '@penni/euro';
 import {
   ASETUS,
   type PalkatAsetukset,
@@ -149,6 +150,84 @@ export function useTyontekijat(): UseTyontekijat {
     tallentaa,
     virheviesti,
   };
+}
+
+/**
+ * Kuukauden erillisilmoituksen lähetysmerkintä. `sava` on ilmoitettu sairausvakuutusmaksu, null =
+ * "ei palkanmaksua"; se puuttuu vanhasta merkinnästä, johon tallennettiin pelkkä päivä.
+ */
+export interface ErillisMerkinta {
+  pvm: IsoDate;
+  sava?: Cents | null;
+}
+
+/**
+ * Lukee `PalkatErillisilmoitukset`-asetuksen: maksukuukausi → lähetysmerkintä. Arvo on
+ * `{ pvm, sava }` tai vanhassa muodossa pelkkä päivä. Heittää, jos rakenne on virheellinen.
+ */
+export function lueErillisilmoitukset(asetukset: Asetukset): Record<string, ErillisMerkinta> {
+  const raaka = jasennaJson(asetukset[ASETUS.erillisilmoitukset]) ?? {};
+  if (!onOlio(raaka)) throw new Error('odotettiin oliota');
+  const tulos: Record<string, ErillisMerkinta> = {};
+  for (const [kuukausi, arvo] of Object.entries(raaka)) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(kuukausi)) throw new Error('virheellinen kuukausi');
+    const { pvm, sava } = onOlio(arvo) ? arvo : { pvm: arvo, sava: undefined };
+    if (typeof pvm !== 'string' || !onkoPvmValidi(pvm)) throw new Error('virheellinen päivä');
+    if (sava === undefined) tulos[kuukausi] = { pvm };
+    else if (sava === null || (Number.isSafeInteger(sava) && (sava as number) >= 0))
+      tulos[kuukausi] = { pvm, sava: sava as Cents | null };
+    else throw new Error('virheellinen summa');
+  }
+  return tulos;
+}
+
+/** Merkinnät asetukseen; ilman summaa olevat kirjoitetaan takaisin vanhaan muotoonsa. */
+const merkinnatTekstiksi = (merkinnat: Record<string, ErillisMerkinta>): string =>
+  JSON.stringify(
+    Object.fromEntries(
+      Object.entries(merkinnat).map(([k, m]) => [k, m.sava === undefined ? m.pvm : m]),
+    ),
+  );
+
+/** Kuukausien erillisilmoitusten lähetysmerkinnät. */
+export function useErillisilmoitukset() {
+  const { data: init } = useInit();
+  const { client, kirjoita } = useAsetusKirjoitus();
+  const luku = useMemo(() => {
+    try {
+      return { merkinnat: init ? lueErillisilmoitukset(init.asetukset) : {}, virhe: undefined };
+    } catch {
+      return {
+        merkinnat: {},
+        virhe:
+          'Erillisilmoitusten lähetysmerkinnät (PalkatErillisilmoitukset) ovat virheelliset, joten ilmoituksia ei voi merkitä lähetetyksi.',
+      };
+    }
+  }, [init]);
+
+  async function tuoreet(): Promise<Record<string, ErillisMerkinta>> {
+    try {
+      return lueErillisilmoitukset(await client.haeAsetukset());
+    } catch {
+      throw new Error('Lähetysmerkinnät ovat vioittuneet: tallennus estetty.');
+    }
+  }
+
+  /** Merkitsee kuukauden ilmoituksen lähetetyksi; muiden kuukausien merkinnät säilyvät. */
+  async function merkitse(kuukausi: string, merkinta: Required<ErillisMerkinta>): Promise<void> {
+    await kirjoita(
+      ASETUS.erillisilmoitukset,
+      merkinnatTekstiksi({ ...(await tuoreet()), [kuukausi]: merkinta }),
+    );
+  }
+
+  /** Poistaa kuukauden lähetysmerkinnän (esim. vahingossa tehty tai korjattu ilmoitus). */
+  async function peru(kuukausi: string): Promise<void> {
+    const { [kuukausi]: _poistuva, ...muut } = await tuoreet();
+    await kirjoita(ASETUS.erillisilmoitukset, merkinnatTekstiksi(muut));
+  }
+
+  return { ...luku, merkitse, peru };
 }
 
 const ASETUS_KENTAT = [

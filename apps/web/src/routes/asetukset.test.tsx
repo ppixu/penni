@@ -24,6 +24,12 @@ const SEED = {
 };
 
 describe('Asetukset-näkymä — organisaation asetukset', () => {
+  it('Palkat löytyy asetuksista, vaikka palkanmaksua ei ole käytetty', async () => {
+    await renderRoute('/asetukset', { seed: SEED });
+    expect(await screen.findByRole('heading', { name: 'Palkat' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Avaa palkat' })).toHaveAttribute('href', '/palkat');
+  });
+
   it('näyttää nykyiset asetukset lomakkeella', async () => {
     await renderRoute('/asetukset', { seed: SEED });
     const sivu = await screen.findByLabelText('asetukset');

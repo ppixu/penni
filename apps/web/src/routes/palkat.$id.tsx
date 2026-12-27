@@ -2,11 +2,18 @@ import { useKpClient } from '@/app/KpClientProvider';
 import { avaimet, useTosite } from '@/app/kysely';
 import { TopBar } from '@/components/shell/TopBar';
 import { Button, buttonVariants } from '@/components/ui/button';
+import { lataaTiedosto } from '@/lib/lataaTiedosto';
 import { AjonTaulukko } from '@/palkat/LaskelmaYhteenveto';
-import { lataaTiedosto } from '@/palkat/lataaTiedosto';
-import { PalkkaAjoVirhe } from '@/palkat/palkkaAjoTiedot';
+import { VanhentuneetPidatykset } from '@/palkat/VanhentuneetPidatykset';
+import { PalkkaAjoVirhe, palkkaAjotKysely } from '@/palkat/palkkaAjoTiedot';
 import { palkkalaskelmat, palkkatietoilmoitus } from '@/palkat/palkkaAjonTiedostot';
-import { merkitseLahetetyksi } from '@/palkat/tallennaPalkkaAjo';
+import {
+  merkitseLahetetyksi,
+  peruLahetysmerkinta,
+  poistaPalkkaAjo,
+} from '@/palkat/tallennaPalkkaAjo';
+import { tiedostoVirhe } from '@/palkat/tiedostoVirhe';
+import { useTyontekijat } from '@/palkat/usePalkatAsetukset';
 import { ResourceError, type StoredTosite, TositeTila, TositeTyyppi } from '@penni/engine';
 import { type Cents, muotoileEuro, muotoilePvm } from '@penni/euro';
 import {
@@ -15,7 +22,7 @@ import {
   palkkatietoilmoituksenMaarapaiva,
   sha256Hex,
 } from '@penni/palkat';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 
@@ -26,62 +33,21 @@ function PalkanmaksuReitti() {
   return <Palkanmaksu key={id} id={Number(id)} />;
 }
 
-const LINKKI = 'font-semibold underline';
-
-/** Tiedoston muodostuksen virhe käyttäjälle, linkki sinne, mistä puute korjataan. */
-function tiedostoVirhe(e: unknown): ReactNode {
-  if (e instanceof PalkkaAjoVirhe && e.koodi === 'YTUNNUS') {
-    return (
-      <>
-        {e.message}{' '}
-        <Link to="/asetukset" className={LINKKI}>
-          Kirjan asetukset
-        </Link>
-      </>
-    );
-  }
-  if (e instanceof PalkkaAjoVirhe && e.koodi === 'YHTEYSHENKILO') {
-    return (
-      <>
-        {e.message}{' '}
-        <Link to="/palkat/asetukset" className={LINKKI}>
-          Palkka-asetukset
-        </Link>
-      </>
-    );
-  }
-  if (e instanceof PalkkaAjoVirhe && (e.koodi === 'XML_MUUTTUNUT' || e.koodi === 'LAHETETTY')) {
-    return e.message;
-  }
-  if (e instanceof PalkatVirhe || e instanceof PalkkaAjoVirhe) {
-    return (
-      <>
-        {e.message} Tarkista{' '}
-        <Link to="/palkat/tyontekijat" className={LINKKI}>
-          työntekijät
-        </Link>{' '}
-        ja{' '}
-        <Link to="/palkat/asetukset" className={LINKKI}>
-          palkka-asetukset
-        </Link>
-        .
-      </>
-    );
-  }
-  return e instanceof Error && e.message ? e.message : 'Tiedoston muodostus epäonnistui.';
-}
-
 function toimintoVirhe(e: unknown, oletus: string): string {
   if (e instanceof ResourceError && e.code === 'PVMLUKITTU')
     return 'Palkka-ajo on lukitulla kaudella, eikä sitä voi muuttaa.';
   return e instanceof Error && e.message ? e.message : oletus;
 }
 
+const EI_AJOJA: never[] = [];
+
 const OHJE = 'text-[12.5px] text-[var(--text-muted)]';
 
 function Palkanmaksu({ id }: { id: number }) {
   const { data: tosite, isLoading } = useTosite(id);
   const client = useKpClient();
+  const { data: ajot } = useQuery(palkkaAjotKysely(client));
+  const { tyontekijat } = useTyontekijat();
   const qc = useQueryClient();
   const navigate = useNavigate();
   const [tyossa, setTyossa] = useState(false);
@@ -157,7 +123,7 @@ function Palkanmaksu({ id }: { id: number }) {
       if (!ladattuSha) return;
       if (
         !window.confirm(
-          'Merkitäänkö palkkatietoilmoitus lähetetyksi? Palkkalaskelmat liitetään tositteeseen, eikä palkka-ajoa voi sen jälkeen muuttaa Pennissä.',
+          'Merkitäänkö palkkatietoilmoitus lähetetyksi? Palkkalaskelmat liitetään tositteeseen, eikä palkka-ajoa voi muuttaa, ellet peru merkintää.',
         )
       )
         return;
@@ -180,16 +146,12 @@ function Palkanmaksu({ id }: { id: number }) {
 
   const poista = () =>
     tee(async () => {
-      if (
-        !window.confirm(
-          `Poistetaanko palkka-ajo${nro ? ` ${nro}` : ''}? Tosite poistetaan kirjanpidosta, ja poisto kirjataan tositelokiin.`,
-        )
-      )
-        return;
       try {
-        await client.poistaTosite(t.id);
+        if (!(await poistaPalkkaAjo(client, t.id, (kysymys) => window.confirm(kysymys)))) return;
       } catch (e) {
         setVirhe(toimintoVirhe(e, 'Poisto epäonnistui.'));
+        // Ajo on voinut muuttua toisessa ikkunassa: näytetään sen nykyinen tila.
+        await qc.invalidateQueries({ queryKey: avaimet.tosite(t.id) });
         return;
       }
       await Promise.all(
@@ -197,7 +159,27 @@ function Palkanmaksu({ id }: { id: number }) {
           qc.invalidateQueries({ queryKey: [k] }),
         ),
       );
-      await navigate({ to: '/tositteet' });
+      await navigate({ to: '/palkat' });
+    });
+
+  const peruMerkinta = () =>
+    tee(async () => {
+      if (
+        !window.confirm(
+          'Perutaanko lähetysmerkintä? Ilmoitus ei poistu Tulorekisteristä, mutta palkka-ajoa voi taas muuttaa ja poistaa. Tositteeseen liitetyt palkkalaskelmat säilyvät, ja peruminen kirjataan tositelokiin.',
+        )
+      )
+        return;
+      try {
+        await peruLahetysmerkinta(client, t.id);
+      } catch (e) {
+        setVirhe(toimintoVirhe(e, 'Merkinnän peruminen epäonnistui.'));
+        return;
+      }
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: avaimet.tosite(t.id) }),
+        qc.invalidateQueries({ queryKey: ['tositteet'] }),
+      ]);
     });
 
   const muokattava = !lahetetty && !poistettu;
@@ -242,6 +224,16 @@ function Palkanmaksu({ id }: { id: number }) {
                 </Button>
               </>
             ) : null}
+            {lahetetty && !poistettu ? (
+              <Button
+                variant="sec"
+                type="button"
+                disabled={tyossa}
+                onClick={() => void peruMerkinta()}
+              >
+                Peru lähetysmerkintä
+              </Button>
+            ) : null}
           </>
         }
       />
@@ -264,8 +256,9 @@ function Palkanmaksu({ id }: { id: number }) {
         {lahetetty ? (
           <p className={OHJE}>
             Ilmoitus on merkitty lähetetyksi (tunniste {lahetetty.deliveryId}), joten palkka-ajoa ei
-            voi enää muuttaa Pennissä. Jo lähetetyn ilmoituksen korjaukset tehdään Tulorekisterin
-            asiointipalvelussa.
+            voi muuttaa. Jos ilmoituksessa on virhe, korjaa se ensin Tulorekisterin
+            asiointipalvelussa. Peru sitten lähetysmerkintä ja korjaa palkka-ajo samanlaiseksi,
+            jotta kirjanpito vastaa ilmoitusta.
           </p>
         ) : !poistettu ? (
           <p className={`${OHJE} ${ladattuSha ? 'font-semibold text-[var(--text)]' : ''}`}>
@@ -279,6 +272,8 @@ function Palkanmaksu({ id }: { id: number }) {
             {virhe}
           </p>
         ) : null}
+
+        <VanhentuneetPidatykset ajot={ajot ?? EI_AJOJA} tyontekijat={tyontekijat} />
 
         <AjonTaulukko henkilot={ajo.henkilot} />
 

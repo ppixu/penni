@@ -1,8 +1,10 @@
-import { tallennaPalkkaAjo } from '@/palkat/tallennaPalkkaAjo';
+import { palkkatietoilmoitus } from '@/palkat/palkkaAjonTiedostot';
+import { merkitseLahetetyksi, tallennaPalkkaAjo } from '@/palkat/tallennaPalkkaAjo';
 import { PALKAT_ASETUKSET, luonnosA, palkkaSiemen } from '@/test/palkkaFikstuuri';
 import { renderRoute } from '@/test/renderRoute';
 import type { KpClient } from '@penni/asiakas';
 import { TositeTila } from '@penni/engine';
+import { sha256Hex } from '@penni/palkat';
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,6 +12,18 @@ const NYT = '2026-11-01T08:00:00.000Z';
 
 async function ajoA(client: KpClient) {
   await tallennaPalkkaAjo(client, luonnosA(), undefined, () => NYT);
+}
+
+/** Merkintä kuten toisessa ikkunassa: ladatun XML:n tiiviste ja lähetyspäivä. */
+async function merkitseAjoLahetetyksi(client: KpClient) {
+  const t = await client.haeTosite(1);
+  if (!t) throw new Error('tosite puuttuu');
+  await merkitseLahetetyksi(
+    client,
+    1,
+    await sha256Hex((await palkkatietoilmoitus(client, t)).xml),
+    () => NYT,
+  );
 }
 
 const alkuperaiset = {
@@ -145,8 +159,41 @@ describe('/palkat/$id', () => {
       arrange: ajoA,
     });
     await user.click(await screen.findByRole('button', { name: 'Poista' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/tositteet'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/palkat'));
     expect((await client.haeTosite(1))?.tila).toBe(TositeTila.POISTETTU);
+  });
+
+  it('Poista vanhentuneesta näkymästä: toisessa ikkunassa lähetetty ajo säilyy', async () => {
+    const vahvistus = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const { user, client } = await renderRoute('/palkat/1', {
+      seed: palkkaSiemen(),
+      arrange: ajoA,
+    });
+    const poista = await screen.findByRole('button', { name: 'Poista' });
+    await merkitseAjoLahetetyksi(client);
+    await user.click(poista);
+    expect(await screen.findByRole('alert')).toHaveTextContent('merkitty lähetetyksi');
+    expect(vahvistus).not.toHaveBeenCalled();
+    expect((await client.haeTosite(1))?.tila).toBe(TositeTila.KIRJANPIDOSSA);
+    // Näkymä päivittyy lähetettyyn tilaan.
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Poista' })).not.toBeInTheDocument(),
+    );
+  });
+
+  it('Peru lähetysmerkintä palauttaa muokkauksen', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const { user, client } = await renderRoute('/palkat/1', {
+      seed: palkkaSiemen(),
+      arrange: async (c) => {
+        await ajoA(c);
+        await merkitseAjoLahetetyksi(c);
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Peru lähetysmerkintä' }));
+    expect(await screen.findByRole('link', { name: 'Muokkaa' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Peru lähetysmerkintä' })).not.toBeInTheDocument();
+    expect((await client.haeTosite(1))?.palkka?.ilmoitus).toBeUndefined();
   });
 
   it('muu kuin palkka-ajo: ohjataan tositteelle', async () => {
@@ -187,17 +234,11 @@ describe('/palkat/$id/muokkaa', () => {
   });
 
   it('lähetetyksi merkittyä ajoa ei voi muokata', async () => {
-    const { merkitseLahetetyksi } = await import('@/palkat/tallennaPalkkaAjo');
-    const { palkkatietoilmoitus } = await import('@/palkat/palkkaAjonTiedostot');
-    const { sha256Hex } = await import('@penni/palkat');
     await renderRoute('/palkat/1/muokkaa', {
       seed: palkkaSiemen(),
       arrange: async (c) => {
         await ajoA(c);
-        const t = await c.haeTosite(1);
-        if (!t) throw new Error('tosite puuttuu');
-        const sha = await sha256Hex((await palkkatietoilmoitus(c, t)).xml);
-        await merkitseLahetetyksi(c, 1, sha, () => NYT);
+        await merkitseAjoLahetetyksi(c);
       },
     });
     expect(await screen.findByText(/merkitty lähetetyksi/)).toBeInTheDocument();

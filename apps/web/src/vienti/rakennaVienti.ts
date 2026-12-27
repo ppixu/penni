@@ -4,13 +4,19 @@ import { pakkaa } from '@/arkisto/zip';
 import { tositeTunniste } from '@/raportit/kirjaRivit';
 import type { KpClient } from '@penni/asiakas';
 import {
+  type Asetukset,
   type Kumppani,
   type ListattuTosite,
   type TositeBucket,
   lataaKartta,
   nimi,
 } from '@penni/engine';
+import { ASETUS } from '@penni/palkat';
 import { csvSentit, csvTiedosto } from './csv';
+
+/** Onko kirjassa palkanlaskennan työntekijöitä (viallinenkin rekisteri lasketaan). */
+export const onTyontekijoita = (asetukset: Asetukset): boolean =>
+  !['', '[]'].includes((asetukset[ASETUS.tyontekijat] ?? '').trim());
 
 /** Tositteet, jotka viedään JSON:iin (kaikki muut paitsi poistetut). */
 const JSON_KORIT: readonly TositeBucket[] = ['kirjanpidossa', 'luonnos', 'saapuneet', 'malli'];
@@ -45,7 +51,31 @@ function liitePolku(tositeId: number, liiteId: number, liiteNimi: string, tyyppi
   return `liitteet/${tositeId}-${liiteId}-${turvallinenNimi(runko)}.${paate}`;
 }
 
-function lueminut(): string {
+/** Miten palkanlaskennan työntekijärekisteri on paketissa. */
+type Tyontekijatiedot = 'ei-tietoja' | 'jatetty-pois' | 'mukana';
+
+const TYONTEKIJAT_LUEMINUT: Record<Tyontekijatiedot, string> = {
+  'ei-tietoja': '',
+  'jatetty-pois': `
+Työntekijöiden tiedot
+---------------------
+Palkanlaskennan työntekijärekisteri (henkilötunnukset, tilinumerot, osoitteet ja verokortit) on
+jätetty pois kirjanpito.json:n asetuksista. Sen saa mukaan valitsemalla viennissä
+"Sisällytä työntekijöiden henkilötunnukset ja tilinumerot". Palkkatositteissa on työntekijöiden
+nimet ja palkkatiedot, ja tositteisiin liitetyissä palkkalaskelmissa myös syntymäaika, osoite ja
+tilinumero. Käsittele pakettia luottamuksellisena.
+`,
+  mukana: `
+Työntekijöiden tiedot
+---------------------
+HUOMIO: tässä paketissa on työntekijöiden henkilötunnukset, tilinumerot, osoitteet ja verokortit
+salaamattomina (kirjanpito.json, asetus PalkatTyontekijat). Palkkatositteissa ja niihin
+liitetyissä palkkalaskelmissa on lisäksi palkkatiedot. Säilytä paketti turvallisesti ja anna se
+vain niille, joilla on oikeus käsitellä näitä tietoja.
+`,
+};
+
+function lueminut(tyontekijatiedot: Tyontekijatiedot): string {
   return `${BOM}Penni - koko kirjanpidon vienti
 ============================
 
@@ -81,7 +111,7 @@ lainausmerkit kahdennettu (RFC 4180). Päivämäärät ovat muotoa VVVV-KK-PP. R
 desimaalipilkulla ja kahdella desimaalilla ilman tuhaterotinta (esim. -1234,50).
 Taulukkolaskentaohjelman kaavoilta suojaamiseksi kaavamerkillä (=, +, @, -) alkava teksti
 alkaa CSV:ssä heittomerkillä; tarkka teksti on kirjanpito.json:ssa.
-`;
+${TYONTEKIJAT_LUEMINUT[tyontekijatiedot]}`;
 }
 
 function kumppaniRivi(k: Kumppani): (string | number)[] {
@@ -101,10 +131,12 @@ function kumppaniRivi(k: Kumppani): (string | number)[] {
 
 /**
  * Rakentaa koko kirjanpidon viennin: zip, jossa avoimet CSV-tiedostot, täydellinen JSON, kaikki
- * liitteet ja `vienti.sha256`-tarkistelista (spec "Whole-book export").
+ * liitteet ja `vienti.sha256`-tarkistelista (spec "Whole-book export"). Työntekijärekisteri
+ * (`PalkatTyontekijat`: henkilötunnukset ja IBANit) on mukana vain, jos `tyontekijatMukaan`.
  */
 export async function rakennaVienti(p: {
   client: KpClient;
+  tyontekijatMukaan?: boolean;
   nyt?: () => Date;
 }): Promise<{ tiedostonimi: string; zip: Uint8Array }> {
   const { client } = p;
@@ -140,11 +172,18 @@ export async function rakennaVienti(p: {
     tositteetJson.push({ ...tallennettu, liitteet });
   }
 
+  const { [ASETUS.tyontekijat]: _tyontekijat, ...muutAsetukset } = init.asetukset;
+  const tyontekijatiedot: Tyontekijatiedot = !onTyontekijoita(init.asetukset)
+    ? 'ei-tietoja'
+    : p.tyontekijatMukaan
+      ? 'mukana'
+      : 'jatetty-pois';
+
   const json = {
     muoto: 'penni-kirjanpito',
     versio: 1,
     luotu: nyt.toISOString(),
-    asetukset: init.asetukset,
+    asetukset: tyontekijatiedot === 'jatetty-pois' ? muutAsetukset : init.asetukset,
     tilit: init.tilit,
     tilikaudet: init.tilikaudet,
     tositesarjat: init.tositesarjat,
@@ -249,7 +288,7 @@ export async function rakennaVienti(p: {
   );
 
   const tiedostot: { polku: string; data: Uint8Array; pakkaa?: boolean }[] = [
-    { polku: 'LUEMINUT.txt', data: enkoodaa.encode(lueminut()) },
+    { polku: 'LUEMINUT.txt', data: enkoodaa.encode(lueminut(tyontekijatiedot)) },
     { polku: 'kirjanpito.json', data: enkoodaa.encode(JSON.stringify(json, null, 2)) },
     { polku: 'tilikartta.csv', data: tilikarttaCsv },
     { polku: 'tilikaudet.csv', data: tilikaudetCsv },

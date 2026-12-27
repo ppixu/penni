@@ -1,6 +1,6 @@
 /**
- * Käynnistää selaimen latauksen (Blob + <a download>), kuten laskun PDF:n `lataaSelaimeen`,
- * mutta tiedostotyyppi annetaan (palkkatietoilmoituksen XML, palkkalaskelman PDF).
+ * Käynnistää selaimen latauksen (Blob + <a download>) annetulla tiedostonimellä ja -tyypillä:
+ * laskun ja palkkalaskelman PDF, Tulorekisterin XML, kirjanpidon ja arkiston zip.
  */
 export function lataaTiedosto(sisalto: Uint8Array | string, nimi: string, tyyppi: string): void {
   const osa = typeof sisalto === 'string' ? sisalto : new Uint8Array(sisalto);

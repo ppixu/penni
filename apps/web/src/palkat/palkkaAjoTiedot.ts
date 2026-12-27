@@ -126,6 +126,12 @@ export async function haePalkkaAjot(client: KpClient): Promise<AiempiAjo[]> {
   return palkkaAjotTositteista(tositteet);
 }
 
+/** Palkka-ajot kyselynä (lomake ja palkanmaksun sivu); tositteiden mitätöinti päivittää sen. */
+export const palkkaAjotKysely = (client: KpClient) => ({
+  queryKey: ['tositteet', 'palkka-ajot'],
+  queryFn: () => haePalkkaAjot(client),
+});
+
 export function palkkaAjotTositteista(tositteet: readonly StoredTosite[]): AiempiAjo[] {
   const ajot: AiempiAjo[] = [];
   for (const t of tositteet) {
@@ -237,6 +243,65 @@ export function laskeAjoTiedoista(
   };
 }
 
+/**
+ * Muut ajot, joissa on sama henkilö ja päällekkäinen palkkakausi: mahdollinen kaksoismaksu
+ * (esim. tallennus toistettu kadonneen vastauksen jälkeen). `nimet` = yhteiset henkilöt.
+ */
+export function paallekkaisetAjot(
+  ajot: readonly AiempiAjo[],
+  l: PalkkaAjoLuonnos,
+  omaId?: number,
+): { id: number; pvm: IsoDate; nimet: string[] }[] {
+  const idt = new Set(l.syotteet.map((s) => s.tyontekijaId));
+  return ajot.flatMap(({ id, pvm, palkka }) => {
+    if (id === omaId || palkka.kausiAlkaa > l.kausiLoppuu || palkka.kausiLoppuu < l.kausiAlkaa)
+      return [];
+    const nimet = palkka.henkilot.filter((h) => idt.has(h.tyontekijaId)).map((h) => h.nimi);
+    return nimet.length > 0 ? [{ id, pvm, nimet }] : [];
+  });
+}
+
+/** Ajo, jonka ennakonpidätys laskettaisiin nyt toisin kuin tallennettaessa. */
+export interface VanhentunutPidatys {
+  id: number;
+  pvm: IsoDate;
+  nimet: string[];
+}
+
+/**
+ * Ajot, joiden verokortin tulokertymä on muuttunut tallennuksen jälkeen niin, että tulorajan
+ * ylittävä osuus on eri: aiempaa ajoa on muokattu, poistettu tai lisätty jälkikäteen. Kertymä
+ * jää tilannekuvaan (`kertymaJalkeen`), joten korjaus vaatii ajon tallentamisen uudelleen.
+ * Päiväysjärjestyksessä. Kortti, jota rekisterissä ei enää ole, ohitetaan.
+ */
+export function vanhentuneetPidatykset(
+  ajot: readonly AiempiAjo[],
+  tyontekijat: readonly Tyontekija[],
+): VanhentunutPidatys[] {
+  const rekisteri = new Map(tyontekijat.map((t) => [t.id, t]));
+  const vanhentunut = (a: AiempiAjo, h: PalkkaHenkilo): boolean => {
+    const k = h.verokortti;
+    const kortti = rekisteri.get(h.tyontekijaId)?.verokortit.find((v) => v.alkaa === k?.alkaa);
+    if (!k || !kortti || k.perusBp === k.lisaBp) return false;
+    const peruste = h.tulos.pidatysperuste;
+    const nyt = kertymaVerokortille(
+      { ...kortti, paattyy: k.paattyy },
+      h.tyontekijaId,
+      edeltavatAjot(ajot, a.pvm, a.id),
+    );
+    const perusOsa = (kertyma: number) => Math.min(peruste, Math.max(0, k.tuloraja - kertyma));
+    return perusOsa(nyt) !== perusOsa(h.tulos.kertymaJalkeen - peruste);
+  };
+  return ajot
+    .map((a) => ({
+      id: a.id,
+      pvm: a.pvm,
+      nimet: a.palkka.henkilot.filter((h) => vanhentunut(a, h)).map((h) => h.nimi),
+    }))
+    .filter((a) => a.nimet.length > 0)
+    .sort((a, b) => a.pvm.localeCompare(b.pvm) || a.id - b.id);
+}
+
 /** Lajit, joiden summa syötetään; muiden summa (ja a-hinta) lasketaan taulukosta uudelleen. */
 const SYOTETTY_SUMMA = new Set<PalkkaRivi['laji']>(['kuukausipalkka', 'lisa', 'kulukorvaus']);
 /** Lajit, joiden a-hinta syötetään (tuntipalkka, ravintoedun ateriakustannus). */
@@ -323,6 +388,13 @@ export function maksajaAsetuksista(asetukset: Asetukset, p: PalkatAsetukset): Ma
   const kaupunki = (asetukset.Kaupunki ?? '').trim();
   if (katu || postinumero || kaupunki) maksaja.osoite = { katu, postinumero, kaupunki };
   return maksaja;
+}
+
+/** Paikallinen kalenteripäivä 'YYYY-MM-DD' aikaleimasta. */
+export function paivaksi(iso: string): string {
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
 /** Tositteen otsikko: koko kalenterikuukausi "Palkat 10/2026", muuten päivät. */

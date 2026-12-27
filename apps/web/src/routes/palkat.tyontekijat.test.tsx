@@ -273,4 +273,26 @@ describe('/palkat/tyontekijat', () => {
     await user.click(screen.getByRole('button', { name: 'Tallenna' }));
     await waitFor(async () => expect(await luettu(client)).toHaveLength(1));
   });
+
+  it('verokortti vaatii lisäprosentin ja tulorajan; 0 % kelpaa annettuna', async () => {
+    const { user, client } = await renderRoute('/palkat/tyontekijat', {
+      seed: siemenellaTyontekijat([tyontekija()]),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Muokkaa: Testinen Tuula' }));
+    await user.click(await screen.findByRole('button', { name: '+ Lisää verokortti' }));
+    await user.type(screen.getByLabelText('Verokortti 1: perusprosentti'), '20');
+    await user.click(screen.getByRole('button', { name: 'Tallenna' }));
+    expect(await screen.findByText('Verokortti 1: anna lisäprosentti')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Verokortti 1: lisäprosentti'), '0');
+    await user.click(screen.getByRole('button', { name: 'Tallenna' }));
+    expect(await screen.findByText('Verokortti 1: anna tuloraja')).toBeInTheDocument();
+    expect((await luettu(client))[0]?.verokortit).toEqual([]);
+    await user.type(screen.getByLabelText('Verokortti 1: tuloraja'), '30000');
+    await user.click(screen.getByRole('button', { name: 'Tallenna' }));
+    await waitFor(async () =>
+      expect((await luettu(client))[0]?.verokortit).toMatchObject([
+        { perusBp: 2000, lisaBp: 0, tuloraja: 3_000_000 },
+      ]),
+    );
+  });
 });

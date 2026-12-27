@@ -44,8 +44,9 @@ function PalkanmaksunMuokkaus({ id }: { id: number }) {
           <p className="text-[13px] text-[var(--text-muted)]">Palkka-ajoa {id} ei ole.</p>
         ) : !alku ? (
           <p className="text-[13px] text-[var(--text-muted)]">
-            Palkkatietoilmoitus on merkitty lähetetyksi, joten palkka-ajoa ei voi enää muuttaa
-            Pennissä. Korjaukset tehdään Tulorekisterin asiointipalvelussa.{' '}
+            Palkkatietoilmoitus on merkitty lähetetyksi, joten palkka-ajoa ei voi muuttaa. Korjaa
+            ilmoitus ensin Tulorekisterin asiointipalvelussa ja peru sitten lähetysmerkintä
+            palkanmaksun sivulla.{' '}
             <Link to="/palkat/$id" params={{ id: String(id) }} className="underline">
               Takaisin palkanmaksuun
             </Link>
