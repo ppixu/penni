@@ -79,19 +79,14 @@ PORT=3000 PENNI_DB=./kirjanpito.db \
 pnpm --filter @penni/pilvi dev        # Cloudflare backend, local workerd
 ```
 
-The Electron desktop app is more involved. It loads the built browser app from `apps/web/dist`,
-and its main process uses `better-sqlite3`, which must be compiled for Electron's Node ABI:
+The Electron desktop app loads the built browser app from `apps/web/dist`. Its main process uses
+`better-sqlite3`, whose prebuilt binary (Node-API) works in both Node and Electron, so nothing has
+to be recompiled. The first start downloads the Electron binary:
 
 ```bash
 pnpm build                                  # builds apps/web/dist and the packages
-pnpm --filter @penni/desktop run rebuild    # recompile better-sqlite3 for Electron
 pnpm --filter @penni/desktop dev            # compile the main process and start Electron
 ```
-
-Use `run rebuild`: a bare `pnpm rebuild` is pnpm's own command, not the package script. The
-Electron build of `better-sqlite3` cannot be loaded from plain Node (the desktop and storage tests
-then fail with a `NODE_MODULE_VERSION` error), so run `pnpm install --force` to restore the Node
-build before going back to `pnpm test`.
 
 ## Language
 

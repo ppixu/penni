@@ -1,6 +1,5 @@
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -97,12 +96,10 @@ const { version: electronVersion } = JSON.parse(
   readFileSync(join(juuri, 'node_modules', 'electron', 'package.json'), 'utf8'),
 );
 
-const prebuildInstallCli = createRequire(import.meta.url).resolve('prebuild-install/bin.js');
-
 // Hoisted-tilassakaan pnpm ei välttämättä litistä better-sqlite3:a yhteen paikkaan: se voi
 // päätyä useamman valmistelualueella olevan työtilapaketin (storage-sqlite, tuonti,
 // server→storage-sqlite, …) omaan node_modules-alipuuhun. Siksi jokainen esiintymä pitää etsiä
-// ja korvata erikseen.
+// ja karsia erikseen.
 function etsiBetterSqlite3Hakemistot(polku, loydetyt = []) {
   let merkinnat;
   try {
@@ -158,11 +155,10 @@ const [sovellus] = await packager({
     ],
     ...(mas ? masInfoLisaykset(mas.allekirjoitus?.teamId) : {}),
   },
-  // better-sqlite3 tarvitsee Electronin ABI:lle käännetyn binäärin. `pnpm deploy` on jo ajanut
-  // asennusskriptit, joten valmistelualueella on tässä vaiheessa Node-ABI:n mukainen esikäännetty
-  // binääri — se korvataan (ei käännetä paikallisesti) Electronin ABI:lle sopivalla, valmiiksi
-  // käännetyllä binäärillä (prebuild-install) jokaiseen kopioituun esiintymään vasta pakatussa
-  // puussa. Jaettu pnpm-varasto pysyy näin koskemattomana Node-ABI:ssa koko ajan.
+  // better-sqlite3 käyttää Node-APIa, joten sama esikäännetty binääri toimii Nodessa ja kaikissa
+  // Electron-versioissa eikä sitä tarvitse vaihtaa. Paketissa ovat kuitenkin kaikkien alustojen
+  // binäärit (~14 Mt): mukaan jätetään vain kohdearkkitehtuurin oma, jottei macOS-sovelluksessa
+  // kulje (eikä MAS-allekirjoituksessa ole) Windowsin ja Linuxin tiedostoja.
   afterCopy: [
     // HUOM: @electron/packager kääri tämän hookin util.promisifylla, joka päättyy VAIN kun
     // callback kutsutaan — se ei koskaan odota paluuarvoa. Funktio ei siis saa olla async (silloin
@@ -173,38 +169,24 @@ const [sovellus] = await packager({
     // vasta Noden unhandled-rejection-mekanismin kautta, ilman että packager itse koskaan
     // raportoisi epäonnistumista. Siksi funktio on synkroninen ja jokainen virhepolku kutsuu
     // callback(virhe):tä throwin sijaan.
-    (buildPath, electronVersion, platform, arch, callback) => {
+    (buildPath, _electronVersion, _platform, arch, callback) => {
       const moduulit = etsiBetterSqlite3Hakemistot(join(buildPath, 'node_modules'));
       if (moduulit.length === 0) {
         callback(new Error(`better-sqlite3-moduulia ei löytynyt kopioidusta puusta: ${buildPath}`));
         return;
       }
+      const binaari = `darwin-${arch}.node`;
       for (const moduulipolku of moduulit) {
         try {
-          execFileSync(
-            process.execPath,
-            [
-              prebuildInstallCli,
-              '--runtime',
-              'electron',
-              '--target',
-              electronVersion,
-              '--arch',
-              arch,
-              '--platform',
-              'darwin',
-              '--tag-prefix',
-              'v',
-            ],
-            { cwd: moduulipolku, stdio: 'inherit' },
-          );
+          const binaarit = readdirSync(join(moduulipolku, 'prebuilds'));
+          if (!binaarit.includes(binaari)) {
+            throw new Error(`better-sqlite3:sta puuttuu ${binaari} (${moduulipolku}).`);
+          }
+          for (const nimi of binaarit) {
+            if (nimi !== binaari) rmSync(join(moduulipolku, 'prebuilds', nimi));
+          }
         } catch (virhe) {
-          callback(
-            new Error(
-              `Ei löytynyt valmiiksi käännettyä better-sqlite3-binääriä (${moduulipolku}) yhdistelmälle Electron ${electronVersion} / ${arch}. Tarkista verkkoyhteys ja GitHub-julkaisujen saatavuus (katso alkuperäinen virhe: error.cause). Tämä skripti EI käännä lähdekoodista automaattisesti eikä yritä sitä — kääntäminen on täysin erillinen, manuaalinen toimenpide ("pnpm --filter @penni/desktop run rebuild", vaatii pkgutilille rekisteröidyn Xcode Command Line Tools -asennuksen) eikä korjaa tätä pakkausta.`,
-              { cause: virhe },
-            ),
-          );
+          callback(virhe);
           return;
         }
       }

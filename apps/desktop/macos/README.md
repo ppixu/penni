@@ -121,4 +121,5 @@ Suoraan ladattava koonti ei käytä kansiolupia lainkaan.
 
 Universal-koonti (`PENNI_MAS_ARCH=universal`) on testaamatta: `pdfjs-dist` tuo mukaan
 arkkitehtuurikohtaisen `@napi-rs/canvas-darwin-<arch>`-natiivimoduulin, joka asentuu vain
-koneen omalle arkkitehtuurille.
+koneen omalle arkkitehtuurille. Samoin `scripts/paketoi.mjs` jättää `better-sqlite3`:sta mukaan
+vain kunkin arkkitehtuurin oman binäärin.

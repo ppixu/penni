@@ -20,7 +20,7 @@
   "devDependencies": {
     "@napi-rs/canvas": "^1.0.13",
     "@types/qrcode": "^1.5.5",
-    "pdfjs-dist": "^6.1.200",
+    "pdfjs-dist": "^6.5.438",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8",
     "zxing-wasm": "^3.1.6"
