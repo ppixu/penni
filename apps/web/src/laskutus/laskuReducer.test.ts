@@ -229,6 +229,29 @@ describe('ennakon hyvitys (laskuReducer)', () => {
     expect(tila.rivit.filter((r) => r.lisat?.ennakkoTosite === 5)).toHaveLength(2);
   });
 
+  it('korjaaVahennystenKoodit: vieras koodi vaihtuu ennakon ainoaan avoimeen koodiin, muuten tila ei muutu', () => {
+    const nolla = (alvKoodi: number) => ennakko({ alvKoodi, alvProsentti: 0 });
+    const vieras = laskuReducer(pohja(), {
+      type: 'lisaaEnnakonHyvitys',
+      ennakko: nolla(AlvKoodi.MYYNNIT_NETTO),
+      tili: 2861,
+    });
+    const korjaa = (tila: LaskuTila, avoimet: AvoinEnnakko[]) =>
+      laskuReducer(tila, { type: 'korjaaVahennystenKoodit', avoimet });
+
+    const korjattu = korjaa(vieras, [nolla(AlvKoodi.EIALV), ennakko()]);
+    expect(korjattu.rivit.at(-1)).toMatchObject({
+      alvKoodi: AlvKoodi.EIALV,
+      alvProsentti: 0,
+      aNettoSnt: -8_000,
+    });
+    // Oikea koodi, useampi vaihtoehto tai jo käytetty ennakko: sama tilaolio.
+    expect(korjaa(korjattu, [nolla(AlvKoodi.EIALV)])).toBe(korjattu);
+    const kaksi = [nolla(AlvKoodi.EIALV), nolla(AlvKoodi.RAKENNUSPALVELU_MYYNTI)];
+    expect(korjaa(vieras, kaksi)).toBe(vieras);
+    expect(korjaa(vieras, [])).toBe(vieras);
+  });
+
   it('ennakkoa ilman numeroa kuvataan tosite-id:llä', () => {
     const { numero: _n, ...ilmanNumeroa } = ennakko();
     const tila = laskuReducer(pohja(), {

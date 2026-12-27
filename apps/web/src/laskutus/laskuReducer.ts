@@ -63,6 +63,35 @@ export function onEnnakonVahennys(rivi: LomakeRivi): boolean {
   return rivi.lisat?.ennakkoTosite !== undefined;
 }
 
+/** Vähennysrivin ennakon avoimet alv-koodit rivin verokannalla (muulla rivillä tyhjä). */
+function ennakonAvoimetKoodit(rivi: LomakeRivi, avoimet: readonly AvoinEnnakko[]): number[] {
+  const ennakko = rivi.lisat?.ennakkoTosite;
+  if (ennakko === undefined) return [];
+  return avoimet
+    .filter((e) => e.tosite === ennakko && e.alvProsentti === rivi.alvProsentti)
+    .map((e) => e.alvKoodi);
+}
+
+/**
+ * Asiakkaan avoimista ennakoista ne, joita lomakkeella ei vielä vähennetä (yksi vähennysrivi per
+ * ennakko, alv-koodi ja verokanta). Vähennysrivi, jonka koodia ennakolla ei ole avoinna, varaa
+ * ennakon koko kannan: muuten saman ennakon voisi valita toiseen kertaan.
+ */
+export function valittavatEnnakot(
+  tila: LaskuTila,
+  avoimet: readonly AvoinEnnakko[],
+): AvoinEnnakko[] {
+  return avoimet.filter(
+    (e) =>
+      !tila.rivit.some(
+        (r) =>
+          r.lisat?.ennakkoTosite === e.tosite &&
+          r.alvProsentti === e.alvProsentti &&
+          (r.alvKoodi === e.alvKoodi || !ennakonAvoimetKoodit(r, avoimet).includes(r.alvKoodi)),
+      ),
+  );
+}
+
 /** Ennakon vähennysrivit pois; vähintään yksi rivi jää (tyhjä oletusrivi, jos mitään ei jäänyt). */
 function ilmanVahennyksia(tila: LaskuTila): LomakeRivi[] {
   const jaljella = tila.rivit.filter((r) => !onEnnakonVahennys(r));
@@ -175,6 +204,8 @@ export type LaskuAction =
   /** "Hyvitä ennakko": lisää vähennysrivin avoimen ennakon koko avoimella nettosummalla.
    *  `tili` on LaskuEnnakkotili-asetuksen arvo (undefined = asetus puuttuu). */
   | { type: 'lisaaEnnakonHyvitys'; ennakko: AvoinEnnakko; tili: number | undefined }
+  /** Luonnoksen vähennysrivien vanhat alv-koodit ennakon koodiksi (`avoimet` = asiakkaan avoimet). */
+  | { type: 'korjaaVahennystenKoodit'; avoimet: readonly AvoinEnnakko[] }
   | { type: 'setRivi'; avain: number; muutos: Partial<Omit<LomakeRivi, 'avain'>> }
   | { type: 'lisaaRivi' }
   | { type: 'poistaRivi'; avain: number };
@@ -230,6 +261,17 @@ export function laskuReducer(tila: LaskuTila, action: LaskuAction): LaskuTila {
         lisat: { ...(tili !== undefined ? { tili } : {}), ennakkoTosite: ennakko.tosite },
       };
       return { ...tila, rivit: [...tila.rivit, rivi] };
+    }
+    case 'korjaaVahennystenKoodit': {
+      let muuttui = false;
+      const rivit = tila.rivit.map((r) => {
+        const koodit = ennakonAvoimetKoodit(r, action.avoimet);
+        const [alvKoodi] = koodit;
+        if (alvKoodi === undefined || koodit.length > 1 || alvKoodi === r.alvKoodi) return r;
+        muuttui = true;
+        return { ...r, alvKoodi };
+      });
+      return muuttui ? { ...tila, rivit } : tila;
     }
     case 'setRivi':
       return {
