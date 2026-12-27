@@ -17,14 +17,14 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@fastify/static": "^7.0.4",
+    "@fastify/static": "^10.1.12",
     "@penni/contract": "workspace:*",
     "@penni/control": "workspace:*",
     "@penni/engine": "workspace:*",
     "@penni/euro": "workspace:*",
     "@penni/storage-sqlite": "workspace:*",
     "@ts-rest/fastify": "^3.52.1",
-    "fastify": "^4.28.1"
+    "fastify": "^5.12.10"
   },
   "devDependencies": {
     "@penni/storage-memory": "workspace:*",

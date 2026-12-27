@@ -17,8 +17,8 @@
     "@penni/engine": "workspace:*",
     "@penni/euro": "workspace:*",
     "@penni/luku": "workspace:*",
-    "better-sqlite3": "^12.11.1",
-    "pdfjs-dist": "^6.1.200"
+    "better-sqlite3": "^13.2.0",
+    "pdfjs-dist": "^6.5.438"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",

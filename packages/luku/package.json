@@ -22,7 +22,7 @@
   "dependencies": {
     "@penni/engine": "workspace:*",
     "@penni/euro": "workspace:*",
-    "pdfjs-dist": "^6.1.200"
+    "pdfjs-dist": "^6.5.438"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

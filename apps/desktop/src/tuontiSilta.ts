@@ -2,6 +2,7 @@ import type { KitsasYhteenveto, TuontiEdistyminen } from '@penni/tuonti';
 import { lueKitsas, yhteenveto } from '@penni/tuonti';
 import { dialog, ipcMain } from 'electron';
 import { type IpcLahettaja, ValitutPolut, tarkistaLahettaja } from './ipcRajaus.js';
+import { muistavaDialogi } from './muistavaDialogi.js';
 import { type TuonninTulos, tuoKirja } from './tuoKirja.js';
 
 /** Se osa Electronin dialog-moduulista jota tuonti tarvitsee — injektoitavissa testiä varten. */
@@ -103,7 +104,7 @@ export function tuontiKasittelijat(dialogi: TuontiDialogi, riippuvuudet: TuontiR
 
 /** Rekisteröi Kitsas-tuonnin ja kirjan avauksen IPC-kanavat. Kutsutaan kerran käynnistyksessä. */
 export function rekisteroiTuonti(riippuvuudet: TuontiRiippuvuudet): void {
-  const kasittelijat = tuontiKasittelijat(dialog, riippuvuudet);
+  const kasittelijat = tuontiKasittelijat(muistavaDialogi(dialog), riippuvuudet);
   ipcMain.handle('tuonti:valitse', (tapahtuma) => kasittelijat.valitse(tapahtuma));
   ipcMain.handle('tuonti:suorita', (tapahtuma, polku: string) =>
     kasittelijat.suorita(tapahtuma, polku),
