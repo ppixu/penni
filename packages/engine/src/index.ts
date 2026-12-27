@@ -1,6 +1,7 @@
 export * from './accounts/luonne.js';
 export * from './accounts/tili.js';
 export * from './liitteet/liite.js';
+export { sha256Heksa } from './liitteet/tiiviste.js';
 export * from './partners/kumppani.js';
 export * from './partners/kumppaninTunnistus.js';
 export * from './kohdennukset/kohdennus.js';

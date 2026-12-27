@@ -1,6 +1,7 @@
 import type { KpClient } from '@penni/asiakas';
 import { Euro } from '@penni/euro';
 import { describe, expect, it } from 'vitest';
+import { laskeSha } from '../liitteet/laskeSha.js';
 import { runLaskutusClientConformance } from './laskutusConformance.js';
 
 /** Seed shape shared by both client factories (mirrors the engine ConformanceSeed). */
@@ -339,6 +340,9 @@ export function runClientConformance(name: string, makeClient: MakeClient): void
       };
       const meta = await c.lisaaLiite(uusi);
       expect(meta).toMatchObject({ tosite: luonnos.id, nimi: 'kuitti.pdf' });
+      // Ilmoitettu sha ohitetaan; moottori laskee tarkisteen tavuista.
+      expect(meta.sha).toBe(await laskeSha(tavut));
+      expect((await c.haeLiite(meta.id))?.sha).toBe(meta.sha);
       expect((await c.haeLiite(meta.id))?.data).toEqual(tavut);
       expect((await c.haeTosite(luonnos.id))?.tila).toBe(50);
 

@@ -1,6 +1,7 @@
+import { createHash } from 'node:crypto';
 import { ResourceError, TositeTila, TositeTyyppi } from '@penni/engine';
 import type { Cents } from '@penni/euro';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createMemoryStorage } from '../../../storage-memory/src/memory.js';
 import {
   haeTosite,
@@ -313,6 +314,9 @@ describe('listaaViennit', () => {
   });
 });
 
+/** Tarkiste laskettuna moottorista riippumatta. */
+const sha256 = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
+
 describe('lisaaLiite', () => {
   const liite = (tosite: number) => ({
     tosite,
@@ -335,12 +339,21 @@ describe('lisaaLiite', () => {
     const t = await tallennaTosite(s, tosite('2026-06-01', TositeTila.LUONNOS), env);
     const meta = await lisaaLiite(s, liite(t.id), { ...env, lahde: 'agentti:testi' });
     expect(meta).toMatchObject({ tosite: t.id, nimi: 'kuitti.pdf', tyyppi: 'application/pdf' });
+    expect(meta.sha).toBe(sha256(liite(t.id).data));
     expect(await s.getLiitteet(t.id)).toHaveLength(1);
     const loki = await s.getLoki(t.id);
     expect(loki.at(-1)).toMatchObject({
       tila: TositeTila.LUONNOS,
       lahde: 'agentti:testi',
-      data: { liite: { id: meta.id, nimi: 'kuitti.pdf', tyyppi: 'application/pdf', sha: 'ab12' } },
+      // Kutsujan ilmoittama sha ('ab12') ohitetaan: tarkiste lasketaan tavuista.
+      data: {
+        liite: {
+          id: meta.id,
+          nimi: 'kuitti.pdf',
+          tyyppi: 'application/pdf',
+          sha: sha256(liite(t.id).data),
+        },
+      },
     });
     expect((await haeTosite(s, t.id))?.tila).toBe(TositeTila.LUONNOS);
   });
@@ -435,11 +448,12 @@ describe('tallennaLiite ja poistaLiite', () => {
     const s = createMemoryStorage(seed);
     const t = await tallennaTosite(s, tosite('2026-06-01', TositeTila.KIRJANPIDOSSA), env);
     const meta = await tallennaLiite(s, liite(t.id), { ...env, userId: 7 });
-    await tallennaLiite(s, { ...liite(t.id), id: meta.id, nimi: 'uusi.pdf', sha: 'cd34' }, env);
+    const uusi = new Uint8Array([4, 5]);
+    await tallennaLiite(s, { ...liite(t.id), id: meta.id, nimi: 'uusi.pdf', data: uusi }, env);
     await poistaLiite(s, meta.id, env);
     const tiedot = { id: meta.id, tyyppi: 'application/pdf' };
-    const eka = { ...tiedot, nimi: 'kuitti.pdf', sha: 'ab12' };
-    const toka = { ...tiedot, nimi: 'uusi.pdf', sha: 'cd34' };
+    const eka = { ...tiedot, nimi: 'kuitti.pdf', sha: sha256(liite(t.id).data) };
+    const toka = { ...tiedot, nimi: 'uusi.pdf', sha: sha256(uusi) };
     const loki = (await s.getLoki(t.id)).slice(1);
     expect(loki.map((l) => l.data)).toEqual([
       { liite: eka },
@@ -448,6 +462,30 @@ describe('tallennaLiite ja poistaLiite', () => {
     ]);
     expect(loki[0]?.userId).toBe(7);
     expect(await haeTosite(s, t.id)).toEqual(t);
+  });
+
+  it('tuodun liitteen poisto kirjaa lokiin tavuista lasketun tarkisteen, ei tallennettua', async () => {
+    const s = createMemoryStorage(seed);
+    const t = await tallennaTosite(s, tosite('2026-06-01', TositeTila.KIRJANPIDOSSA), env);
+    const tuotu = await s.saveLiite(liite(t.id));
+    expect(tuotu.sha).toBe('ab12');
+    await poistaLiite(s, tuotu.id, env);
+    expect((await s.getLoki(t.id)).at(-1)?.data).toMatchObject({
+      poistettuLiite: { id: tuotu.id, sha: sha256(liite(t.id).data) },
+    });
+  });
+
+  it('ilman Web Cryptoa vahvistamatonta tarkistetta ei tallenneta eikä kirjata', async () => {
+    const s = createMemoryStorage(seed);
+    const t = await tallennaTosite(s, tosite('2026-06-01', TositeTila.KIRJANPIDOSSA), env);
+    vi.stubGlobal('crypto', {});
+    try {
+      const meta = await tallennaLiite(s, liite(t.id), env);
+      expect('sha' in meta).toBe(false);
+      expect((await s.getLoki(t.id)).at(-1)?.data).toMatchObject({ liite: { sha: null } });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('luonnoksen liitteet toimivat lukitullakin päivällä', async () => {

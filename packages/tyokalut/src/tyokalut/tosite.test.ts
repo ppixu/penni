@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { TositeTyyppi } from '@penni/engine';
 import { describe, expect, it } from 'vitest';
 import { c, env, luoTestikirja } from '../testi/kirja.js';
@@ -68,7 +69,6 @@ describe('tosite', () => {
       tosite: t.id,
       nimi: 'kuitti.pdf',
       tyyppi: 'application/pdf',
-      sha: 'abc',
       luotu: '2026-04-10T10:00:00.000Z',
       data: new Uint8Array([1, 2, 3, 4, 5]),
     });
@@ -84,7 +84,9 @@ describe('tosite', () => {
       nimi: 'kuitti.pdf',
       tyyppi: 'application/pdf',
       koko: 5,
-      sha: 'abc',
+      sha: createHash('sha256')
+        .update(new Uint8Array([1, 2, 3, 4, 5]))
+        .digest('hex'),
     });
     expect(tulos.liitteet[0]).not.toHaveProperty('data');
   });
@@ -101,8 +103,9 @@ describe('tosite', () => {
   });
 
   it('returns a checksum stored as bytes (old Kitsas imports) as text', async () => {
-    const { client } = await luoTestikirja();
-    await client.tallennaLiite({
+    const { client, storage } = await luoTestikirja();
+    // Suoraan varastoon kuten tuonti: moottori laskisi tarkisteen itse.
+    await storage.saveLiite({
       tosite: 1,
       nimi: 'vanha.pdf',
       tyyppi: 'application/pdf',

@@ -1,6 +1,7 @@
 import { tositteenAlkupera } from '../alv/alkupera.js';
 import { normalisoiMerkkaukset } from '../kohdennukset/kohdennus.js';
-import type { LiiteMeta, UusiLiite } from '../liitteet/liite.js';
+import type { Liite, LiiteMeta, UusiLiite } from '../liitteet/liite.js';
+import { liitteenTarkiste } from '../liitteet/tiiviste.js';
 import { etsiKumppaniNimella } from '../partners/kumppaninTunnistus.js';
 import { tarkasta, voiValmistua } from '../validation/tarkasta.js';
 import { TositeTila, onKirjanpidossa } from '../vouchers/enums.js';
@@ -236,14 +237,26 @@ export async function lisaaLiite(
   tarkistaEiLukittu(tosite, await haeLukitusraja(storage));
 
   const { id: _id, roolinimi: _rooli, ...uusi } = liite;
-  const meta = await storage.saveLiite(uusi);
-  await kirjaaLiiteloki(storage, tosite, env, { liite: lokinLiite(meta) });
+  const meta = await storage.saveLiite(await tarkisteella(uusi));
+  await kirjaaLiiteloki(storage, tosite, env, { liite: lokinLiite(meta, meta.sha) });
   return meta;
 }
 
-/** Liitteen tiedot lokirivillä (ei tavuja). */
-function lokinLiite(l: LiiteMeta) {
-  return { id: l.id, nimi: l.nimi, tyyppi: l.tyyppi, sha: l.sha ?? null };
+/** Korvaa kutsujan ilmoittaman tarkisteen tavuista lasketulla. */
+async function tarkisteella(liite: UusiLiite): Promise<UusiLiite> {
+  const { sha: _ilmoitettu, ...muut } = liite;
+  const sha = await liitteenTarkiste(liite.data);
+  return sha === undefined ? muut : { ...muut, sha };
+}
+
+/** Liitteen tiedot lokirivillä (ei tavuja). `sha` on aina moottorin laskema, muuten null. */
+function lokinLiite(l: LiiteMeta, sha: string | undefined) {
+  return { id: l.id, nimi: l.nimi, tyyppi: l.tyyppi, sha: sha ?? null };
+}
+
+/** Kannasta poistuvan liitteen lokitiedot: tarkiste sen tavuista, ei tallennetusta kentästä. */
+async function poistuvanTiedot(l: Liite) {
+  return lokinLiite(l, await liitteenTarkiste(l.data));
 }
 
 /** Liitemuutos tositteen lokiin; tositteen tila ja numero pysyvät ennallaan. */
@@ -271,23 +284,23 @@ export async function tallennaLiite(
   const tosite = await storage.getTosite(liite.tosite);
   tarkistaEiLukittu(tosite, lukitusraja);
 
-  let korvattava: LiiteMeta | null | undefined;
-  if (liite.id !== undefined) korvattava = await storage.getLiite(liite.id);
-  else if (liite.roolinimi)
-    korvattava = (await storage.getLiitteet(liite.tosite)).find(
-      (l) => l.roolinimi === liite.roolinimi,
-    );
-  const siirto = korvattava != null && korvattava.tosite !== liite.tosite;
-  const lahto = siirto ? await storage.getTosite((korvattava as LiiteMeta).tosite) : null;
+  const korvattavanId =
+    liite.id ??
+    (liite.roolinimi
+      ? (await storage.getLiitteet(liite.tosite)).find((l) => l.roolinimi === liite.roolinimi)?.id
+      : undefined);
+  const korvattava = korvattavanId !== undefined ? await storage.getLiite(korvattavanId) : null;
+  const siirto = korvattava !== null && korvattava.tosite !== liite.tosite;
+  const lahto = siirto ? await storage.getTosite(korvattava.tosite) : null;
   tarkistaEiLukittu(lahto, lukitusraja);
+  const poistuva = korvattava ? await poistuvanTiedot(korvattava) : undefined;
 
-  const meta = await storage.saveLiite(liite);
-  if (lahto && korvattava)
-    await kirjaaLiiteloki(storage, lahto, env, { poistettuLiite: lokinLiite(korvattava) });
+  const meta = await storage.saveLiite(await tarkisteella(liite));
+  if (lahto) await kirjaaLiiteloki(storage, lahto, env, { poistettuLiite: poistuva });
   if (tosite)
     await kirjaaLiiteloki(storage, tosite, env, {
-      liite: lokinLiite(meta),
-      ...(korvattava && !siirto ? { korvattuLiite: lokinLiite(korvattava) } : {}),
+      liite: lokinLiite(meta, meta.sha),
+      ...(poistuva && !siirto ? { korvattuLiite: poistuva } : {}),
     });
   return meta;
 }
@@ -299,7 +312,7 @@ export async function poistaLiite(storage: Storage, id: number, env: ResourceEnv
   tarkistaEiLukittu(tosite, await haeLukitusraja(storage));
   await storage.deleteLiite(id);
   if (liite && tosite)
-    await kirjaaLiiteloki(storage, tosite, env, { poistettuLiite: lokinLiite(liite) });
+    await kirjaaLiiteloki(storage, tosite, env, { poistettuLiite: await poistuvanTiedot(liite) });
 }
 
 export async function listaaViennit(
