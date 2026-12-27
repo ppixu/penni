@@ -8,7 +8,9 @@ import {
   listaaTositteet,
   listaaViennit,
   muutaTositteenTila,
+  poistaLiite,
   poistaTosite,
+  tallennaLiite,
   tallennaTosite,
 } from './tositeResource.js';
 
@@ -379,5 +381,91 @@ describe('lisaaLiite', () => {
     expect(toka.id).not.toBe(eka.id);
     expect(toka.roolinimi).toBeUndefined();
     expect(await s.getLiitteet(t.id)).toHaveLength(2);
+  });
+});
+
+describe('tallennaLiite ja poistaLiite', () => {
+  const liite = (tosite: number) => ({
+    tosite,
+    nimi: 'kuitti.pdf',
+    tyyppi: 'application/pdf',
+    sha: 'ab12',
+    luotu: '2026-06-01T00:00:00.000Z',
+    data: new Uint8Array([1, 2, 3]),
+  });
+  const tosite = (pvm: string, tila: number) => ({
+    pvm,
+    tyyppi: 0,
+    sarja: '',
+    tila,
+    viennit: vientiPari(1000).viennit.map((v) => ({ ...v, pvm })),
+  });
+  const lukittu = async () => {
+    const s = createMemoryStorage(seed);
+    const t = await tallennaTosite(s, tosite('2026-03-01', TositeTila.KIRJANPIDOSSA), env);
+    const meta = await tallennaLiite(s, liite(t.id), env);
+    await s.patchAsetukset({ TilitPaatetty: '2026-03-31' });
+    return { s, t, meta };
+  };
+
+  it('lukitun kauden tositteen liitettä ei voi lisätä, korvata eikä poistaa', async () => {
+    const { s, t, meta } = await lukittu();
+    const lokia = (await s.getLoki(t.id)).length;
+    const hylkays = { code: 'PVMLUKITTU' };
+    await expect(tallennaLiite(s, liite(t.id), env)).rejects.toMatchObject(hylkays);
+    await expect(
+      tallennaLiite(s, { ...liite(t.id), id: meta.id, data: new Uint8Array([9]) }, env),
+    ).rejects.toMatchObject(hylkays);
+    await expect(poistaLiite(s, meta.id, env)).rejects.toMatchObject(hylkays);
+    expect((await s.getLiite(meta.id))?.data).toEqual(new Uint8Array([1, 2, 3]));
+    expect(await s.getLiitteet(t.id)).toHaveLength(1);
+    expect(await s.getLoki(t.id)).toHaveLength(lokia);
+  });
+
+  it('lukitun tositteen liitettä ei voi siirtää avoimelle tositteelle', async () => {
+    const { s, t, meta } = await lukittu();
+    const avoin = await tallennaTosite(s, tosite('2026-06-01', TositeTila.KIRJANPIDOSSA), env);
+    await expect(
+      tallennaLiite(s, { ...liite(avoin.id), id: meta.id }, env),
+    ).rejects.toMatchObject({ code: 'PVMLUKITTU' });
+    expect(await s.getLiitteet(t.id)).toHaveLength(1);
+  });
+
+  it('lisäys, korvaus ja poisto jäävät tositelokiin; tila ja numero säilyvät', async () => {
+    const s = createMemoryStorage(seed);
+    const t = await tallennaTosite(s, tosite('2026-06-01', TositeTila.KIRJANPIDOSSA), env);
+    const meta = await tallennaLiite(s, liite(t.id), { ...env, userId: 7 });
+    await tallennaLiite(s, { ...liite(t.id), id: meta.id, nimi: 'uusi.pdf', sha: 'cd34' }, env);
+    await poistaLiite(s, meta.id, env);
+    const tiedot = { id: meta.id, tyyppi: 'application/pdf' };
+    const eka = { ...tiedot, nimi: 'kuitti.pdf', sha: 'ab12' };
+    const toka = { ...tiedot, nimi: 'uusi.pdf', sha: 'cd34' };
+    const loki = (await s.getLoki(t.id)).slice(1);
+    expect(loki.map((l) => l.data)).toEqual([
+      { liite: eka },
+      { liite: toka, korvattuLiite: eka },
+      { poistettuLiite: toka },
+    ]);
+    expect(loki[0]?.userId).toBe(7);
+    expect(await haeTosite(s, t.id)).toEqual(t);
+  });
+
+  it('luonnoksen liitteet toimivat lukitullakin päivällä', async () => {
+    const s = createMemoryStorage(seed);
+    const t = await tallennaTosite(s, tosite('2026-03-01', TositeTila.LUONNOS), env);
+    await s.patchAsetukset({ TilitPaatetty: '2026-03-31' });
+    const meta = await tallennaLiite(s, liite(t.id), env);
+    await poistaLiite(s, meta.id, env);
+    expect(await s.getLiitteet(t.id)).toHaveLength(0);
+    expect((await haeTosite(s, t.id))?.tila).toBe(TositeTila.LUONNOS);
+  });
+
+  it('liite ilman tositetta tallentuu ja poistuu, ja olematon poisto on hiljainen', async () => {
+    const s = createMemoryStorage(seed);
+    const meta = await tallennaLiite(s, liite(0), env);
+    expect(await s.getLiite(meta.id)).not.toBeNull();
+    await poistaLiite(s, meta.id, env);
+    expect(await s.getLiite(meta.id)).toBeNull();
+    await expect(poistaLiite(s, 999, env)).resolves.toBeUndefined();
   });
 });

@@ -8,6 +8,7 @@ import type { IsoDate, Tosite, TositeRivi, TositeVienti } from '../vouchers/type
 import { rakennaValidointiKonteksti } from './context.js';
 import { pitaakoNumeroUusiksi, tilikausiPaivalle } from './numbering.js';
 import {
+  type AuditCtx,
   type ListattuTosite,
   type ResourceEnv,
   ResourceError,
@@ -36,6 +37,15 @@ function tarkistaEiLukittu(vanha: StoredTosite | null, lukitusraja: IsoDate | nu
   if (osuuLukkoon) {
     throw new ResourceError('PVMLUKITTU', 'Tosite osuu lukittuun tilikauteen');
   }
+}
+
+/** Lokirivin aika ja tekijä pyynnön ympäristöstä. */
+function auditTiedot(env: ResourceEnv): AuditCtx {
+  return {
+    aika: env.aika,
+    ...(env.userId !== undefined ? { userId: env.userId } : {}),
+    ...(env.lahde !== undefined ? { lahde: env.lahde } : {}),
+  };
 }
 
 /** Merkkauslista kanoniseen muotoon (nouseva, uniikki; tyhjä => avain pois). Ilman avainta palauttaa
@@ -145,11 +155,7 @@ export async function tallennaTosite(
     throw new ResourceError('EIVALMISTU', `Tositetta ei voi kirjata: ${estavat.join(', ')}`);
   }
 
-  return storage.saveTosite(voucher, {
-    aika: env.aika,
-    ...(env.userId !== undefined ? { userId: env.userId } : {}),
-    ...(env.lahde !== undefined ? { lahde: env.lahde } : {}),
-  });
+  return storage.saveTosite(voucher, auditTiedot(env));
 }
 
 export async function muutaTositteenTila(
@@ -188,30 +194,20 @@ export async function muutaTositteenTila(
     }
   }
 
-  const audit = {
-    aika: env.aika,
-    ...(env.userId !== undefined ? { userId: env.userId } : {}),
-    ...(env.lahde !== undefined ? { lahde: env.lahde } : {}),
-  };
-  return storage.patchTositeTila(id, tila, tunniste, audit, { tila });
+  return storage.patchTositeTila(id, tila, tunniste, auditTiedot(env), { tila });
 }
 
 export async function poistaTosite(storage: Storage, id: number, env: ResourceEnv): Promise<void> {
   const vanha = await storage.getTosite(id);
   if (!vanha) throw new ResourceError('EITOSITETTA', `Tositetta ${id} ei ole`);
   tarkistaEiLukittu(vanha, await haeLukitusraja(storage));
-  const audit = {
-    aika: env.aika,
-    ...(env.userId !== undefined ? { userId: env.userId } : {}),
-    ...(env.lahde !== undefined ? { lahde: env.lahde } : {}),
-  };
-  await storage.softDeleteTosite(id, audit);
+  await storage.softDeleteTosite(id, auditTiedot(env));
 }
 
 /**
  * Liittää uuden liitteen (kuitti, lasku) tositteelle kirjattuna muutoksena — agenttirajapinnan
- * (CLI) polku. Sovelluksen oma liitelataus käyttää suoraa tallennaLiite-kutsua; tämä lisää sen
- * päälle kaksi sääntöä:
+ * (CLI) polku. Sovelluksen oma liitelataus käyttää tallennaLiite-kutsua, jossa on sama
+ * lukitustarkistus ja lokimerkintä; tämä on vain-lisäävä ja tarkistaa myös tositteen tilan:
  *
  * - Liitteen saa vain LUONNOKSELLE (tila 50) tai kirjatulle (tila >= 100) tositteelle, ja
  *   kirjatulle vain, jos se ei osu lukittuun kauteen (sama sääntö kuin poistossa/muokkauksessa:
@@ -241,15 +237,69 @@ export async function lisaaLiite(
 
   const { id: _id, roolinimi: _rooli, ...uusi } = liite;
   const meta = await storage.saveLiite(uusi);
-  const audit = {
-    aika: env.aika,
-    ...(env.userId !== undefined ? { userId: env.userId } : {}),
-    ...(env.lahde !== undefined ? { lahde: env.lahde } : {}),
-  };
-  await storage.patchTositeTila(tosite.id, tosite.tila, tosite.tunniste, audit, {
-    liite: { id: meta.id, nimi: meta.nimi, tyyppi: meta.tyyppi, sha: meta.sha ?? null },
-  });
+  await kirjaaLiiteloki(storage, tosite, env, { liite: lokinLiite(meta) });
   return meta;
+}
+
+/** Liitteen tiedot lokirivillä (ei tavuja). */
+function lokinLiite(l: LiiteMeta) {
+  return { id: l.id, nimi: l.nimi, tyyppi: l.tyyppi, sha: l.sha ?? null };
+}
+
+/** Liitemuutos tositteen lokiin; tositteen tila ja numero pysyvät ennallaan. */
+async function kirjaaLiiteloki(
+  storage: Storage,
+  tosite: StoredTosite,
+  env: ResourceEnv,
+  data: unknown,
+): Promise<void> {
+  await storage.patchTositeTila(tosite.id, tosite.tila, tosite.tunniste, auditTiedot(env), data);
+}
+
+/**
+ * Sovelluksen liitelataus: uusi liite, tai id:llä / roolinimellä olemassa olevan korvaus. Lukitun
+ * kauden kirjatun tositteen aineisto on lopullinen (PVMLUKITTU) — myös silloin, kun annettu id
+ * kuuluu toisen, lukitun tositteen liitteelle. Muutos jää tositelokiin; korvatun liitteen tiedot
+ * ovat lokirivin kentässä `korvattuLiite`.
+ */
+export async function tallennaLiite(
+  storage: Storage,
+  liite: UusiLiite,
+  env: ResourceEnv,
+): Promise<LiiteMeta> {
+  const lukitusraja = await haeLukitusraja(storage);
+  const tosite = await storage.getTosite(liite.tosite);
+  tarkistaEiLukittu(tosite, lukitusraja);
+
+  let korvattava: LiiteMeta | null | undefined;
+  if (liite.id !== undefined) korvattava = await storage.getLiite(liite.id);
+  else if (liite.roolinimi)
+    korvattava = (await storage.getLiitteet(liite.tosite)).find(
+      (l) => l.roolinimi === liite.roolinimi,
+    );
+  const siirto = korvattava != null && korvattava.tosite !== liite.tosite;
+  const lahto = siirto ? await storage.getTosite((korvattava as LiiteMeta).tosite) : null;
+  tarkistaEiLukittu(lahto, lukitusraja);
+
+  const meta = await storage.saveLiite(liite);
+  if (lahto && korvattava)
+    await kirjaaLiiteloki(storage, lahto, env, { poistettuLiite: lokinLiite(korvattava) });
+  if (tosite)
+    await kirjaaLiiteloki(storage, tosite, env, {
+      liite: lokinLiite(meta),
+      ...(korvattava && !siirto ? { korvattuLiite: lokinLiite(korvattava) } : {}),
+    });
+  return meta;
+}
+
+/** Poistaa liitteen: lukitun kauden kirjatulta tositteelta ei (PVMLUKITTU); poisto jää lokiin. */
+export async function poistaLiite(storage: Storage, id: number, env: ResourceEnv): Promise<void> {
+  const liite = await storage.getLiite(id);
+  const tosite = liite ? await storage.getTosite(liite.tosite) : null;
+  tarkistaEiLukittu(tosite, await haeLukitusraja(storage));
+  await storage.deleteLiite(id);
+  if (liite && tosite)
+    await kirjaaLiiteloki(storage, tosite, env, { poistettuLiite: lokinLiite(liite) });
 }
 
 export async function listaaViennit(

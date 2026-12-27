@@ -22,6 +22,7 @@ import { LiitePaneeli } from '@/liitteet/LiitePaneeli';
 import { type LadattavaLiite, LiitteidenLataus } from '@/liitteet/LiitteidenLataus';
 import { avaaLiiteErikseen } from '@/liitteet/avaaLiite';
 import { laskeSha } from '@/liitteet/laskeSha';
+import { vahvistaLiitteenPoisto } from '@/liitteet/vahvistaPoisto';
 import { TallennuksenTila } from '@/tallennus/TallennuksenTila';
 import { useAutomaattinenTallennus } from '@/tallennus/useAutomaattinenTallennus';
 import { useTallentamatonVaroitus } from '@/tallentamaton/useTallentamatonVaroitus';
@@ -285,6 +286,7 @@ function UusiTositeLomake({
   }
 
   async function poistaLiite(liiteId: number) {
+    if (!vahvistaLiitteenPoisto(liitteet, liiteId)) return;
     setLiiteVirhe(null);
     if (liiteId === luettava.current) {
       luku.peru();

@@ -404,12 +404,12 @@ export class InProcessClient implements KpClient {
     return haeLiite(this.storage, id);
   }
   tallennaLiite(liite: UusiLiite): Promise<LiiteMeta> {
-    return tallennaLiite(this.storage, liite);
+    return tallennaLiite(this.storage, liite, this.env());
   }
   lisaaLiite(liite: UusiLiite): Promise<LiiteMeta> {
     return lisaaLiite(this.storage, liite, this.env());
   }
   poistaLiite(id: number): Promise<void> {
-    return poistaLiite(this.storage, id);
+    return poistaLiite(this.storage, id, this.env());
   }
 }

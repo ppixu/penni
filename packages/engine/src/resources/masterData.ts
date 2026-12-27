@@ -1,5 +1,5 @@
 import type { TiliData } from '../accounts/tili.js';
-import type { Liite, LiiteMeta, UusiLiite } from '../liitteet/liite.js';
+import type { Liite, LiiteMeta } from '../liitteet/liite.js';
 import type { Kumppani, UusiKumppani } from '../partners/kumppani.js';
 import type { IsoDate } from '../vouchers/types.js';
 import type { Asetukset, InitBundle, InitPatch, Storage, Tilikausi } from './storage.js';
@@ -72,14 +72,6 @@ export async function haeLiitteet(storage: Storage, tosite: number): Promise<Lii
 
 export async function haeLiite(storage: Storage, id: number): Promise<Liite | null> {
   return storage.getLiite(id);
-}
-
-export async function tallennaLiite(storage: Storage, liite: UusiLiite): Promise<LiiteMeta> {
-  return storage.saveLiite(liite);
-}
-
-export async function poistaLiite(storage: Storage, id: number): Promise<void> {
-  await storage.deleteLiite(id);
 }
 
 export async function haeAsetukset(storage: Storage): Promise<Asetukset> {
