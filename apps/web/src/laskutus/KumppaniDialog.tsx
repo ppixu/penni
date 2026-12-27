@@ -13,14 +13,17 @@ const KENTTA_LUOKKA =
  * ei fokus-trapia — vakiintunut kompromissi). Onnistunut tallennus → onValittu(id).
  */
 export function KumppaniDialog({
+  alkunimi = '',
   onValittu,
   onPeruuta,
 }: {
+  /** Asiakaskenttään jo kirjoitettu nimi. */
+  alkunimi?: string;
   onValittu: (id: number) => void;
   onPeruuta: () => void;
 }) {
   const { tallenna, virheviesti, tallentaa } = useTallennaKumppani();
-  const [nimi, setNimi] = useState('');
+  const [nimi, setNimi] = useState(alkunimi);
   const [osoite, setOsoite] = useState('');
   const [postinumero, setPostinumero] = useState('');
   const [kaupunki, setKaupunki] = useState('');

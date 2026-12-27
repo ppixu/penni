@@ -43,7 +43,8 @@ export function OstolaskuLomake({
   const { data: kumppanit } = useKumppanit();
   const { data: kohdennukset } = useKohdennukset();
   const { tallenna, virheviesti, tallentaa } = useTallennaOstolasku();
-  const [dialogiAuki, setDialogiAuki] = useState(false);
+  /** Pikaluonnin alkunimi; `null` = dialogi kiinni. */
+  const [uusiNimi, setUusiNimi] = useState<string | null>(null);
   const { onkoLikainen, asetaPohja } = useMuutosseuranta(tila, ostolaskuVertailuun);
   const varoitus = useTallentamatonVaroitus(onkoLikainen);
 
@@ -107,7 +108,7 @@ export function OstolaskuLomake({
               arvo={tila.kumppani}
               ariaLabel="Toimittaja"
               onValitse={(id) => dispatch({ type: 'setKumppani', kumppani: id })}
-              onUusiAsiakas={() => setDialogiAuki(true)}
+              onUusiAsiakas={setUusiNimi}
             />
           </div>
         </div>
@@ -155,13 +156,14 @@ export function OstolaskuLomake({
           </Button>
         </div>
 
-        {dialogiAuki && (
+        {uusiNimi !== null && (
           <KumppaniDialog
+            alkunimi={uusiNimi}
             onValittu={(id) => {
               dispatch({ type: 'setKumppani', kumppani: id });
-              setDialogiAuki(false);
+              setUusiNimi(null);
             }}
-            onPeruuta={() => setDialogiAuki(false)}
+            onPeruuta={() => setUusiNimi(null)}
           />
         )}
         {varoitus}

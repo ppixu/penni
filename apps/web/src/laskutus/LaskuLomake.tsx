@@ -125,7 +125,8 @@ export function LaskuLomake({
   const { kirjaa, virheviesti: kirjausVirhe, kirjaamassa } = useKirjaaLaskuluonnos();
   const { poista, virheviesti: poistoVirhe, poistaa } = usePoistaLaskuluonnos();
   const [huomio, setHuomio] = useState<string | null>(null);
-  const [dialogiAuki, setDialogiAuki] = useState(false);
+  /** Pikaluonnin alkunimi; `null` = dialogi kiinni. */
+  const [uusiNimi, setUusiNimi] = useState<string | null>(null);
   const [ennakkoValintaAuki, setEnnakkoValintaAuki] = useState(false);
   const seurattava = useMemo(() => ({ tila, vastaanottajat }), [tila, vastaanottajat]);
   const { onkoLikainen, asetaPohja } = useMuutosseuranta(seurattava, lomakeVertailuun);
@@ -301,7 +302,7 @@ export function LaskuLomake({
                 arvo={tila.kumppani}
                 ariaLabel="Asiakas"
                 onValitse={(id) => dispatch({ type: 'setKumppani', kumppani: id })}
-                onUusiAsiakas={() => setDialogiAuki(true)}
+                onUusiAsiakas={setUusiNimi}
               />
             </div>
           )}
@@ -460,13 +461,14 @@ export function LaskuLomake({
           </div>
         </div>
 
-        {dialogiAuki && (
+        {uusiNimi !== null && (
           <KumppaniDialog
+            alkunimi={uusiNimi}
             onValittu={(id) => {
               dispatch({ type: 'setKumppani', kumppani: id });
-              setDialogiAuki(false);
+              setUusiNimi(null);
             }}
-            onPeruuta={() => setDialogiAuki(false)}
+            onPeruuta={() => setUusiNimi(null)}
           />
         )}
         {varoitus}

@@ -9,6 +9,12 @@ function valitunNimi(kumppanit: readonly Kumppani[], arvo: number | undefined): 
   return kumppanit.find((k) => k.id === arvo)?.nimi ?? String(arvo);
 }
 
+/** Hakuteksti pikaluonnin nimeksi: ei jo valittua asiakasta eikä hakua "uusi", jolla etsittiin tätä riviä. */
+function pikaluonninNimi(haku: string, valittu: string): string {
+  const nimi = haku.trim();
+  return nimi === valittu || 'uusi asiakas'.startsWith(nimi.toLowerCase()) ? '' : nimi;
+}
+
 const ITEM_LUOKKA = cn(
   'flex cursor-pointer items-center gap-2 rounded-[5px] px-2 py-1.5 text-[12.5px]',
   'data-[selected=true]:bg-[var(--accent-soft)] data-[selected=true]:text-[var(--accent)]',
@@ -30,10 +36,14 @@ export function KumppaniValitsin({
   arvo?: number | undefined;
   ariaLabel: string;
   onValitse: (id: number) => void;
-  onUusiAsiakas: () => void;
+  /** `haku` on kirjoitettu nimi, jolla pikaluonti voi täyttää nimen valmiiksi (tai tyhjä). */
+  onUusiAsiakas: (haku: string) => void;
 }) {
   const [auki, setAuki] = useState(false);
   const [haku, setHaku] = useState(() => valitunNimi(kumppanit, arvo));
+  // Korostettu rivi. Tyhjä = cmdk korostaa ensimmäisen osuman; nollataan listan sulkeutuessa,
+  // jottei korostus jää "+ Uusi asiakas" -riville seuraavaan hakuun.
+  const [korostus, setKorostus] = useState('');
 
   // Heijasta ulkoinen valinta syötteen tekstiin (esim. pikaluontidialogin jälkeen:
   // arvo vaihtuu heti ja nimi tarkentuu kun kumppanit-lista on invalidoitu ja haettu).
@@ -53,8 +63,11 @@ export function KumppaniValitsin({
   }, [kumppanit, arvo]);
 
   return (
-    <div className="relative">
+    // Kenttä voi olla otsikkotyylisen kehyksen sisällä: palautetaan leipäteksti.
+    <div className="relative font-normal text-[var(--text)] normal-case tracking-normal">
       <Command
+        value={korostus}
+        onValueChange={setKorostus}
         // cmdk pakottaa inputin aria-labelledby:n sisäiseen <label>iin — saavutettava
         // nimi annetaan Commandin label-propilla (sama kuin TiliValitsimessa).
         label={ariaLabel}
@@ -102,7 +115,8 @@ export function KumppaniValitsin({
               value="uusi-asiakas"
               onSelect={() => {
                 setAuki(false);
-                onUusiAsiakas();
+                setKorostus('');
+                onUusiAsiakas(pikaluonninNimi(haku, valitunNimi(kumppanit, arvo)));
               }}
               className={cn(ITEM_LUOKKA, 'font-semibold text-[var(--accent)]')}
             >

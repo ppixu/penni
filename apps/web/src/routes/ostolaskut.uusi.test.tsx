@@ -41,7 +41,9 @@ describe('Uusi ostolasku -lomake', () => {
     await user.type(toimittaja, 'Tukku');
     await user.keyboard('{Enter}');
     const dialogi = await screen.findByRole('dialog', { name: 'Uusi asiakas' });
-    await user.type(within(dialogi).getByLabelText('Nimi'), 'Tukku Oy');
+    // Kenttään jo kirjoitettu nimi on dialogissa valmiina.
+    expect(within(dialogi).getByLabelText('Nimi')).toHaveValue('Tukku');
+    await user.type(within(dialogi).getByLabelText('Nimi'), ' Oy');
     await user.click(within(dialogi).getByRole('button', { name: 'Tallenna' }));
     // Dialogi sulkeutuu ja valitsin näyttää uuden toimittajan (kumppanit-invalidointi).
     await waitFor(() =>
