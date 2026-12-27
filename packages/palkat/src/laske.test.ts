@@ -250,6 +250,15 @@ describe('laskePalkka: ennakonpidätys', () => {
     expect(h.tulos.ennakonpidatys).toBe(31);
   });
 
+  it('verokortti ilman tulorajaa: koko palkka lisäprosentilla ja varoitus', () => {
+    const t2 = tyontekija({ verokortit: [kortti(2000, 0, 0)] });
+    const h = laskePalkka(syote(t2, [palkka(300_000)]), ymp(0));
+    expect(h.tulos.ennakonpidatys).toBe(0);
+    expect(h.tulos.varoitukset).toHaveLength(1);
+    expect(h.tulos.varoitukset[0]).toContain('puuttuu tuloraja');
+    expect(h.tulos.varoitukset[0]).toContain('lisäprosentti 0 %');
+  });
+
   it('ilman verokorttia 60 % ja varoitus (VH/7526 §6.1.1)', () => {
     // 3 000,00 × 60 % = 1 800,00
     const h = laskePalkka(syote(tyontekija(), [palkka(300_000)]), ymp(0));
