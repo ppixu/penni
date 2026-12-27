@@ -73,94 +73,96 @@ export function IlmoitusHistoria({
         {rivit.length === 0 ? (
           <p className="text-[13.5px] text-[var(--text-muted)]">Ei annettuja ilmoituksia.</p>
         ) : (
-          <table className="w-full border-collapse text-[13px]">
-            <thead>
-              <tr>
-                <th className={OTSIKKOLUOKKA}>Kausi</th>
-                <th className={OTSIKKOLUOKKA}>Eräpäivä</th>
-                <th className={`${OTSIKKOLUOKKA} text-right`}>Maksettava</th>
-                <th className={`${OTSIKKOLUOKKA} pl-6`}>Tosite</th>
-                <th className={OTSIKKOLUOKKA} />
-              </tr>
-            </thead>
-            <tbody>
-              {rivit.map((tosite) => {
-                const kausi =
-                  tosite.otsikko === undefined ? null : parsiIlmoitusOtsikko(tosite.otsikko);
-                // Sama tositepäivä-varajärjestely kuin usePoistaAlvIlmoitus-hookin rajan
-                // kelauksessa (kysely.ts): jos uusimman ilmoituksen otsikko ei parsiudu,
-                // loppupvm-vertailu ei saa jumiutua eikä estää poistoa ikuisesti.
-                const loppupvm = kausi?.loppupvm ?? tosite.pvm;
-                const uusin = raja != null && raja !== '' && loppupvm === raja;
-                return (
-                  <tr
-                    key={tosite.id}
-                    tabIndex={0}
-                    onClick={() => {
-                      if (kausi) onValitse(kausi);
-                    }}
-                    onKeyDown={(e) => {
-                      if ((e.key === 'Enter' || e.key === ' ') && kausi) {
-                        e.preventDefault();
-                        onValitse(kausi);
-                      }
-                    }}
-                    className="cursor-pointer border-t border-[var(--border)] hover:bg-[var(--bg-subtle)]"
-                  >
-                    <td className="py-[7px] tabular-nums">
-                      {kausi
-                        ? `${muotoilePvm(kausi.alkupvm)} – ${muotoilePvm(kausi.loppupvm)}`
-                        : muotoilePvm(tosite.pvm)}
-                    </td>
-                    <td className="py-[7px] tabular-nums">
-                      {kausi ? muotoilePvm(alvErapaiva(kausi.loppupvm, kausiKk)) : '—'}
-                    </td>
-                    <td className="py-[7px] text-right tabular-nums">
-                      {muotoileEuro(maksettava(tosite))}
-                    </td>
-                    <td className="py-[7px] pl-6">
-                      <Link
-                        to="/tositteet/$id"
-                        params={{ id: String(tosite.id) }}
-                        onClick={(e) => e.stopPropagation()}
-                        className="text-[var(--accent)] hover:underline"
-                      >
-                        Tosite
-                      </Link>
-                      {kausi && (
-                        <button
+          <div className="relative puhelin:overflow-x-auto puhelin:[&>table]:min-w-[640px]">
+            <table className="w-full border-collapse text-[13px]">
+              <thead>
+                <tr>
+                  <th className={OTSIKKOLUOKKA}>Kausi</th>
+                  <th className={OTSIKKOLUOKKA}>Eräpäivä</th>
+                  <th className={`${OTSIKKOLUOKKA} text-right`}>Maksettava</th>
+                  <th className={`${OTSIKKOLUOKKA} pl-6`}>Tosite</th>
+                  <th className={OTSIKKOLUOKKA} />
+                </tr>
+              </thead>
+              <tbody>
+                {rivit.map((tosite) => {
+                  const kausi =
+                    tosite.otsikko === undefined ? null : parsiIlmoitusOtsikko(tosite.otsikko);
+                  // Sama tositepäivä-varajärjestely kuin usePoistaAlvIlmoitus-hookin rajan
+                  // kelauksessa (kysely.ts): jos uusimman ilmoituksen otsikko ei parsiudu,
+                  // loppupvm-vertailu ei saa jumiutua eikä estää poistoa ikuisesti.
+                  const loppupvm = kausi?.loppupvm ?? tosite.pvm;
+                  const uusin = raja != null && raja !== '' && loppupvm === raja;
+                  return (
+                    <tr
+                      key={tosite.id}
+                      tabIndex={0}
+                      onClick={() => {
+                        if (kausi) onValitse(kausi);
+                      }}
+                      onKeyDown={(e) => {
+                        if ((e.key === 'Enter' || e.key === ' ') && kausi) {
+                          e.preventDefault();
+                          onValitse(kausi);
+                        }
+                      }}
+                      className="cursor-pointer border-t border-[var(--border)] hover:bg-[var(--bg-subtle)]"
+                    >
+                      <td className="py-[7px] tabular-nums">
+                        {kausi
+                          ? `${muotoilePvm(kausi.alkupvm)} – ${muotoilePvm(kausi.loppupvm)}`
+                          : muotoilePvm(tosite.pvm)}
+                      </td>
+                      <td className="py-[7px] tabular-nums">
+                        {kausi ? muotoilePvm(alvErapaiva(kausi.loppupvm, kausiKk)) : '—'}
+                      </td>
+                      <td className="py-[7px] text-right tabular-nums">
+                        {muotoileEuro(maksettava(tosite))}
+                      </td>
+                      <td className="py-[7px] pl-6">
+                        <Link
+                          to="/tositteet/$id"
+                          params={{ id: String(tosite.id) }}
+                          onClick={(e) => e.stopPropagation()}
+                          className="text-[var(--accent)] hover:underline"
+                        >
+                          Tosite
+                        </Link>
+                        {kausi && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onAvaaOhje(kausi);
+                            }}
+                            className="ml-4 text-[var(--accent)] hover:underline"
+                          >
+                            OmaVero-ohje
+                          </button>
+                        )}
+                      </td>
+                      <td className="py-[7px] text-right">
+                        <Button
+                          variant="sec"
+                          size="compact"
                           type="button"
+                          disabled={!uusin || poistaa}
+                          title={uusin ? undefined : 'Vain uusimman ilmoituksen voi poistaa'}
                           onClick={(e) => {
                             e.stopPropagation();
-                            onAvaaOhje(kausi);
+                            if (!window.confirm(POISTOVAHVISTUS)) return;
+                            void poista(tosite.id);
                           }}
-                          className="ml-4 text-[var(--accent)] hover:underline"
                         >
-                          OmaVero-ohje
-                        </button>
-                      )}
-                    </td>
-                    <td className="py-[7px] text-right">
-                      <Button
-                        variant="sec"
-                        size="compact"
-                        type="button"
-                        disabled={!uusin || poistaa}
-                        title={uusin ? undefined : 'Vain uusimman ilmoituksen voi poistaa'}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (!window.confirm(POISTOVAHVISTUS)) return;
-                          void poista(tosite.id);
-                        }}
-                      >
-                        Poista ilmoitus
-                      </Button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                          Poista ilmoitus
+                        </Button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </section>

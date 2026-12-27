@@ -242,7 +242,7 @@ function Kumppanilista() {
             placeholder="Hae nimellä tai alv-tunnuksella"
             value={haku}
             onChange={(e) => setHaku(e.target.value)}
-            className="w-[320px] rounded-[6px] border border-[var(--border-strong)] px-[10px] py-2 text-[13px]"
+            className="w-[320px] max-w-full rounded-[6px] border border-[var(--border-strong)] px-[10px] py-2 text-[13px]"
           />
         </div>
 
@@ -282,45 +282,47 @@ function Kumppanilista() {
         ) : !isLoading && suodatetut.length === 0 ? (
           <p className="text-[13.5px] text-[var(--text-muted)]">Ei hakutuloksia.</p>
         ) : (
-          <table className="w-full border-collapse text-[12.5px]">
-            <thead>
-              {table.getHeaderGroups().map((hg) => (
-                <tr key={hg.id}>
-                  {hg.headers.map((h) => (
-                    <th
-                      key={h.id}
-                      className={`whitespace-nowrap px-[10px] pb-[7px] text-[9px] font-semibold uppercase tracking-[0.6px] text-[var(--text-subtle)] ${
-                        h.column.columnDef.meta?.oikealle ? 'text-right' : 'text-left'
-                      }`}
-                    >
-                      {flexRender(h.column.columnDef.header, h.getContext())}
-                    </th>
-                  ))}
-                </tr>
-              ))}
-            </thead>
-            <tbody>
-              {table.getRowModel().rows.map((row) => (
-                <tr
-                  key={row.id}
-                  className="border-t border-[var(--border)] hover:bg-[var(--bg-subtle)]"
-                >
-                  {row.getVisibleCells().map((cell) => (
-                    <td
-                      key={cell.id}
-                      className={
-                        cell.column.columnDef.meta?.oikealle
-                          ? 'whitespace-nowrap px-[10px] py-[4px] text-right'
-                          : 'px-[4px] py-[4px]'
-                      }
-                    >
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="relative puhelin:overflow-x-auto puhelin:[&>table]:min-w-[820px] puhelin:[&_td:first-child]:min-w-[190px]">
+            <table className="w-full border-collapse text-[12.5px]">
+              <thead>
+                {table.getHeaderGroups().map((hg) => (
+                  <tr key={hg.id}>
+                    {hg.headers.map((h) => (
+                      <th
+                        key={h.id}
+                        className={`whitespace-nowrap px-[10px] pb-[7px] text-[9px] font-semibold uppercase tracking-[0.6px] text-[var(--text-subtle)] ${
+                          h.column.columnDef.meta?.oikealle ? 'text-right' : 'text-left'
+                        }`}
+                      >
+                        {flexRender(h.column.columnDef.header, h.getContext())}
+                      </th>
+                    ))}
+                  </tr>
+                ))}
+              </thead>
+              <tbody>
+                {table.getRowModel().rows.map((row) => (
+                  <tr
+                    key={row.id}
+                    className="border-t border-[var(--border)] hover:bg-[var(--bg-subtle)]"
+                  >
+                    {row.getVisibleCells().map((cell) => (
+                      <td
+                        key={cell.id}
+                        className={
+                          cell.column.columnDef.meta?.oikealle
+                            ? 'whitespace-nowrap px-[10px] py-[4px] text-right'
+                            : 'px-[4px] py-[4px]'
+                        }
+                      >
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </>

@@ -124,67 +124,69 @@ export function PalkkataulukkoLomake({ vuosi }: { vuosi: number }) {
           {virheet.ohitus}
         </p>
       )}
-      <table className="w-full border-collapse text-[12.5px]">
-        <thead>
-          <tr>
-            {['Arvo', 'Taulukossa', 'Lähde', 'Oma arvo'].map((o) => (
-              <th
-                key={o}
-                className="px-[8px] pb-[7px] text-left text-[9px] font-semibold uppercase tracking-[0.6px] text-[var(--text-subtle)]"
-              >
-                {o}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {RIVIT.map((r) => {
-            const haku = haeTaulukko(vuosi, undefined, [r.kentta]);
-            const taulukossa = haku.ok
-              ? (haku.taulukko[r.kentta] as number | undefined)
-              : undefined;
-            const lahde = lahteet[r.kentta];
-            return (
-              <tr key={r.kentta} className="border-t border-[var(--border)]">
-                <td className="px-[8px] py-[5px]">{r.nimi}</td>
-                <td className="px-[8px] py-[5px] tabular-nums">
-                  {taulukossa === undefined ? (
-                    <span className="text-[var(--text-subtle)]">Ei vielä vahvistettu</span>
-                  ) : r.tyyppi === 'bp' ? (
-                    `${muotoileBp(taulukossa)} %`
-                  ) : (
-                    muotoileEuro(Euro.fromCents(taulukossa))
-                  )}
-                </td>
-                <td className="px-[8px] py-[5px]">
-                  {lahde ? (
-                    <a
-                      href={lahde}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-[var(--accent)] underline"
-                    >
-                      Lähde
-                    </a>
-                  ) : (
-                    '—'
-                  )}
-                </td>
-                <td className="px-[8px] py-[3px]">
-                  <input
-                    aria-label={`Oma arvo: ${r.nimi}`}
-                    inputMode="decimal"
-                    value={tekstit[r.kentta] ?? ''}
-                    placeholder={r.tyyppi === 'bp' ? '%' : '€'}
-                    onChange={(e) => setTekstit({ ...tekstit, [r.kentta]: e.target.value })}
-                    className={`${KENTTA_LUOKKA} w-[110px] text-right tabular-nums`}
-                  />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      <div className="relative puhelin:overflow-x-auto">
+        <table className="w-full border-collapse text-[12.5px]">
+          <thead>
+            <tr>
+              {['Arvo', 'Taulukossa', 'Lähde', 'Oma arvo'].map((o) => (
+                <th
+                  key={o}
+                  className="px-[8px] pb-[7px] text-left text-[9px] font-semibold uppercase tracking-[0.6px] text-[var(--text-subtle)]"
+                >
+                  {o}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {RIVIT.map((r) => {
+              const haku = haeTaulukko(vuosi, undefined, [r.kentta]);
+              const taulukossa = haku.ok
+                ? (haku.taulukko[r.kentta] as number | undefined)
+                : undefined;
+              const lahde = lahteet[r.kentta];
+              return (
+                <tr key={r.kentta} className="border-t border-[var(--border)]">
+                  <td className="px-[8px] py-[5px]">{r.nimi}</td>
+                  <td className="px-[8px] py-[5px] tabular-nums">
+                    {taulukossa === undefined ? (
+                      <span className="text-[var(--text-subtle)]">Ei vielä vahvistettu</span>
+                    ) : r.tyyppi === 'bp' ? (
+                      `${muotoileBp(taulukossa)} %`
+                    ) : (
+                      muotoileEuro(Euro.fromCents(taulukossa))
+                    )}
+                  </td>
+                  <td className="px-[8px] py-[5px]">
+                    {lahde ? (
+                      <a
+                        href={lahde}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[var(--accent)] underline"
+                      >
+                        Lähde
+                      </a>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                  <td className="px-[8px] py-[3px]">
+                    <input
+                      aria-label={`Oma arvo: ${r.nimi}`}
+                      inputMode="decimal"
+                      value={tekstit[r.kentta] ?? ''}
+                      placeholder={r.tyyppi === 'bp' ? '%' : '€'}
+                      onChange={(e) => setTekstit({ ...tekstit, [r.kentta]: e.target.value })}
+                      className={`${KENTTA_LUOKKA} w-[110px] text-right tabular-nums`}
+                    />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
       {virhe && (
         <p role="alert" className={VIRHE_LUOKKA}>
           {virhe}

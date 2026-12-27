@@ -47,18 +47,21 @@ const TAITETTU_RIVIT = 'hidden print:table-row-group';
 export type DokumenttiOsio = 'laskelma' | 'erittely';
 
 /** Kitsasin sarakkeet (alvlaskelma.cpp:113-127); <thead> toistuu tulosteen jokaisella sivulla. */
-function Sarakkeet({ auki }: { auki: boolean }) {
+function Sarakkeet({ auki, tiivis = false }: { auki: boolean; tiivis?: boolean }) {
+  // Tiivis: ilmoituksen tiedot käyttävät vain koodia, nimeä ja summaa, joten puhelimella
+  // muiden sarakkeiden tila annetaan nimelle.
+  const naytetty = tiivis ? 'puhelin:hidden' : undefined;
   return (
     <>
       <colgroup>
-        <col className="w-[88px]" />
-        <col className="w-[64px]" />
+        <col className={`w-[88px] ${tiivis ? 'puhelin:w-[20px]' : ''}`} />
+        <col className={`w-[64px] ${tiivis ? 'puhelin:w-[40px]' : ''}`} />
         <col />
         <col />
-        <col className="w-[56px]" />
+        <col className={`w-[56px] ${tiivis ? 'puhelin:w-0' : ''}`} />
         <col className="w-[104px]" />
       </colgroup>
-      <thead className={auki ? undefined : 'hidden print:table-header-group'}>
+      <thead className={auki ? naytetty : 'hidden print:table-header-group'}>
         <tr className="border-b border-[var(--border)]">
           {SARAKKEET.map((s, i) => (
             <th key={s} scope="col" className={`${OTSIKKO} ${i >= 4 ? 'text-right' : ''}`}>
@@ -116,7 +119,7 @@ export function AlvLaskelmaDokumentti({
       </header>
 
       <table aria-label="alv-laskelma" className={TAULU}>
-        <Sarakkeet auki={auki.laskelma} />
+        <Sarakkeet auki={auki.laskelma} tiivis />
         <tbody>
           <tr>
             <td colSpan={6} className={OSIO}>
@@ -153,86 +156,88 @@ export function AlvLaskelmaDokumentti({
           Erittelyn haku epäonnistui.
         </p>
       ) : (
-        <table
-          aria-label="alv-erittely"
-          className={`mt-6 ${TAULU} print:mt-0 print:break-before-page`}
-        >
-          <Sarakkeet auki={auki.erittely} />
-          <tbody>
-            <tr>
-              <td colSpan={6} className={OSIO}>
-                <TaittuvaOtsikko
-                  auki={auki.erittely}
-                  hallitsee={erittelyId}
-                  onVaihda={() => onVaihda('erittely')}
-                >
-                  Erittely
-                </TaittuvaOtsikko>
-              </td>
-            </tr>
-          </tbody>
-          <tbody id={erittelyId} className={auki.erittely ? undefined : TAITETTU_RIVIT}>
-            {ryhmat.length === 0 && (
+        <div className="relative puhelin:overflow-x-auto puhelin:[&>table]:min-w-[640px]">
+          <table
+            aria-label="alv-erittely"
+            className={`mt-6 ${TAULU} print:mt-0 print:break-before-page`}
+          >
+            <Sarakkeet auki={auki.erittely} />
+            <tbody>
               <tr>
-                <td colSpan={6} className="py-[3px] text-[var(--text-muted)]">
-                  Kaudella ei ole arvonlisäverollisia vientejä.
+                <td colSpan={6} className={OSIO}>
+                  <TaittuvaOtsikko
+                    auki={auki.erittely}
+                    hallitsee={erittelyId}
+                    onVaihda={() => onVaihda('erittely')}
+                  >
+                    Erittely
+                  </TaittuvaOtsikko>
                 </td>
               </tr>
-            )}
-            {ryhmat.map((ryhma) => (
-              <Fragment key={`${ryhma.alvKoodi}:${ryhma.kanta}`}>
-                <tr className={`font-semibold ${OTSIKKORIVI}`}>
-                  <td colSpan={4} className="pt-3 pb-[3px]">
-                    {ryhma.nimi}
+            </tbody>
+            <tbody id={erittelyId} className={auki.erittely ? undefined : TAITETTU_RIVIT}>
+              {ryhmat.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="py-[3px] text-[var(--text-muted)]">
+                    Kaudella ei ole arvonlisäverollisia vientejä.
                   </td>
-                  <td className={`pt-3 pb-[3px] ${NUMERO}`}>{muotoileKanta(ryhma.kanta)}</td>
-                  <td className={`pt-3 pb-[3px] ${NUMERO}`}>{muotoileSumma(ryhma.summa)}</td>
                 </tr>
-                {ryhma.tilit.map((tili) => (
-                  <Fragment key={tili.tili}>
-                    <tr className={OTSIKKORIVI}>
-                      <td colSpan={6} className="pt-1 pb-[2px]">
-                        {tiliOtsikko(tili.tili)}
-                      </td>
-                    </tr>
-                    {tili.rivit.map((v, i) => (
-                      // biome-ignore lint/suspicious/noArrayIndexKey: vakaa järjestys, read-only näyttö
-                      <tr key={i} className={RIVI}>
-                        <td className="py-[2px] tabular-nums">{kitsasPvm(v.pvm)}</td>
-                        <td className="py-[2px] tabular-nums">
-                          {v.tosite !== undefined ? (
-                            <Linkki
-                              to="/tositteet/$id"
-                              params={{ id: String(v.tosite) }}
-                              className="text-[var(--accent)] hover:underline print:text-inherit print:no-underline"
-                            >
-                              {v.tositeNumero}
-                            </Linkki>
-                          ) : null}
+              )}
+              {ryhmat.map((ryhma) => (
+                <Fragment key={`${ryhma.alvKoodi}:${ryhma.kanta}`}>
+                  <tr className={`font-semibold ${OTSIKKORIVI}`}>
+                    <td colSpan={4} className="pt-3 pb-[3px]">
+                      {ryhma.nimi}
+                    </td>
+                    <td className={`pt-3 pb-[3px] ${NUMERO}`}>{muotoileKanta(ryhma.kanta)}</td>
+                    <td className={`pt-3 pb-[3px] ${NUMERO}`}>{muotoileSumma(ryhma.summa)}</td>
+                  </tr>
+                  {ryhma.tilit.map((tili) => (
+                    <Fragment key={tili.tili}>
+                      <tr className={OTSIKKORIVI}>
+                        <td colSpan={6} className="pt-1 pb-[2px]">
+                          {tiliOtsikko(tili.tili)}
                         </td>
-                        <td className="break-words py-[2px]">{v.kumppani}</td>
-                        <td className="break-words py-[2px]">
-                          {v.selite === v.kumppani ? '' : v.selite}
-                        </td>
-                        <td className={`py-[2px] ${NUMERO}`}>{muotoileKanta(ryhma.kanta)}</td>
-                        <td className={`py-[2px] ${NUMERO}`}>{muotoileSumma(v.summa)}</td>
                       </tr>
-                    ))}
-                    <tr className={RIVI}>
-                      <td colSpan={4} className="pb-3" />
-                      <td className={`border-t border-[var(--border)] pt-[3px] pb-3 ${NUMERO}`}>
-                        {muotoileKanta(ryhma.kanta)}
-                      </td>
-                      <td className={`border-t border-[var(--border)] pt-[3px] pb-3 ${NUMERO}`}>
-                        {muotoileSumma(tili.summa)}
-                      </td>
-                    </tr>
-                  </Fragment>
-                ))}
-              </Fragment>
-            ))}
-          </tbody>
-        </table>
+                      {tili.rivit.map((v, i) => (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: vakaa järjestys, read-only näyttö
+                        <tr key={i} className={RIVI}>
+                          <td className="py-[2px] tabular-nums">{kitsasPvm(v.pvm)}</td>
+                          <td className="py-[2px] tabular-nums">
+                            {v.tosite !== undefined ? (
+                              <Linkki
+                                to="/tositteet/$id"
+                                params={{ id: String(v.tosite) }}
+                                className="text-[var(--accent)] hover:underline print:text-inherit print:no-underline"
+                              >
+                                {v.tositeNumero}
+                              </Linkki>
+                            ) : null}
+                          </td>
+                          <td className="break-words py-[2px]">{v.kumppani}</td>
+                          <td className="break-words py-[2px]">
+                            {v.selite === v.kumppani ? '' : v.selite}
+                          </td>
+                          <td className={`py-[2px] ${NUMERO}`}>{muotoileKanta(ryhma.kanta)}</td>
+                          <td className={`py-[2px] ${NUMERO}`}>{muotoileSumma(v.summa)}</td>
+                        </tr>
+                      ))}
+                      <tr className={RIVI}>
+                        <td colSpan={4} className="pb-3" />
+                        <td className={`border-t border-[var(--border)] pt-[3px] pb-3 ${NUMERO}`}>
+                          {muotoileKanta(ryhma.kanta)}
+                        </td>
+                        <td className={`border-t border-[var(--border)] pt-[3px] pb-3 ${NUMERO}`}>
+                          {muotoileSumma(tili.summa)}
+                        </td>
+                      </tr>
+                    </Fragment>
+                  ))}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </article>
   );

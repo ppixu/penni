@@ -396,28 +396,30 @@ function EuMyyntiOsio({ eu }: { eu: EuMyyntiYhteenveto }) {
           yhteenvetoilmoituksen antamista.
         </p>
       )}
-      <table className="w-full border-collapse text-[13px]">
-        <thead>
-          <tr>
-            <th className={OTSIKKOLUOKKA}>Asiakas</th>
-            <th className={OTSIKKOLUOKKA}>ALV-tunnus</th>
-            <th className={OTSIKKOLUOKKA}>Maa</th>
-            <th className={`${OTSIKKOLUOKKA} text-right`}>Tavaramyynti</th>
-            <th className={`${OTSIKKOLUOKKA} text-right`}>Palvelumyynti</th>
-          </tr>
-        </thead>
-        <tbody>
-          {eu.rivit.map((rivi) => (
-            <tr key={rivi.kumppani} className="border-t border-[var(--border-faint)]">
-              <td className="py-[5px]">{rivi.nimi}</td>
-              <td className="py-[5px] tabular-nums">{rivi.alvtunnus ?? '—'}</td>
-              <td className="py-[5px]">{rivi.maa ?? ''}</td>
-              <td className="py-[5px] text-right tabular-nums">{muotoileEuro(rivi.tavara)}</td>
-              <td className="py-[5px] text-right tabular-nums">{muotoileEuro(rivi.palvelu)}</td>
+      <div className="relative puhelin:overflow-x-auto">
+        <table className="w-full border-collapse text-[13px]">
+          <thead>
+            <tr>
+              <th className={OTSIKKOLUOKKA}>Asiakas</th>
+              <th className={OTSIKKOLUOKKA}>ALV-tunnus</th>
+              <th className={OTSIKKOLUOKKA}>Maa</th>
+              <th className={`${OTSIKKOLUOKKA} text-right`}>Tavaramyynti</th>
+              <th className={`${OTSIKKOLUOKKA} text-right`}>Palvelumyynti</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {eu.rivit.map((rivi) => (
+              <tr key={rivi.kumppani} className="border-t border-[var(--border-faint)]">
+                <td className="py-[5px]">{rivi.nimi}</td>
+                <td className="py-[5px] tabular-nums">{rivi.alvtunnus ?? '—'}</td>
+                <td className="py-[5px]">{rivi.maa ?? ''}</td>
+                <td className="py-[5px] text-right tabular-nums">{muotoileEuro(rivi.tavara)}</td>
+                <td className="py-[5px] text-right tabular-nums">{muotoileEuro(rivi.palvelu)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <p className="text-[11.5px] text-[var(--text-subtle)]">
         Anna yhteenvetoilmoitus OmaVerossa myyntikuukautta seuraavan kuukauden 20. päivään mennessä.
       </p>

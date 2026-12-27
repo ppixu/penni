@@ -358,49 +358,51 @@ function Tilikartta() {
         {naytettavat.length === 0 ? (
           <p className="text-[13.5px] text-[var(--text-muted)]">{tyhjaTeksti}</p>
         ) : (
-          <table className="w-full border-collapse text-[12.5px]">
-            <thead>
-              <tr className="text-left text-[9px] font-semibold uppercase tracking-[0.6px] text-[var(--text-subtle)]">
-                <th className="w-[36px] pb-[7px]">
-                  <span className="sr-only">Suosikki</span>
-                </th>
-                <th className="w-[64px] px-[10px] pb-[7px]">Numero</th>
-                <th className="px-[10px] pb-[7px]">Nimi</th>
-                <th className="px-[10px] pb-[7px]">Tyyppi</th>
-                {viimeksiSarakkeet && <th className="px-[10px] pb-[7px]">Viimeksi</th>}
-                <th
-                  title="Saldo valitun tilikauden lopussa: taseen tileillä kertynyt saldo, tuloslaskelman tileillä kauden summa. Kulut näytetään positiivisina."
-                  className="px-[10px] pb-[7px] text-right"
-                >
-                  Saldo
-                </th>
-                <th
-                  title="Vientien määrä valitulla tilikaudella."
-                  className="px-[10px] pb-[7px] text-right"
-                >
-                  Viennit
-                </th>
-                <th className="w-[96px] pb-[7px]">
-                  <span className="sr-only">Toiminnot</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {ryhmat === null
-                ? naytettavat.map(rivi)
-                : ryhmat.map((r) => (
-                    <RyhmanRivit
-                      key={r.etuliite}
-                      ryhma={r}
-                      auki={(etuliite) => haetaan || !suljetut.has(etuliite)}
-                      sarakkeita={sarakkeita}
-                      tilienSaldot={tilienSaldot}
-                      onAseta={asetaAuki}
-                      rivi={rivi}
-                    />
-                  ))}
-            </tbody>
-          </table>
+          <div className="relative puhelin:overflow-x-auto puhelin:[&>table]:min-w-[640px]">
+            <table className="w-full border-collapse text-[12.5px]">
+              <thead>
+                <tr className="text-left text-[9px] font-semibold uppercase tracking-[0.6px] text-[var(--text-subtle)]">
+                  <th className="w-[36px] pb-[7px]">
+                    <span className="sr-only">Suosikki</span>
+                  </th>
+                  <th className="w-[64px] px-[10px] pb-[7px]">Numero</th>
+                  <th className="px-[10px] pb-[7px]">Nimi</th>
+                  <th className="px-[10px] pb-[7px]">Tyyppi</th>
+                  {viimeksiSarakkeet && <th className="px-[10px] pb-[7px]">Viimeksi</th>}
+                  <th
+                    title="Saldo valitun tilikauden lopussa: taseen tileillä kertynyt saldo, tuloslaskelman tileillä kauden summa. Kulut näytetään positiivisina."
+                    className="px-[10px] pb-[7px] text-right"
+                  >
+                    Saldo
+                  </th>
+                  <th
+                    title="Vientien määrä valitulla tilikaudella."
+                    className="px-[10px] pb-[7px] text-right"
+                  >
+                    Viennit
+                  </th>
+                  <th className="w-[96px] pb-[7px]">
+                    <span className="sr-only">Toiminnot</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {ryhmat === null
+                  ? naytettavat.map(rivi)
+                  : ryhmat.map((r) => (
+                      <RyhmanRivit
+                        key={r.etuliite}
+                        ryhma={r}
+                        auki={(etuliite) => haetaan || !suljetut.has(etuliite)}
+                        sarakkeita={sarakkeita}
+                        tilienSaldot={tilienSaldot}
+                        onAseta={asetaAuki}
+                        rivi={rivi}
+                      />
+                    ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
       {muokattava !== null && (

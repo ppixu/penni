@@ -245,8 +245,9 @@ export function RahavirtaTaulu({
     {
       id: 'maksu',
       header: '',
+      // Napit saavat rivittyä, jotta taulukko mahtuu 1280 pikselin ikkunaan.
       cell: ({ row }) => (
-        <span className="inline-flex items-center gap-1.5">
+        <span className="flex flex-wrap items-center gap-1.5">
           {voiMuistuttaa(row.original, tanaan) && (
             <Button
               variant="sec"

@@ -861,8 +861,11 @@ function TasmaysSisalto(): React.ReactElement {
           </div>
         )}
 
-        <div className="flex flex-1 overflow-hidden">
-          <section aria-label="työlista" className="flex-1 overflow-auto px-[22px] py-4">
+        <div className="flex flex-1 overflow-hidden puhelin:flex-col puhelin:overflow-auto">
+          <section
+            aria-label="työlista"
+            className="flex-1 overflow-auto px-[22px] py-4 puhelin:flex-none puhelin:overflow-visible"
+          >
             {sarakejako && (
               <CsvSarakkeet
                 key={sarakejako.polku}
@@ -984,7 +987,7 @@ function TasmaysSisalto(): React.ReactElement {
 
           <section
             aria-label="rivin tiedot"
-            className="w-[320px] shrink-0 overflow-auto border-l border-[var(--border)] px-[18px] py-4"
+            className="w-[320px] shrink-0 overflow-auto border-l border-[var(--border)] px-[18px] py-4 puhelin:w-full puhelin:overflow-visible puhelin:border-t puhelin:border-l-0 puhelin:px-[22px]"
           >
             {valittuRivi && !sarakejako ? (
               <RiviPaneeli
@@ -1005,7 +1008,7 @@ function TasmaysSisalto(): React.ReactElement {
                 onKirjaaKasin={() => setKasinAvain(valittuRivi.avain)}
               />
             ) : (
-              <p className="text-[13px] text-[var(--text-muted)]">Valitse rivi vasemmalta.</p>
+              <p className="text-[13px] text-[var(--text-muted)]">Valitse rivi listalta.</p>
             )}
           </section>
         </div>

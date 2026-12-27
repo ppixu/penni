@@ -67,7 +67,7 @@ export function OstolaskuLomake({
         aria-label="ostolaskulomake"
         className="flex flex-1 flex-col gap-4 overflow-auto px-[22px] py-5"
       >
-        <div className="grid max-w-3xl grid-cols-[160px_160px_auto] items-end gap-3">
+        <div className="grid max-w-3xl grid-cols-[160px_160px_auto] items-end gap-3 puhelin:grid-cols-2 puhelin:[&>:nth-child(3)]:col-span-2">
           <label className={LABEL_LUOKKA}>
             Laskun päivämäärä
             <input
@@ -128,9 +128,9 @@ export function OstolaskuLomake({
 
         <div
           aria-label="summat"
-          className="mt-auto flex items-end justify-between border-t border-[var(--border)] pt-4"
+          className="mt-auto flex items-end justify-between border-t border-[var(--border)] pt-4 puhelin:flex-col puhelin:items-stretch puhelin:gap-4"
         >
-          <div className="flex w-[280px] flex-col gap-1 text-[13px] tabular-nums">
+          <div className="flex w-[280px] flex-col gap-1 text-[13px] tabular-nums puhelin:w-full">
             <div className="flex justify-between gap-8">
               <span>Veroton</span>
               <span>{muotoileEuro(summat.veroton)}</span>

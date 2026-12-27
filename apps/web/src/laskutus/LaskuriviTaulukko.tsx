@@ -331,7 +331,7 @@ export function LaskuriviTaulukko({
 }) {
   const kohdennusSarake = kohdennukset.length > 0;
   return (
-    <div>
+    <div className="puhelin:[&_td]:px-[3px] puhelin:[&_th]:px-[3px]">
       <table className="w-full border-collapse text-[12.5px]">
         <thead>
           <tr>

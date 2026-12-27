@@ -502,8 +502,9 @@ function Selaus() {
           </div>
         </div>
 
-        {/* Puhelimella leveä taulukko vierii omassa laatikossaan, ei koko sivu. */}
-        <div className="puhelin:overflow-x-auto puhelin:[&>table]:min-w-[640px]">
+        {/* Puhelimella leveä taulukko vierii omassa laatikossaan, ei koko sivu. `relative` pitää
+            otsikoiden sr-only-tekstit (position: absolute) laatikossa; muuten ne leventäisivät sivua. */}
+        <div className="relative puhelin:overflow-x-auto puhelin:[&>table]:min-w-[640px]">
           {kysely.isError ? (
             <p role="alert">Tositteiden lataaminen epäonnistui. Kokeile uudelleen.</p>
           ) : lataa ? (
