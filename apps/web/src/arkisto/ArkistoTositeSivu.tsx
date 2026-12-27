@@ -2,6 +2,7 @@ import { Linkki } from '@/components/Linkki';
 import { tositeTunniste } from '@/raportit/kirjaRivit';
 import { AlvKoodi, type StoredTosite, type Tili, nimi } from '@penni/engine';
 import { type Cents, muotoileEuro, muotoilePvm } from '@penni/euro';
+import { onNaytettava } from './polut';
 
 const OTSIKKO = 'px-[10px] pb-[7px] text-[9px] font-semibold uppercase tracking-[0.6px]';
 
@@ -26,11 +27,6 @@ export interface ArkistoTositeSivuProps {
   jsonTiedosto: string;
 }
 
-/** Selaimessa sellaisenaan näytettävä liite: pdf tai kuva (arkistoija.cpp:539, laajennettu kuviin). */
-function naytettava(tyyppi: string): boolean {
-  return tyyppi === 'application/pdf' || tyyppi.startsWith('image/');
-}
-
 /** Viennin alv-sarake: "24 %", "25,5 %" tai tyhjä (arkistoija.cpp:652-680, yksinkertaistettu). */
 function alvTeksti(alvKoodi: number, alvProsentti: number): string {
   if (alvKoodi === AlvKoodi.ALV0) return '0 %';
@@ -52,7 +48,7 @@ export function ArkistoTositeSivu({
   alv,
   jsonTiedosto,
 }: ArkistoTositeSivuProps) {
-  const ensimmainen = liitteet.find((l) => naytettava(l.tyyppi));
+  const ensimmainen = liitteet.find((l) => onNaytettava(l.tyyppi));
   const kumppani = tosite.kumppani === undefined ? undefined : kumppanit.get(tosite.kumppani);
   let debet = 0 as Cents;
   let kredit = 0 as Cents;
@@ -84,7 +80,7 @@ export function ArkistoTositeSivu({
               {liitteet.map((l) => (
                 <tr key={l.tiedosto} className="border-b border-[var(--border-faint)]">
                   <td className="px-[10px] py-[4px]">
-                    {naytettava(l.tyyppi) ? (
+                    {onNaytettava(l.tyyppi) ? (
                       <a
                         href={`../liitteet/${l.tiedosto}`}
                         target="liite"
