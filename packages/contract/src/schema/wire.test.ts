@@ -154,6 +154,27 @@ describe('pyyntöjen rajat', () => {
     expect(WireOstolaskuSyoteSchema.safeParse(lasku(r)).success).toBe(false);
   });
 
+  it('tiliotteen saldot ja muistutuksen summat rajataan pyynnössä, vastauksessa ei', () => {
+    const tiliote = { tili: 1900, alkupvm: '2026-03-01', loppupvm: '2026-03-31' };
+    const muistutus = { korkoalkaa: '2026-03-01', korkoloppuu: '2026-03-31', viivkorko: 8 };
+    const kelpaa = (lisa: object) =>
+      WireTositeSyoteSchema.safeParse({ ...tosite({}), ...lisa }).success;
+
+    expect(kelpaa({ tiliote: { ...tiliote, alkusaldo: '-10.00', loppusaldo: '5.00' } })).toBe(true);
+    expect(kelpaa({ muistutus: { ...muistutus, maksu: '5.00', korko: '0.45' } })).toBe(true);
+    const liikaa = '9'.repeat(30);
+    for (const lisa of [
+      { tiliote: { ...tiliote, alkusaldo: liikaa } },
+      { tiliote: { ...tiliote, loppusaldo: liikaa } },
+      { muistutus: { ...muistutus, maksu: liikaa } },
+      { muistutus: { ...muistutus, korko: liikaa } },
+      { muistutus: { ...muistutus, aiempiSaldo: 1e300 } },
+    ]) {
+      expect(kelpaa(lisa), JSON.stringify(lisa)).toBe(false);
+      expect(WireTositeSchema.safeParse({ ...tosite({}), tila: 100, ...lisa }).success).toBe(true);
+    }
+  });
+
   it('tila ja maksutapa ovat kokonaislukuja', () => {
     expect(WireTositeSyoteSchema.safeParse({ ...tosite({}), tila: 100.5 }).success).toBe(false);
     expect(WireMyyntilaskuSyoteSchema.safeParse({ ...lasku({}), maksutapa: 99 }).success).toBe(

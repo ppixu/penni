@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { wireToCents } from '../wire/euro.js';
+import { tarkkaWireToCents } from '../wire/euro.js';
 
 /** Money on the wire: canonical "N.NN" string, or a raw number (legacy double). */
 const Raha = z.union([z.string(), z.number()]);
@@ -13,7 +13,7 @@ const Raha = z.union([z.string(), z.number()]);
 /** Onko rahamäärän senttimäärä tarkka kokonaisluku. */
 export function onTarkkaRaha(v: string | number): boolean {
   try {
-    wireToCents(v);
+    tarkkaWireToCents(v);
     return true;
   } catch {
     return false;
@@ -120,6 +120,18 @@ export const WireRiviSyoteSchema = WireRiviSchema.extend({
   euroalennus: RiviLukuSyote.optional(),
 });
 
+const TilioteSyote = WireTositeSchema.shape.tiliote.unwrap().extend({
+  alkusaldo: z.string().refine(onTarkkaRaha, RAHAVIRHE).optional(),
+  loppusaldo: z.string().refine(onTarkkaRaha, RAHAVIRHE).optional(),
+});
+const MuistutusSyote = z
+  .object({
+    maksu: RahaSyote.nullish(),
+    korko: RahaSyote.nullish(),
+    aiempiSaldo: RahaSyote.nullish(),
+  })
+  .passthrough();
+
 const TilaSyote = z.number().int().min(0).max(999);
 const MaksutapaSyote = z.number().int().min(0).max(9);
 
@@ -129,6 +141,8 @@ export const WireTositeSyoteSchema = WireTositeSchema.extend({
   tila: TilaSyote.optional(),
   viennit: z.array(WireVientiSyoteSchema),
   rivit: z.array(WireRiviSyoteSchema).optional(),
+  tiliote: TilioteSyote.optional(),
+  muistutus: MuistutusSyote.optional(),
 });
 
 /** PATCH /tositteet/:id body: vain tila. */

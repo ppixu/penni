@@ -1,6 +1,6 @@
-import { Euro, EuroParseError } from '@penni/euro';
+import { type Cents, Euro, EuroParseError } from '@penni/euro';
 import { describe, expect, it } from 'vitest';
-import { centsToWire, prosenttiToWire, wireToCents } from './euro.js';
+import { centsToWire, prosenttiToWire, tarkkaWireToCents, wireToCents } from './euro.js';
 
 describe('centsToWire', () => {
   it('formats integer cents as canonical "N.NN"', () => {
@@ -43,11 +43,24 @@ describe('prosenttiToWire', () => {
   });
 });
 
-describe('wireToCents: tarkkuuden raja', () => {
-  it.each([Number.POSITIVE_INFINITY, Number.NaN, 1e308, 1e16, '9'.repeat(400)])(
-    '%s heittää EuroParseErrorin',
-    (v) => {
-      expect(() => wireToCents(v)).toThrow(EuroParseError);
-    },
-  );
+describe('tarkkuuden raja', () => {
+  const rikki = [Number.POSITIVE_INFINITY, Number.NaN, 1e308, 1e16, '9'.repeat(400), 'abc'];
+
+  it.each(rikki)('pyyntö: %s heittää EuroParseErrorin', (v) => {
+    expect(() => tarkkaWireToCents(v)).toThrow(EuroParseError);
+  });
+
+  it.each(rikki)('vastaus: %s ei kaada luentaa mutta ei myöskään kelpaa tallennettavaksi', (v) => {
+    expect(Number.isSafeInteger(wireToCents(v))).toBe(false);
+  });
+
+  it('vastauksen liian suuri summa säilyttää suuruusluokkansa', () => {
+    for (const c of [1e18, -1e18, 1e300] as Cents[])
+      expect(wireToCents(centsToWire(c)) / c).toBeCloseTo(1, 10);
+  });
+
+  it('tarkat summat luetaan molemmilla samoin', () => {
+    for (const v of ['90071992547409.91', '-0,05', 12.34, '', null, undefined])
+      expect(wireToCents(v)).toBe(tarkkaWireToCents(v));
+  });
 });

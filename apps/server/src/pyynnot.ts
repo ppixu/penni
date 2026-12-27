@@ -1,4 +1,4 @@
-import { wireToCents } from '@penni/contract';
+import { tarkkaWireToCents } from '@penni/contract';
 import type {
   AlvLaskelmaParams,
   BudjettivertailuParams,
@@ -255,7 +255,7 @@ export function verolaskelmaParametrit(q: {
   aiempiTappio?: string;
 }): VerolaskelmaParams {
   const p: VerolaskelmaParams = { alkupvm: q.alkupvm, loppupvm: q.loppupvm };
-  if (q.aiempiTappio !== undefined) p.aiempiTappio = wireToCents(q.aiempiTappio);
+  if (q.aiempiTappio !== undefined) p.aiempiTappio = tarkkaWireToCents(q.aiempiTappio);
   return p;
 }
 
