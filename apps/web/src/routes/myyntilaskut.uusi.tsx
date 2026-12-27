@@ -1,7 +1,7 @@
 import { useInit } from '@/app/kysely';
 import { LaskuLomake } from '@/laskutus/LaskuLomake';
 import { paikallinenTanaan } from '@/tositteet/pikavalinnat';
-import { asetusPaalla } from '@penni/engine';
+import { asetusPaalla, lueMaksuaika } from '@penni/engine';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 
 export const Route = createFileRoute('/myyntilaskut/uusi')({ component: UusiLasku });
@@ -27,6 +27,7 @@ function UusiLasku() {
     <LaskuLomake
       alkupaiva={alkupaiva}
       alvVelvollinen={asetusPaalla(init.asetukset.AlvVelvollinen)}
+      maksuaika={lueMaksuaika(init.asetukset)}
       onTallennettu={(id) => navigate({ to: '/myyntilaskut/$id', params: { id: String(id) } })}
       onLuonnosTallennettu={() =>
         navigate({ to: '/tositteet', search: { laji: 'tulot', valilehti: 'lahtevat' } })

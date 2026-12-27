@@ -1,7 +1,7 @@
 import { useInit } from '@/app/kysely';
 import { LaskuLomake } from '@/laskutus/LaskuLomake';
 import { paikallinenTanaan } from '@/tositteet/pikavalinnat';
-import { asetusPaalla } from '@penni/engine';
+import { asetusPaalla, lueMaksuaika } from '@penni/engine';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 
 export const Route = createFileRoute('/myyntilaskut/ryhma')({ component: UusiRyhmalasku });
@@ -28,6 +28,7 @@ function UusiRyhmalasku() {
       ryhmalasku
       alkupaiva={alkupaiva}
       alvVelvollinen={asetusPaalla(init.asetukset.AlvVelvollinen)}
+      maksuaika={lueMaksuaika(init.asetukset)}
       onRyhmaTallennettu={() =>
         navigate({ to: '/tositteet', search: { laji: 'tulot', valilehti: 'lahtevat' } })
       }

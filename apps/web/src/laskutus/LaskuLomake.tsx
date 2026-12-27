@@ -85,6 +85,7 @@ export interface LuonnosToiminnot {
 export function LaskuLomake({
   alkupaiva,
   alvVelvollinen,
+  maksuaika,
   onTallennettu,
   onLuonnosTallennettu,
   ryhmalasku = false,
@@ -93,6 +94,8 @@ export function LaskuLomake({
 }: {
   alkupaiva: string;
   alvVelvollinen: boolean;
+  /** Uuden laskun maksuaika päivinä (`lueMaksuaika`). */
+  maksuaika?: number;
   /** Uusi lasku kirjattu. */
   onTallennettu?: (id: number) => void;
   /** Uusi lasku tallennettu luonnokseksi. */
@@ -105,7 +108,12 @@ export function LaskuLomake({
 }) {
   const [tila, dispatch] = useReducer(
     laskuReducer,
-    { laskupvm: alkupaiva, alvVelvollinen, luonnos: luonnos?.tosite },
+    {
+      laskupvm: alkupaiva,
+      alvVelvollinen,
+      luonnos: luonnos?.tosite,
+      ...(maksuaika !== undefined ? { maksuaika } : {}),
+    },
     ({ luonnos: l, ...alustus }) =>
       l ? alustaLaskuTilaLuonnoksesta(l, alustus.alvVelvollinen) : alustaLaskuTila(alustus),
   );
