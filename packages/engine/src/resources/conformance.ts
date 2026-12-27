@@ -2419,6 +2419,9 @@ export function runResourceConformance(
         { alkuperainenTosite: osto.id, pvm: '2025-03-15' },
         env,
       );
+      await expect(
+        tallennaHyvityslasku(s, { alkuperainenTosite: osto.id, pvm: '2025-03-16' }, env),
+      ).rejects.toMatchObject({ code: 'JOHYVITETTY' });
       expect(hyv.numero).toBeUndefined();
       expect((await listaaOstolaskut(s, {})).find((r) => r.tosite === osto.id)?.avoin).toBe(0);
     });

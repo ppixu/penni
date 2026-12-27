@@ -4,6 +4,7 @@ import { AlvKoodi } from '../alv/koodit.js';
 import type { ToistoPohja } from '../laskutus/toisto.js';
 import { TositeTila, TositeTyyppi } from '../vouchers/enums.js';
 import { CONFORMANCE_SEED, type ConformanceSeed } from './conformance.js';
+import { tallennaHyvityslasku } from './hyvityslaskuResource.js';
 import { kirjaaLaskuluonnos } from './laskuluonnosResource.js';
 import { luoMaksumuistutukset } from './maksumuistutusResource.js';
 import { paivitaAsetukset, putTili } from './masterData.js';
@@ -12,6 +13,7 @@ import {
   tallennaMyyntilasku,
   tallennaSuoritus,
 } from './myyntilaskuResource.js';
+import { tallennaOstolasku } from './ostolaskuResource.js';
 import type { AuditCtx, Storage } from './storage.js';
 
 const c = (n: number): Cents => n as Cents;
@@ -171,6 +173,40 @@ export function runLaskutusConformance(
       expect(tulokset.map((t) => t.status).sort()).toEqual(['fulfilled', 'rejected']);
       expect(await s.getTosite(luonnos.id)).toMatchObject({ numero: '1', tunniste: 1 });
       expect((await s.getAsetukset()).LaskuSeuraavaId).toBe('2');
+    });
+
+    it('hyvitys: saman laskun toinen ja rinnakkainen hyvitys hylätään (myynti ja osto)', async () => {
+      const s = await laskutettava();
+      await putTili(s, 4000, { numero: 4000, tyyppi: 'D', nimi: { fi: 'Ostot' } });
+      await putTili(s, 2870, { numero: 2870, tyyppi: 'BO', nimi: { fi: 'Ostovelat' } });
+      await paivitaAsetukset(s, { OstoVelkaTili: '2870', OletusMenotili: '4000' });
+      const osto = () =>
+        tallennaOstolasku(
+          s,
+          {
+            pvm: '2026-06-01',
+            rivit: [{ myyntiKpl: 1, aNetto: 10, alvKoodi: 0, alvProsentti: 0, tili: 4000 }],
+          },
+          audit,
+        );
+      for (const luo of [() => lasku(s), osto]) {
+        const alkuperainen = await luo();
+        const hyvita = () =>
+          tallennaHyvityslasku(
+            s,
+            { alkuperainenTosite: alkuperainen.id, pvm: '2026-06-02' },
+            audit,
+          );
+        const tulokset = await Promise.allSettled([hyvita(), hyvita(), hyvita()]);
+        expect(tulokset.map((t) => t.status).sort()).toEqual(['fulfilled', 'rejected', 'rejected']);
+        await expect(hyvita()).rejects.toMatchObject({ code: 'JOHYVITETTY' });
+        const hyvitykset = (await s.listTositteet({})).filter(
+          (t) => t.alkuperainenTosite === alkuperainen.id,
+        );
+        expect(hyvitykset).toHaveLength(1);
+      }
+      // Hylätyt eivät polttaneet numeroita: lasku 1, hyvitys 2.
+      expect((await s.getAsetukset()).LaskuSeuraavaId).toBe('3');
     });
 
     it('muistutus + maksu nollaa alkuperäisen erän', async () => {

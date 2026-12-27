@@ -1,5 +1,8 @@
 import { ViiteTyyppi, viiteEralle } from '@penni/validator';
-import { type LaskurinAsetukset, seuraavaVapaaLaskunumero } from '../laskutus/seuraavaLaskunumero.js';
+import {
+  type LaskurinAsetukset,
+  seuraavaVapaaLaskunumero,
+} from '../laskutus/seuraavaLaskunumero.js';
 import { onKirjanpidossa } from '../vouchers/enums.js';
 import type { Tosite } from '../vouchers/types.js';
 import {

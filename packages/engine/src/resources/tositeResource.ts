@@ -103,8 +103,7 @@ function tunnisteVaraus(
   mieluiten: number | undefined,
 ): TunnisteVaraus {
   const kausi = tilikausiPaivalle(kaudet, pvm);
-  if (!kausi)
-    throw new ResourceError('EITILIKAUTTA', `Päivälle ${pvm} ei ole avointa tilikautta`);
+  if (!kausi) throw new ResourceError('EITILIKAUTTA', `Päivälle ${pvm} ei ole avointa tilikautta`);
   return {
     alkaa: kausi.alkaa,
     loppuu: kausi.loppuu,

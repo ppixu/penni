@@ -153,7 +153,11 @@ function LaskuNaytto({ alkuHuomio }: { alkuHuomio: string | null }) {
               <Button
                 variant="sec"
                 type="button"
-                disabled={onHyvitys || !myyntirivi || myyntirivi.avoin !== myyntirivi.summa}
+                disabled={
+                  tosite.tyyppi !== TositeTyyppi.MYYNTILASKU ||
+                  !myyntirivi ||
+                  myyntirivi.avoin !== myyntirivi.summa
+                }
                 onClick={() => setHyvitysAuki(true)}
               >
                 Hyvitä

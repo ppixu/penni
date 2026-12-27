@@ -438,9 +438,9 @@ describe('tallennaLiite ja poistaLiite', () => {
   it('lukitun tositteen liitettä ei voi siirtää avoimelle tositteelle', async () => {
     const { s, t, meta } = await lukittu();
     const avoin = await tallennaTosite(s, tosite('2026-06-01', TositeTila.KIRJANPIDOSSA), env);
-    await expect(
-      tallennaLiite(s, { ...liite(avoin.id), id: meta.id }, env),
-    ).rejects.toMatchObject({ code: 'PVMLUKITTU' });
+    await expect(tallennaLiite(s, { ...liite(avoin.id), id: meta.id }, env)).rejects.toMatchObject({
+      code: 'PVMLUKITTU',
+    });
     expect(await s.getLiitteet(t.id)).toHaveLength(1);
   });
 

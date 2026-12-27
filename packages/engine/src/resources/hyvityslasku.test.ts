@@ -4,7 +4,8 @@ import { createMemoryStorage } from '../../../storage-memory/src/memory.js';
 import { tallennaHyvityslasku } from './hyvityslaskuResource.js';
 import { listaaMyyntilaskut, tallennaMyyntilasku } from './myyntilaskuResource.js';
 import { listaaOstolaskut, tallennaOstolasku } from './ostolaskuResource.js';
-import type { ResourceEnv } from './storage.js';
+import type { ResourceEnv, Storage } from './storage.js';
+import { poistaTosite } from './tositeResource.js';
 
 const env: ResourceEnv = { aika: '2026-06-01T00:00:00.000Z' };
 const SEED = {
@@ -80,6 +81,68 @@ describe('tallennaHyvityslasku', () => {
     // AP leg reversed: original credit 2870 -> debit 2870 on the same era.
     expect(hyv.viennit.find((v) => v.tili === 2870)?.debet).toBeGreaterThan(0);
     expect((await listaaOstolaskut(s, {})).find((r) => r.tosite === osto.id)?.avoin).toBe(0);
+  });
+
+  const myyty = async () => {
+    const s = createMemoryStorage(SEED);
+    const lasku = await tallennaMyyntilasku(
+      s,
+      {
+        pvm: '2026-03-01',
+        rivit: [{ myyntiKpl: 1, aNetto: 100, alvKoodi: 11, alvProsentti: 25.5, tili: 3000 }],
+      },
+      env,
+    );
+    return { s, lasku };
+  };
+  const hyvita = (s: Storage, id: number) =>
+    tallennaHyvityslasku(s, { alkuperainenTosite: id, pvm: '2026-03-15' }, env);
+
+  it('JOHYVITETTY: samaa laskua ei hyvitetä kahdesti, eikä hylätty hyvitys polta numeroa', async () => {
+    const { s, lasku } = await myyty();
+    const hyv = await hyvita(s, lasku.id);
+    await expect(hyvita(s, lasku.id)).rejects.toMatchObject({ code: 'JOHYVITETTY' });
+    expect((await s.getAsetukset()).LaskuSeuraavaId).toBe('102');
+    // Poistettu hyvitys ei estä uutta.
+    await poistaTosite(s, hyv.id, env);
+    expect((await hyvita(s, lasku.id)).numero).toBe('102');
+  });
+
+  it('rinnakkaisista hyvityksistä vain yksi kirjautuu', async () => {
+    const { s, lasku } = await myyty();
+    const tulokset = await Promise.allSettled([hyvita(s, lasku.id), hyvita(s, lasku.id)]);
+    expect(tulokset.map((t) => t.status).sort()).toEqual(['fulfilled', 'rejected']);
+  });
+
+  it('EIHYVITETTAVAA: hyvityslaskua, poistettua laskua, luonnosta tai muistutusta ei hyvitetä', async () => {
+    const { s, lasku } = await myyty();
+    const hyv = await hyvita(s, lasku.id);
+    await expect(hyvita(s, hyv.id)).rejects.toMatchObject({ code: 'EIHYVITETTAVAA' });
+    await poistaTosite(s, hyv.id, env);
+
+    const { id: _id, ...kopio } = lasku;
+    const muistutus = await s.saveTosite({ ...kopio, tyyppi: 216 }, env);
+    await expect(hyvita(s, muistutus.id)).rejects.toMatchObject({ code: 'EIHYVITETTAVAA' });
+    const luonnos = await s.saveTosite({ ...kopio, tila: 80 }, env);
+    await expect(hyvita(s, luonnos.id)).rejects.toMatchObject({ code: 'EIHYVITETTAVAA' });
+
+    await poistaTosite(s, lasku.id, env);
+    await expect(hyvita(s, lasku.id)).rejects.toMatchObject({ code: 'EIHYVITETTAVAA' });
+  });
+
+  it('ostolaskun hyvitystä ei hyvitetä, eikä ostolaskua kahdesti', async () => {
+    const s = createMemoryStorage(SEED);
+    const osto = await tallennaOstolasku(
+      s,
+      {
+        pvm: '2026-03-01',
+        rivit: [{ myyntiKpl: 1, aNetto: 100, alvKoodi: 0, alvProsentti: 0, tili: 4000 }],
+      },
+      env,
+    );
+    const hyv = await hyvita(s, osto.id);
+    await expect(hyvita(s, osto.id)).rejects.toMatchObject({ code: 'JOHYVITETTY' });
+    await expect(hyvita(s, hyv.id)).rejects.toMatchObject({ code: 'EIHYVITETTAVAA' });
   });
 
   it('EITOSITETTA tuntemattomalle alkuperäiselle', async () => {

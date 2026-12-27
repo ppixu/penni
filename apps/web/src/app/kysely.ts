@@ -527,7 +527,9 @@ export function laskuVirheViesti(e: unknown): string {
       case 'EIALVTILIA':
         return 'ALV-tili puuttuu tilikartasta';
       case 'EIHYVITETTAVAA':
-        return 'Laskua ei voi hyvittää (ei erää)';
+        return e.message;
+      case 'JOHYVITETTY':
+        return 'Lasku on jo hyvitetty';
       case 'ENNAKKOLASKU':
         return 'Ennakkolaskusta ei voi tehdä hyvityslaskua — hyvitä ennakko loppulaskulla';
       case 'EIKUMPPANIA':
