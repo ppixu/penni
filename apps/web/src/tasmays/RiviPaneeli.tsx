@@ -47,7 +47,7 @@ function alvTeksti(rivi: TyolistaRivi): string {
     const ehdotus = rivi.ehdotus?.tili === rivi.tili ? rivi.ehdotus : undefined;
     if (!ehdotus || ehdotus.alvKoodi === 0) return '—';
     const kaanteinen = veroTyyppi(ehdotus.alvKoodi)?.kaanteinen ?? false;
-    return `${prosentti(ehdotus.alvProsentti)}${kaanteinen ? ' käännetty' : ''} (historiasta)`;
+    return `${prosentti(ehdotus.alvProsentti)}${kaanteinen ? ' käännetty' : ''} (${ehdotus.peruste === 'vakioviite' ? 'tilin oletus' : 'historiasta'})`;
   }
   if (kuitti.kaanteinenAlv) return 'käännetty';
   const kanta = kuitti.alv[0]?.kanta;

@@ -410,6 +410,7 @@ function TasmaysSisalto(): React.ReactElement {
       pankkitili: pankkitiliArvo,
       chart,
       saannot,
+      asetukset: init?.asetukset ?? {},
     });
     if (nro !== lukuNro.current) return;
     setRivit(tulos.rivit);

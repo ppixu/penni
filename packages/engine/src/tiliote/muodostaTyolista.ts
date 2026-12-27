@@ -25,7 +25,7 @@ import {
   rakennaTyolista,
   siirraPaivia,
 } from './tyolista.js';
-import { vakioviiteEhdotus } from './vakioviiteEhdotus.js';
+import { type VakioviitteenKirja, vakioviiteEhdotus } from './vakioviiteEhdotus.js';
 
 /**
  * Mistä työlista lukee kirjan: tositteet, kumppanit ja saldot. `KpClient` täyttää tämän
@@ -101,9 +101,10 @@ export function ehdotusRiville(
   tulos: TapahtumaTulos,
   saannot: TasmaysSaannot,
   vakioviitteet: readonly Vakioviite[] = [],
+  kirja?: VakioviitteenKirja,
 ): KirjausEhdotus | undefined {
   const { tapahtuma } = tulos;
-  const viitteesta = vakioviiteEhdotus(tapahtuma, vakioviitteet);
+  const viitteesta = vakioviiteEhdotus(tapahtuma, vakioviitteet, kirja);
   if (viitteesta) return viitteesta;
   if (tapahtuma.maara < 0) {
     const nimi = [tulos.kuitti?.kuitti.myyja, tapahtuma.nimi].filter(Boolean).join(' ');
@@ -127,6 +128,8 @@ export interface MuodostaTyolistaOptiot {
   pankkitili: number;
   chart: readonly Tili[];
   saannot: TasmaysSaannot;
+  /** Kirjan asetukset: alv-velvollisuus ratkaisee vakioviitteellä tulleen maksun alv:n. */
+  asetukset: Asetukset;
 }
 
 /**
@@ -148,7 +151,7 @@ export async function muodostaTyolista(
   kuitit: readonly Kuittilahde[],
   optiot: MuodostaTyolistaOptiot,
 ): Promise<TyolistaTulos> {
-  const { pankkitili, chart, saannot } = optiot;
+  const { pankkitili, chart, saannot, asetukset } = optiot;
   const { tapahtumat, kausi } = tiliote;
   let kirjatutLahde: StoredTosite[] = [];
   if (tapahtumat.length > 0) {
@@ -179,7 +182,7 @@ export async function muodostaTyolista(
       // Maksamattoman alv-tilityksen maksu tunnistetaan summasta ennen nimeen perustuvaa historiaa.
       ehdota: (t) =>
         alvVelanMaksuEhdotus(t.tapahtuma, historia, chart) ??
-        ehdotusRiville(muisti, t, saannot, vakioviitteet),
+        ehdotusRiville(muisti, t, saannot, vakioviitteet, { chart, asetukset }),
     }),
     kuititIlmanTapahtumaa: raportti.kuititIlmanTapahtumaa,
   };
