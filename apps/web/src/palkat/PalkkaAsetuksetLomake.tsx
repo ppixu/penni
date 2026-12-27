@@ -211,15 +211,22 @@ export function TyonantajaLomake({ vuosi }: { vuosi: number }) {
         />
         Tilapäinen työnantaja
       </label>
-      <label className="flex items-center gap-2 text-[13px]">
-        <input
-          type="checkbox"
-          aria-label="Palkkasumma alle 1 500 €/v (vapautus työttömyysvakuutusmaksusta)"
-          checked={tvrVapautus}
-          onChange={(e) => setTvrVapautus(e.target.checked)}
-        />
-        Palkkasumma alle 1 500 €/v (vapautus työttömyysvakuutusmaksusta)
-      </label>
+      <div className="flex flex-col gap-1">
+        <label className="flex items-center gap-2 text-[13px]">
+          <input
+            type="checkbox"
+            aria-label="Pieni palkkasumma: vapautus työnantajan työttömyysvakuutusmaksusta"
+            checked={tvrVapautus}
+            onChange={(e) => setTvrVapautus(e.target.checked)}
+          />
+          Pieni palkkasumma: vapautus työnantajan työttömyysvakuutusmaksusta
+        </label>
+        <span className={VIHJE_LUOKKA}>
+          Vuoden palkkasumman raja on 1 500 € vuonna 2026 ja 1 600 € vuonna 2027. Työntekijän osuus
+          pidätetään palkasta silti, ja se jää työnantajalle. Pidätykset kertyvät
+          työttömyysvakuutusmaksujen velkatilille, eikä niistä tule laskua.
+        </span>
+      </div>
 
       <label className={LABEL_LUOKKA}>
         Tapaturmavakuutusyhtiön Y-tunnus

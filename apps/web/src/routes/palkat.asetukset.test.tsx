@@ -71,7 +71,7 @@ describe('/palkat/asetukset — työnantajan tiedot', () => {
       '24,85',
     );
     await user.type(within(osio).getByLabelText('TyEL-kokonaismaksu (%)'), '25,1');
-    await user.click(within(osio).getByLabelText(/alle 1 500/));
+    await user.click(within(osio).getByLabelText(/^Pieni palkkasumma/));
     await user.type(within(osio).getByLabelText('Yhteyshenkilön nimi'), 'Testi Teuvo');
     await user.type(within(osio).getByLabelText('Yhteyshenkilön puhelin'), '0401234567');
     await user.type(within(osio).getByLabelText('OmaVero-viite'), '1234567890');
