@@ -155,6 +155,21 @@ export function runLaskutusConformance(
       expect((await s.getAsetukset()).LaskuSeuraavaId).toBe('7');
     });
 
+    it('laskunumero: ohjausmerkki aiemman laskun tekstissä ei estä laskutusta', async () => {
+      const s = await laskutettava();
+      const selite = 'Rivi\u0000 ja \ud800';
+      const eka = await tallennaMyyntilasku(
+        s,
+        {
+          pvm: '2026-06-01',
+          rivit: [{ selite, myyntiKpl: 1, aNetto: 10, alvKoodi: 0, alvProsentti: 0 }],
+        },
+        audit,
+      );
+      expect((await s.getTosite(eka.id))?.rivit?.[0]?.selite).toBe(selite);
+      expect((await lasku(s)).numero).toBe('2');
+    });
+
     it('laskunumero: saman luonnoksen toinen kirjaus hylätään eikä polta numeroa', async () => {
       const s = await laskutettava();
       const luonnos = await tallennaMyyntilasku(

@@ -261,14 +261,17 @@ export async function createPostgresStorage(
           const asetusrivit = await tx.query(
             "SELECT avain, arvo FROM asetus WHERE avain IN ('LaskuSeuraavaId', 'LaskuNumerointialkaa')",
           );
-          const numerorivit = await tx.query(
-            "SELECT (json::jsonb)->>'numero' AS numero FROM tosite WHERE tyyppi BETWEEN 210 AND 219",
+          // JSON jäsennetään täällä: jsonb-muunnos kaatuisi tekstissä olevaan \u0000-merkkiin.
+          const laskurivit = await tx.query(
+            'SELECT json FROM tosite WHERE tyyppi BETWEEN 210 AND 219',
           );
           const { tosite, laskuri } = numeroiLasku(t, laskunumero, tallessa, {
             asetukset: Object.fromEntries(
               asetusrivit.rows.map((r) => [r.avain as string, r.arvo as string]),
             ),
-            kaytetyt: numerorivit.rows.map((r) => r.numero),
+            kaytetyt: laskurivit.rows.map(
+              (r) => (JSON.parse(r.json as string) as StoredTosite).numero,
+            ),
           });
           t = tosite;
           await tx.query(
