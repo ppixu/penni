@@ -18,6 +18,7 @@ import {
   haePalkkaAjot,
   laskeAjoTiedoista,
   luePalkkatiedot,
+  paivaksi,
   palkkaAjonOtsikko,
   vaadiPalkkatilit,
 } from './palkkaAjoTiedot';
@@ -32,13 +33,6 @@ export type { PalkkaAjoLuonnos } from './palkkaAjoTiedot';
  */
 
 const nykyhetki = () => new Date().toISOString();
-
-/** Paikallinen kalenteripäivä 'YYYY-MM-DD' aikaleimasta. */
-function paivaksi(iso: string): string {
-  const d = new Date(iso);
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
 
 /** Palkkatositteen sarja kirjan tositesarjoista (`tositesarjat`, "500" → "P"; Kitsas-asetus). */
 function palkkaSarja(asetukset: Asetukset): string {

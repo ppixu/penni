@@ -1,7 +1,7 @@
 import { useKpClient } from '@/app/KpClientProvider';
 import { useInit, usePaivitaAsetukset } from '@/app/kysely';
-import type { Asetukset } from '@penni/engine';
-import { tiliAsetuksesta } from '@penni/engine';
+import type { Asetukset, IsoDate } from '@penni/engine';
+import { onkoPvmValidi, tiliAsetuksesta } from '@penni/engine';
 import {
   ASETUS,
   type PalkatAsetukset,
@@ -149,6 +149,52 @@ export function useTyontekijat(): UseTyontekijat {
     tallentaa,
     virheviesti,
   };
+}
+
+/**
+ * Lukee `PalkatErillisilmoitukset`-asetuksen: maksukuukausi → päivä, jona erillisilmoitus
+ * merkittiin lähetetyksi. Heittää, jos rakenne on virheellinen.
+ */
+export function lueErillisilmoitukset(asetukset: Asetukset): Record<string, IsoDate> {
+  const raaka = jasennaJson(asetukset[ASETUS.erillisilmoitukset]) ?? {};
+  if (!onOlio(raaka)) throw new Error('odotettiin oliota');
+  const tulos: Record<string, IsoDate> = {};
+  for (const [kuukausi, pvm] of Object.entries(raaka)) {
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(kuukausi)) throw new Error('virheellinen kuukausi');
+    if (typeof pvm !== 'string' || !onkoPvmValidi(pvm)) throw new Error('virheellinen päivä');
+    tulos[kuukausi] = pvm;
+  }
+  return tulos;
+}
+
+/** Kuukausien erillisilmoitusten lähetysmerkinnät. */
+export function useErillisilmoitukset() {
+  const { data: init } = useInit();
+  const { client, kirjoita } = useAsetusKirjoitus();
+  const luku = useMemo(() => {
+    try {
+      return { merkinnat: init ? lueErillisilmoitukset(init.asetukset) : {}, virhe: undefined };
+    } catch {
+      return {
+        merkinnat: {},
+        virhe:
+          'Erillisilmoitusten lähetysmerkinnät (PalkatErillisilmoitukset) ovat virheelliset, joten ilmoituksia ei voi merkitä lähetetyksi.',
+      };
+    }
+  }, [init]);
+
+  /** Merkitsee kuukauden ilmoituksen lähetetyksi; muiden kuukausien merkinnät säilyvät. */
+  async function merkitse(kuukausi: string, pvm: IsoDate): Promise<void> {
+    let nykyiset: Record<string, IsoDate>;
+    try {
+      nykyiset = lueErillisilmoitukset(await client.haeAsetukset());
+    } catch {
+      throw new Error('Lähetysmerkinnät ovat vioittuneet: tallennus estetty.');
+    }
+    await kirjoita(ASETUS.erillisilmoitukset, JSON.stringify({ ...nykyiset, [kuukausi]: pvm }));
+  }
+
+  return { ...luku, merkitse };
 }
 
 const ASETUS_KENTAT = [

@@ -7,6 +7,7 @@ import { AjonTaulukko } from '@/palkat/LaskelmaYhteenveto';
 import { PalkkaAjoVirhe } from '@/palkat/palkkaAjoTiedot';
 import { palkkalaskelmat, palkkatietoilmoitus } from '@/palkat/palkkaAjonTiedostot';
 import { merkitseLahetetyksi } from '@/palkat/tallennaPalkkaAjo';
+import { tiedostoVirhe } from '@/palkat/tiedostoVirhe';
 import { ResourceError, type StoredTosite, TositeTila, TositeTyyppi } from '@penni/engine';
 import { type Cents, muotoileEuro, muotoilePvm } from '@penni/euro';
 import {
@@ -24,51 +25,6 @@ export const Route = createFileRoute('/palkat/$id')({ component: PalkanmaksuReit
 function PalkanmaksuReitti() {
   const { id } = Route.useParams();
   return <Palkanmaksu key={id} id={Number(id)} />;
-}
-
-const LINKKI = 'font-semibold underline';
-
-/** Tiedoston muodostuksen virhe käyttäjälle, linkki sinne, mistä puute korjataan. */
-function tiedostoVirhe(e: unknown): ReactNode {
-  if (e instanceof PalkkaAjoVirhe && e.koodi === 'YTUNNUS') {
-    return (
-      <>
-        {e.message}{' '}
-        <Link to="/asetukset" className={LINKKI}>
-          Kirjan asetukset
-        </Link>
-      </>
-    );
-  }
-  if (e instanceof PalkkaAjoVirhe && e.koodi === 'YHTEYSHENKILO') {
-    return (
-      <>
-        {e.message}{' '}
-        <Link to="/palkat/asetukset" className={LINKKI}>
-          Palkka-asetukset
-        </Link>
-      </>
-    );
-  }
-  if (e instanceof PalkkaAjoVirhe && (e.koodi === 'XML_MUUTTUNUT' || e.koodi === 'LAHETETTY')) {
-    return e.message;
-  }
-  if (e instanceof PalkatVirhe || e instanceof PalkkaAjoVirhe) {
-    return (
-      <>
-        {e.message} Tarkista{' '}
-        <Link to="/palkat/tyontekijat" className={LINKKI}>
-          työntekijät
-        </Link>{' '}
-        ja{' '}
-        <Link to="/palkat/asetukset" className={LINKKI}>
-          palkka-asetukset
-        </Link>
-        .
-      </>
-    );
-  }
-  return e instanceof Error && e.message ? e.message : 'Tiedoston muodostus epäonnistui.';
 }
 
 function toimintoVirhe(e: unknown, oletus: string): string {
@@ -197,7 +153,7 @@ function Palkanmaksu({ id }: { id: number }) {
           qc.invalidateQueries({ queryKey: [k] }),
         ),
       );
-      await navigate({ to: '/tositteet' });
+      await navigate({ to: '/palkat' });
     });
 
   const muokattava = !lahetetty && !poistettu;

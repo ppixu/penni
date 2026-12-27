@@ -145,7 +145,7 @@ describe('/palkat/$id', () => {
       arrange: ajoA,
     });
     await user.click(await screen.findByRole('button', { name: 'Poista' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe('/tositteet'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/palkat'));
     expect((await client.haeTosite(1))?.tila).toBe(TositeTila.POISTETTU);
   });
 

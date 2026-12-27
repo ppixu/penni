@@ -325,6 +325,13 @@ export function maksajaAsetuksista(asetukset: Asetukset, p: PalkatAsetukset): Ma
   return maksaja;
 }
 
+/** Paikallinen kalenteripäivä 'YYYY-MM-DD' aikaleimasta. */
+export function paivaksi(iso: string): string {
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
 /** Tositteen otsikko: koko kalenterikuukausi "Palkat 10/2026", muuten päivät. */
 export function palkkaAjonOtsikko(kausiAlkaa: IsoDate, kausiLoppuu: IsoDate): string {
   const [v, k, p] = kausiAlkaa.split('-');
