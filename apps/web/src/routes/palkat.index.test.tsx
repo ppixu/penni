@@ -3,7 +3,7 @@ import { tallennaPalkkaAjo } from '@/palkat/tallennaPalkkaAjo';
 import { PALKAT_ASETUKSET, TYONTEKIJA_A, luonnosA, palkkaSiemen } from '@/test/palkkaFikstuuri';
 import { renderRoute } from '@/test/renderRoute';
 import type { KpClient } from '@penni/asiakas';
-import { TositeTyyppi } from '@penni/engine';
+import { TositeTila, TositeTyyppi } from '@penni/engine';
 import type { Cents } from '@penni/euro';
 import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -194,7 +194,8 @@ describe('/palkat', () => {
   });
 
   /** Huhtikuun ajo ja sen OmaVero-maksu kirjattuna tiliotteelta ilman erää. */
-  async function ajoJaTiliotemaksu(client: KpClient) {
+  const ajoJaTiliotemaksu = (client: KpClient) => ajoJaMaksu(client, 66_168);
+  async function ajoJaMaksu(client: KpClient, summa: number, tila = TositeTila.KIRJANPIDOSSA) {
     await huhtikuunAjo(client);
     const v = (tili: number, debet: number, kredit: number) => ({
       tili,
@@ -207,8 +208,9 @@ describe('/palkat', () => {
     await client.luoTosite({
       pvm: '2026-05-04',
       tyyppi: TositeTyyppi.MENO,
+      tila,
       sarja: '',
-      viennit: [v(2920, 66_168, 0), v(1910, 0, 66_168)],
+      viennit: [v(2920, summa, 0), v(1910, 0, summa)],
     });
   }
 
@@ -248,6 +250,75 @@ describe('/palkat', () => {
     await user.click(within(dialogi).getByRole('button', { name: 'Kirjaa silti uusi maksu' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(await client.listaaTositteet({})).toHaveLength(3);
+  });
+
+  it('merkityn maksun voi perua kuukaudelta', async () => {
+    const vahvistus = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const { user, client } = await renderRoute('/palkat', {
+      seed: palkkaSiemen(),
+      arrange: ajoJaTiliotemaksu,
+    });
+    const omaVero = await screen.findByRole('region', { name: 'OmaVero 4/2026' });
+    await user.click(await within(omaVero).findByRole('button', { name: /^Maksu on jo kirjattu/ }));
+    expect(await within(omaVero).findByText('Maksettu')).toBeInTheDocument();
+    expect(vahvistus.mock.calls[0]?.[0]).toContain('Voit perua valinnan');
+    expect(within(omaVero).getByRole('link', { name: /^Tosite 1, 4\.5\.2026/ })).toHaveAttribute(
+      'href',
+      '/tositteet/2',
+    );
+    await user.click(within(omaVero).getByRole('button', { name: /^Peru maksun merkintä/ }));
+    expect(
+      await within(omaVero).findByRole('button', { name: /^Maksu on jo kirjattu/ }),
+    ).toBeInTheDocument();
+    expect(omaVero).toHaveTextContent('Avoinna 661,68 €');
+    expect((await client.haeTosite(2))?.viennit.some((v) => v.era != null)).toBe(false);
+  });
+
+  it('isompi veromaksu ei peitä mennyttä eräpäivää', async () => {
+    kiinnitaTanaan('2026-06-01');
+    await renderRoute('/palkat', {
+      seed: palkkaSiemen(),
+      arrange: (c) => ajoJaMaksu(c, 200_000),
+    });
+    const omaVero = await screen.findByRole('region', { name: 'OmaVero 4/2026' });
+    expect(omaVero).toHaveTextContent('Kirjanpidossa on jo maksu');
+    expect(omaVero).toHaveTextContent('eräpäivä on mennyt');
+  });
+
+  it('luonnoksena oleva maksu pysäyttää kirjaamisen, mutta sitä ei voi merkitä', async () => {
+    const { user, client } = await renderRoute('/palkat', {
+      seed: palkkaSiemen(),
+      arrange: (c) => ajoJaMaksu(c, 66_168, TositeTila.LUONNOS),
+    });
+    const omaVero = await screen.findByRole('region', { name: 'OmaVero 4/2026' });
+    expect(
+      await within(omaVero).findByRole('link', { name: /^Luonnos, 4\.5\.2026/ }),
+    ).toHaveAttribute('href', '/tositteet/2');
+    expect(omaVero).toHaveTextContent('Kirjaa luonnos ensin');
+    expect(
+      within(omaVero).queryByRole('button', { name: /^Maksu on jo kirjattu/ }),
+    ).not.toBeInTheDocument();
+    await user.click(within(omaVero).getByRole('button', { name: 'Kirjaa maksetuksi' }));
+    const dialogi = screen.getByRole('dialog');
+    await user.click(within(dialogi).getByRole('button', { name: 'Kirjaa maksu' }));
+    const viesti = await within(dialogi).findByRole('alert');
+    expect(viesti).toHaveTextContent('Maksua ei kirjattu');
+    expect(within(viesti).getByRole('link', { name: /^Luonnos/ })).toBeInTheDocument();
+    expect(await client.listaaTositteet({})).toHaveLength(1);
+  });
+
+  it('lataamatta tehty erillisilmoituksen merkintä näyttää tallennettavan summan', async () => {
+    const vahvistus = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const { user, client } = await renderRoute('/palkat', {
+      seed: palkkaSiemen(),
+      arrange: huhtikuunAjo,
+    });
+    const ilmoitus = await screen.findByRole('region', { name: 'Erillisilmoitus 4/2026' });
+    await user.click(within(ilmoitus).getByRole('button', { name: 'Merkitse lähetetyksi' }));
+    await waitFor(() => expect(vahvistus).toHaveBeenCalledTimes(1));
+    expect(vahvistus.mock.calls[0]?.[0]).toMatch(/sairausvakuutusmaksu 57,68\s€/);
+    expect(vahvistus.mock.calls[0]?.[0]).toContain('Et ole ladannut tiedostoa');
+    expect((await client.haeAsetukset()).PalkatErillisilmoitukset).toBeUndefined();
   });
 
   it('kesken jäänyt tallennus ei näy maksettuna, vaan ohjaa tallentamaan uudelleen', async () => {

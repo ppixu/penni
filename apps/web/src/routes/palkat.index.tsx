@@ -8,11 +8,12 @@ import { VanhentuneetPidatykset } from '@/palkat/VanhentuneetPidatykset';
 import {
   eraSaldot,
   ilmoituksettomatKuukaudet,
-  kirjatutMaksut,
+  kohdistetutMaksut,
   kuukaudenSava,
   kuukausiPaivasta,
   kuukausiTekstina,
   kuukausiyhteenvedot,
+  maksuehdokkaat,
 } from '@/palkat/kuukausiyhteenveto';
 import { KENTTA_LUOKKA, LABEL_LUOKKA } from '@/palkat/lomakeLuokat';
 import { paivaksi, palkkaAjotTositteista } from '@/palkat/palkkaAjoTiedot';
@@ -30,12 +31,16 @@ export const Route = createFileRoute('/palkat/')({ component: Palkat });
 
 /** Koko kirjan kirjatut tositteet: erien saldoihin tarvitaan myös maksut. */
 const KAIKKI_KIRJATUT = {};
+/** Luonnoksena oleva maksu: varoitetaan ennen uuden kirjaamista. */
+const LUONNOKSET = { bucket: 'luonnos' } as const;
 const EI_TOSITTEITA: never[] = [];
 
 function Palkat() {
   const { data: init } = useInit();
   const { data: ladatut } = useTositteet(KAIKKI_KIRJATUT);
   const tositteet = ladatut ?? EI_TOSITTEITA;
+  const { data: ladatutLuonnokset } = useTositteet(LUONNOKSET);
+  const luonnokset = ladatutLuonnokset ?? EI_TOSITTEITA;
   const { asetukset, palkkatiliLuonnos } = usePalkatAsetukset();
   const { tyontekijat } = useTyontekijat();
   const { merkinnat, virhe: merkintaVirhe, merkitse, peru } = useErillisilmoitukset();
@@ -51,6 +56,7 @@ function Palkat() {
   const ajot = useMemo(() => palkkaAjotTositteista(tositteet), [tositteet]);
   const kuukaudet = useMemo<KuukausiTiedot[]>(() => {
     const ajoIdt = new Set(ajot.map((a) => a.id));
+    const ehdokkaat = maksuehdokkaat(tositteet, luonnokset);
     return kuukausiyhteenvedot(
       tositteet,
       eraSaldot(tositteet),
@@ -74,8 +80,8 @@ function Palkat() {
                 (a) =>
                   kuukausiPaivasta(a.pvm) === kuukausi && paivaksi(a.palkka.laskettu) > lahetetty,
               )),
-        kirjatutMaksut:
-          yhteenveto.keskenAjot.length === 0 ? kirjatutMaksut(tositteet, kuukausi) : [],
+        kirjatutMaksut: ehdokkaat.get(kuukausi) ?? [],
+        kohdistetutMaksut: kohdistetutMaksut(tositteet, kuukausi),
         ilmanLaskentaa: tositteet.filter(
           (t) =>
             t.tyyppi === TositeTyyppi.PALKKA &&
@@ -84,7 +90,7 @@ function Palkat() {
         ).length,
       };
     });
-  }, [tositteet, ajot, merkinnat, tyel, tvr, lisakuukaudet]);
+  }, [tositteet, luonnokset, ajot, merkinnat, tyel, tvr, lisakuukaudet]);
   const palkattomat = useMemo(
     () =>
       ilmoituksettomatKuukaudet(tositteet, merkinnat, tanaan).filter(
@@ -124,7 +130,7 @@ function Palkat() {
         aria-label="palkat"
         className="flex flex-1 flex-col gap-6 overflow-auto px-[22px] py-5"
       >
-        {!init || !ladatut ? (
+        {!init || !ladatut || !ladatutLuonnokset ? (
           <p className="text-[13.5px] text-[var(--text-muted)]">Ladataan…</p>
         ) : (
           <>

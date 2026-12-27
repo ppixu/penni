@@ -245,12 +245,16 @@ export function maksuViennit(p: {
   ];
 }
 
-/** Kirjattu tosite, joka näyttää kuukauden OmaVero-maksulta, vaikka sitä ei ole kohdistettu. */
+/** Tosite, joka näyttää kuukauden OmaVero-maksulta, vaikka sitä ei ole kohdistettu. */
 export interface KirjattuMaksu {
   tosite: StoredTosite;
   pvm: IsoDate;
-  /** Tositteen erättömät debetit OmaVero-tileillä yhteensä (voi sisältää muita veroja). */
+  /** Tositteen vapaat debetit OmaVero-tileillä yhteensä (voi sisältää muita veroja). */
   summa: Cents;
+  /** Koko summa tai yksittäinen vienti on täsmälleen kuukauden avoin summa. */
+  tasmaa: boolean;
+  /** Luonnos: ei vielä kirjanpidossa, joten sitä ei voi kohdistaa. */
+  luonnos: boolean;
   /** Tositteen viennit erät merkittyinä (`kohdistaErat`); null, jos kohdistus ei onnistu. */
   kohdistettu: TositeVienti[] | null;
 }
@@ -268,16 +272,25 @@ const EHDOKKAITA = 3;
 const paivia = (a: IsoDate, b: IsoDate): number =>
   Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
 
+/** Onko viennin voinut käyttää maksuun: ei erää, tai erän tosite on poistettu. */
+type OnVapaa = (v: TositeVienti) => boolean;
+
+/** Vienti ilman erää; muut kentät säilyvät. */
+function ilmanEraa({ era: _era, ...vienti }: TositeVienti): TositeVienti {
+  return vienti;
+}
+
 /**
- * Merkitsee avoimet erät erättömille debeteille, joiden päivä on `alkaen` tai myöhemmin. Vienti
+ * Merkitsee avoimet erät vapaille debeteille, joiden päivä on `alkaen` tai myöhemmin. Vienti
  * jaetaan tarvittaessa (erän osuus ja loput); tili, päivä ja muut kentät säilyvät, joten yksikään
  * saldo ei muutu. Avoimen summan suuruinen vienti käytetään ennen muita. Null, jos jokin erä ei
  * mahdu oman tilinsä debeteille tai vienti ei ole pelkkä maksurivi (alv-koodi tai jaksotus).
  */
-export function kohdistaErat(
+function kohdistaErat(
   viennit: readonly TositeVienti[],
   erat: readonly Required<AvoinOmaVeroEra>[],
   alkaen: IsoDate,
+  onVapaa: OnVapaa,
 ): TositeVienti[] | null {
   if (erat.length === 0 || erat.some((e) => e.avoin <= 0)) return null;
   const avoinna = erat.reduce((s, e) => s + e.avoin, 0);
@@ -287,7 +300,7 @@ export function kohdistaErat(
   );
   const jaljella = erat.map((e) => ({ ...e, avoin: e.avoin as number }));
   for (const v of jarjestys) {
-    if (v.era || v.debet <= 0 || v.pvm < alkaen) continue;
+    if (!onVapaa(v) || v.debet <= 0 || v.pvm < alkaen) continue;
     const omat = jaljella.filter((e) => e.tili === v.tili && e.avoin > 0);
     if (omat.length === 0) continue;
     if (v.alvKoodi !== 0 || v.jaksoalkaa !== undefined) return null;
@@ -300,49 +313,166 @@ export function kohdistaErat(
       e.avoin -= osa;
       vapaana -= osa;
     }
-    if (vapaana > 0) jaettu.push({ ...v, debet: vapaana as Cents });
+    if (vapaana > 0) jaettu.push({ ...ilmanEraa(v), debet: vapaana as Cents });
     osat.set(v, jaettu);
   }
   if (jaljella.some((e) => e.avoin > 0)) return null;
   return viennit.flatMap((v) => osat.get(v) ?? [v]);
 }
 
+/** Kuukausi, jonka OmaVero-velkaa on maksamatta. */
+interface AvoinKuukausi {
+  kuukausi: string;
+  avoinna: number;
+  tilit: ReadonlySet<number>;
+  /** Kuukauden vanhimman avoimen ajon maksupäivä: aiempi maksu ei voi olla tämän kuukauden. */
+  alkaen: IsoDate;
+  /** Null, kun jonkin ajon tallennus on kesken eikä maksua voi vielä kohdistaa. */
+  erat: Required<AvoinOmaVeroEra>[] | null;
+}
+
+/** Avoimet kuukaudet vanhimmasta alkaen. */
+function avoimetKuukaudet(tositteet: readonly StoredTosite[]): AvoinKuukausi[] {
+  const ajot = palkkaAjotTositteista(tositteet);
+  const erattomat = erattomatAjot(tositteet);
+  return [...new Set(ajot.map((a) => kuukausiPaivasta(a.pvm)))].sort().flatMap((kuukausi) => {
+    const erat = avoimetOmaVeroErat(tositteet, kuukausi);
+    const kesken = ajot.filter((a) => erattomat.has(a.id) && kuukausiPaivasta(a.pvm) === kuukausi);
+    const avoimet = new Set([...erat, ...kesken.map((a) => ({ era: a.id }))].map((e) => e.era));
+    const alkaen = ajot
+      .filter((a) => avoimet.has(a.id))
+      .map((a) => a.pvm)
+      .sort()[0];
+    const avoinna =
+      erat.reduce((s, e) => s + e.avoin, 0) +
+      kesken.reduce((s, a) => s + omaVeroSumma(a.palkka), 0);
+    if (alkaen === undefined || avoinna <= 0) return [];
+    // Kesken jääneen ajon verotiliä ei tiedetä ilman erää: kaikki sen velkatilit kelpaavat.
+    const keskenTilit = tositteet
+      .filter((t) => kesken.some((a) => a.id === t.id))
+      .flatMap((t) => t.viennit.filter((v) => v.kredit > 0).map((v) => v.tili));
+    const tilit = new Set([...erat.map((e) => e.tili), ...keskenTilit]);
+    return [{ kuukausi, avoinna, tilit, alkaen, erat: kesken.length === 0 ? erat : null }];
+  });
+}
+
 /**
- * Kirjatut maksut, jotka voivat olla kuukauden OmaVero-maksu (esim. tiliotteelta kirjattu): palkan
- * maksupäivästä alkaen OmaVero-tilille debet ilman erää, ja yksi tosite kattaa koko avoimen
- * summan. Täsmälleen sama summa ensin, sitten eräpäivää lähin; enintään kolme.
+ * Jo kirjatut (ja luonnoksina olevat) maksut, jotka voivat olla kuukausien OmaVero-maksuja, esim.
+ * tiliotteelta kirjattu: palkan maksupäivästä alkaen OmaVero-tilille vapaa debet, ja yksi tosite
+ * kattaa kuukauden koko avoimen summan. Täsmäävä summa ensin, sitten eräpäivää lähin; enintään
+ * kolme kuukautta kohti.
+ *
+ * Maksua tarjotaan vain yhdelle kuukaudelle, jottei huhtikuun maksu sulje toukokuuta. Vanhin avoin
+ * kuukausi saa ensin parhaan maksunsa, sitten seuraava omansa. Loput kuuluvat vanhimmalle
+ * kuukaudelle, jonka ne kattavat.
  */
-export function kirjatutMaksut(
+export function maksuehdokkaat(
+  tositteet: readonly StoredTosite[],
+  luonnokset: readonly StoredTosite[],
+): Map<string, KirjattuMaksu[]> {
+  const olemassa = new Set([...tositteet, ...luonnokset].map((t) => t.id));
+  // Poistetun tositteen erä ei ole enää kenenkään velka: vienti on vapaa ja erä korvataan.
+  const onVapaa: OnVapaa = (v) => !v.era || !olemassa.has(v.era);
+  const maksut = [
+    ...tositteet.filter((t) => t.tila >= TositeTila.KIRJANPIDOSSA),
+    ...luonnokset.filter((t) => t.tila >= TositeTila.LUONNOS && t.tila < TositeTila.KIRJANPIDOSSA),
+  ].filter((t) => !EI_MAKSUJA.has(t.tyyppi));
+
+  const kuukaudet = avoimetKuukaudet(tositteet).map((k) => {
+    const erapaiva = omaVeroEraPaiva(k.kuukausi);
+    const ehdokkaat = maksut
+      .flatMap((tosite): KirjattuMaksu[] => {
+        const debetit = tosite.viennit.filter(
+          (v) => onVapaa(v) && v.debet > 0 && v.pvm >= k.alkaen && k.tilit.has(v.tili),
+        );
+        const summa = debetit.reduce((s, v) => s + v.debet, 0) as Cents;
+        const pvm = debetit[0]?.pvm;
+        if (pvm === undefined || summa < k.avoinna) return [];
+        const luonnos = tosite.tila < TositeTila.KIRJANPIDOSSA;
+        return [
+          {
+            tosite,
+            pvm,
+            summa,
+            tasmaa: summa === k.avoinna || debetit.some((v) => v.debet === k.avoinna),
+            luonnos,
+            kohdistettu:
+              luonnos || !k.erat ? null : kohdistaErat(tosite.viennit, k.erat, k.alkaen, onVapaa),
+          },
+        ];
+      })
+      .sort(
+        (a, b) =>
+          Number(b.tasmaa) - Number(a.tasmaa) ||
+          paivia(a.pvm, erapaiva) - paivia(b.pvm, erapaiva) ||
+          Number(a.luonnos) - Number(b.luonnos) ||
+          a.tosite.id - b.tosite.id,
+      );
+    return { ...k, ehdokkaat };
+  });
+
+  const omistaja = new Map<number, string>();
+  for (const { kuukausi, ehdokkaat } of kuukaudet) {
+    const paras = ehdokkaat.find((m) => !omistaja.has(m.tosite.id));
+    if (paras) omistaja.set(paras.tosite.id, kuukausi);
+  }
+  for (const { kuukausi, ehdokkaat } of kuukaudet) {
+    for (const m of ehdokkaat) {
+      if (!omistaja.has(m.tosite.id)) omistaja.set(m.tosite.id, kuukausi);
+    }
+  }
+  return new Map(
+    kuukaudet
+      .filter((k) => k.erat !== null)
+      .map((k) => [
+        k.kuukausi,
+        k.ehdokkaat.filter((m) => omistaja.get(m.tosite.id) === k.kuukausi).slice(0, EHDOKKAITA),
+      ]),
+  );
+}
+
+/** Yhden kuukauden maksuehdokkaat (`maksuehdokkaat`). */
+export const kirjatutMaksut = (
   tositteet: readonly StoredTosite[],
   kuukausi: string,
-): KirjattuMaksu[] {
-  const erat = avoimetOmaVeroErat(tositteet, kuukausi);
-  const avoinna = erat.reduce((s, e) => s + e.avoin, 0);
-  if (avoinna <= 0) return [];
-  const tilit = new Set(erat.map((e) => e.tili));
-  const eraIdt = new Set(erat.map((e) => e.era));
-  const alkaen = tositteet
-    .filter((t) => eraIdt.has(t.id))
-    .map((t) => t.pvm)
-    .sort()[0];
-  if (alkaen === undefined) return [];
-  const erapaiva = omaVeroEraPaiva(kuukausi);
-  return tositteet
-    .flatMap((tosite): KirjattuMaksu[] => {
-      if (tosite.tila < TositeTila.KIRJANPIDOSSA || EI_MAKSUJA.has(tosite.tyyppi)) return [];
-      const debetit = tosite.viennit.filter(
-        (v) => !v.era && v.debet > 0 && v.pvm >= alkaen && tilit.has(v.tili),
-      );
-      const summa = debetit.reduce((s, v) => s + v.debet, 0) as Cents;
-      const pvm = debetit[0]?.pvm;
-      if (pvm === undefined || summa < avoinna) return [];
-      return [{ tosite, pvm, summa, kohdistettu: kohdistaErat(tosite.viennit, erat, alkaen) }];
-    })
-    .sort(
-      (a, b) =>
-        Number(b.summa === avoinna) - Number(a.summa === avoinna) ||
-        paivia(a.pvm, erapaiva) - paivia(b.pvm, erapaiva) ||
-        a.tosite.id - b.tosite.id,
-    )
-    .slice(0, EHDOKKAITA);
+  luonnokset: readonly StoredTosite[] = [],
+): KirjattuMaksu[] => maksuehdokkaat(tositteet, luonnokset).get(kuukausi) ?? [];
+
+/** Kuukauden palkoille kohdistettu maksutosite; `summa` on kuukauden erien osuus. */
+export type KohdistettuMaksu = Pick<KirjattuMaksu, 'tosite' | 'pvm' | 'summa'>;
+
+const kuukaudenAjoIdt = (tositteet: readonly StoredTosite[], kuukausi: string): Set<number> =>
+  new Set(
+    palkkaAjotTositteista(tositteet)
+      .filter((a) => kuukausiPaivasta(a.pvm) === kuukausi)
+      .map((a) => a.id),
+  );
+
+/**
+ * Kirjatut tositteet, joilla on kuukauden palkka-ajojen eriä (muut kuin ajot itse). Ajot luetaan
+ * `kirja`-listasta.
+ */
+export function kohdistetutMaksut(
+  tositteet: readonly StoredTosite[],
+  kuukausi: string,
+  kirja: readonly StoredTosite[] = tositteet,
+): KohdistettuMaksu[] {
+  const idt = kuukaudenAjoIdt(kirja, kuukausi);
+  return tositteet.flatMap((tosite) => {
+    if (tosite.tila < TositeTila.KIRJANPIDOSSA || tosite.tyyppi === TositeTyyppi.PALKKA) return [];
+    const omat = tosite.viennit.filter((v) => v.era != null && idt.has(v.era));
+    const pvm = omat[0]?.pvm;
+    if (pvm === undefined) return [];
+    return [{ tosite, pvm, summa: omat.reduce((s, v) => s + v.debet - v.kredit, 0) as Cents }];
+  });
+}
+
+/** Viennit ilman kuukauden palkka-ajojen eriä: maksun kohdistus perutaan, saldot säilyvät. */
+export function poistaErat(
+  viennit: readonly TositeVienti[],
+  tositteet: readonly StoredTosite[],
+  kuukausi: string,
+): TositeVienti[] {
+  const idt = kuukaudenAjoIdt(tositteet, kuukausi);
+  return viennit.map((v) => (v.era != null && idt.has(v.era) ? ilmanEraa(v) : v));
 }

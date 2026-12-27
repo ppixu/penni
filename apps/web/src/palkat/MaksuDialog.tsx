@@ -47,8 +47,8 @@ export function virheTeksti(e: unknown): string {
  * "Kirjaa maksetuksi": OmaVeroon maksettu summa omaksi tositteekseen. Summa voi olla palkkojen
  * osuutta suurempi, koska samalla siirrolla maksetaan usein myös alv; loppuosa kirjataan
  * OmaVero-tilille ilman erää (`maksuViennit`). Avoimet erät luetaan kirjasta kirjaushetkellä,
- * joten vanhentunut näkymä ei kirjaa maksua kahteen kertaan. Jos kirjanpidossa on jo maksu, joka
- * kattaa avoimen summan (`kirjatutMaksut`), kirjaus pysähtyy ja käyttäjä tarkistaa sen ensin.
+ * joten vanhentunut näkymä ei kirjaa maksua kahteen kertaan. Jos kirjanpidossa tai luonnoksissa on
+ * jo maksu, joka kattaa avoimen summan (`kirjatutMaksut`), kirjaus pysähtyy ja käyttäjä tarkistaa sen ensin.
  */
 export function MaksuDialog({
   kuukausi,
@@ -60,7 +60,7 @@ export function MaksuDialog({
   /** Näkymässä oleva avoin summa: summakentän oletus. */
   avoinna: Cents;
   onPeruuta: () => void;
-  onValmis: (tosite: StoredTosite) => void;
+  onValmis: () => void;
 }) {
   const client = useKpClient();
   const qc = useQueryClient();
@@ -108,7 +108,9 @@ export function MaksuDialog({
           'Kuukauden avoin summa on muuttunut. Sulje ikkuna ja tarkista tilanne ennen kirjaamista.',
         );
       }
-      const maksut = silti ? [] : kirjatutMaksut(tuoreet, kuukausi);
+      const maksut = silti
+        ? []
+        : kirjatutMaksut(tuoreet, kuukausi, await client.listaaTositteet({ bucket: 'luonnos' }));
       if (maksut.length > 0) {
         setLoydetyt(maksut);
         setKirjaa(false);
@@ -128,7 +130,7 @@ export function MaksuDialog({
       return;
     }
     mitatoiTallennuksenKyselyt(qc, tosite.id);
-    onValmis(tosite);
+    onValmis();
   }
 
   function sulje() {
@@ -200,7 +202,11 @@ export function MaksuDialog({
           </p>
           {loydetyt.length > 0 && (
             <div role="alert" className="flex flex-col gap-2 text-[12.5px] text-[var(--text)]">
-              <p>Maksua ei kirjattu: kirjanpidossa on jo maksu, joka kattaa avoimen summan.</p>
+              <p>
+                Maksua ei kirjattu:{' '}
+                {loydetyt.every((m) => m.luonnos) ? 'luonnoksissa' : 'kirjanpidossa'} on jo maksu,
+                joka kattaa avoimen summan.
+              </p>
               <ul className="flex flex-col gap-1">
                 {loydetyt.map((m) => (
                   <li key={m.tosite.id}>
@@ -212,6 +218,8 @@ export function MaksuDialog({
                 {loydetyt.some((m) => m.kohdistettu)
                   ? 'Jos se on tämä maksu, sulje ikkuna ja valitse Maksu on jo kirjattu. '
                   : 'Jos se on tämä maksu, älä kirjaa sitä uudelleen. '}
+                {loydetyt.some((m) => m.luonnos) &&
+                  'Kirjaa luonnos ensin, niin voit merkitä sen kuukauden maksuksi. '}
                 Jos se on jokin muu maksu, voit kirjata uuden.
               </p>
               <div>

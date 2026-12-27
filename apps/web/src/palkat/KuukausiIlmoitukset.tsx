@@ -9,6 +9,7 @@ import { IlmoituksenTila, ValmisMerkki } from './IlmoituksenTila.js';
 import { OmaVeroMaksu } from './OmaVeroMaksu.js';
 import {
   type KirjattuMaksu,
+  type KohdistettuMaksu,
   type KuukausiYhteenveto,
   kuukaudenSava,
   kuukausiPaivasta,
@@ -34,6 +35,8 @@ export interface KuukausiTiedot {
   ilmanLaskentaa: number;
   /** Jo kirjatut maksut, jotka voivat olla kuukauden kohdistamaton OmaVero-maksu. */
   kirjatutMaksut: readonly KirjattuMaksu[];
+  /** Kuukauden OmaVero-maksuksi merkityt tositteet. */
+  kohdistetutMaksut: readonly KohdistettuMaksu[];
 }
 
 const savaTekstina = (sava: Cents | null): string =>
@@ -87,13 +90,16 @@ function Erillisilmoitus({
 
   const merkitse = () =>
     tee(async () => {
+      const sava = ladattu ? ladattu.sava : kuukaudenSava(await haePalkkaAjot(client), kuukausi);
+      const summa = ladattu
+        ? `Ilmoitettu summa: ${savaTekstina(sava)}.`
+        : `Et ole ladannut tiedostoa tässä näkymässä, joten ilmoitetuksi summaksi tallennetaan kirjanpidon nykyinen: ${savaTekstina(sava)}. Tarkista, että se on sama kuin lähettämässäsi ilmoituksessa.`;
       if (
         !window.confirm(
-          `Merkitäänkö erillisilmoitus ${teksti} lähetetyksi? Merkitse vasta, kun olet vienyt tiedoston Tulorekisteriin.`,
+          `Merkitäänkö erillisilmoitus ${teksti} lähetetyksi? Merkitse vasta, kun olet vienyt tiedoston Tulorekisteriin.\n\n${summa}`,
         )
       )
         return;
-      const sava = ladattu ? ladattu.sava : kuukaudenSava(await haePalkkaAjot(client), kuukausi);
       await onMerkitse?.(kuukausi, sava);
     });
 
@@ -230,6 +236,7 @@ function Kuukausi({
           <OmaVeroMaksu
             yhteenveto={yhteenveto}
             kirjatut={tiedot.kirjatutMaksut}
+            kohdistetut={tiedot.kohdistetutMaksut}
             viite={viite}
             tanaan={tanaan}
           />
