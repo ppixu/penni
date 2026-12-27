@@ -4,6 +4,8 @@ import { luoPalvelin } from './palvelin.js';
 
 export { luoPalvelin } from './palvelin.js';
 export type { PalvelinOptions } from './palvelin.js';
+export { TUNNISTE_OTSAKE } from './paikallinenSuoja.js';
+export type { PaikallinenSuoja } from './paikallinenSuoja.js';
 
 /** Bootstrap: a self-hostable local-first server on storage-sqlite. HOST / PORT / PENNI_DB / PENNI_LAHDEKOODI_URL from env. */
 function kaynnista(): void {

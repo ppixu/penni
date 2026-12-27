@@ -1,7 +1,11 @@
+import { randomBytes } from 'node:crypto';
 import { luoPalvelin } from '@penni/server';
 import { createSqliteStorage } from '@penni/storage-sqlite';
 import type { SqliteStorage } from '@penni/storage-sqlite';
 import type { FastifyInstance } from 'fastify';
+
+/** Polku, jonka alla kirjan API on; muut polut ovat sovelluksen omia tiedostoja. */
+export const API_ETULIITE = '/api';
 
 /** Where the built web app lives relative to the compiled main process. Overridable for tests. */
 let webJuuri: string | undefined;
@@ -22,20 +26,28 @@ export class KirjaIstunto {
     readonly polku: string,
     readonly osoite: string,
     readonly storage: SqliteStorage,
+    /**
+     * Istunnon satunnainen tunniste, jonka API vaatii: koneen muut ohjelmat ja käyttäjät voivat
+     * löytää portin mutta eivät tätä. Pääprosessi lisää sen ikkunan pyyntöihin (apiTunniste.ts);
+     * sitä ei anneta sivulle eikä kirjoiteta lokiin.
+     */
+    readonly tunniste: string,
     private readonly palvelin: FastifyInstance,
   ) {}
 
   /** Open (or create) a book file and start serving it on an ephemeral localhost port. */
   static async avaa(polku: string): Promise<KirjaIstunto> {
     const storage = createSqliteStorage({}, { tiedosto: polku });
+    const tunniste = randomBytes(32).toString('base64url');
     try {
       const palvelin = luoPalvelin(storage, {
-        apiEtuliite: '/api',
+        apiEtuliite: API_ETULIITE,
+        paikallinenSuoja: { tunniste },
         ...(webJuuri ? { staattinenHakemisto: webJuuri } : {}),
       });
       // Portti 0 => käyttöjärjestelmä antaa vapaan portin; sidotaan vain silmukkaosoitteeseen.
       const osoite = await palvelin.listen({ port: 0, host: '127.0.0.1' });
-      return new KirjaIstunto(polku, osoite, storage, palvelin);
+      return new KirjaIstunto(polku, osoite, storage, tunniste, palvelin);
     } catch (virhe) {
       // luoPalvelin/listen epäonnistui: älä jätä avattua SQLite-yhteyttä roikkumaan.
       storage.close();
@@ -72,9 +84,19 @@ export class KirjaIstunto {
 /** Owns the single active session and swaps it when the user opens another book. */
 export class IstuntoHallinta {
   private istunto: KirjaIstunto | null = null;
+  /** Vaihdon aikana väistyvä istunto: sen sivu on ikkunassa, kunnes uusi on ladattu. */
+  private vaistyva: KirjaIstunto | null = null;
 
   nykyinen(): KirjaIstunto | null {
     return this.istunto;
+  }
+
+  /** API-tunniste avoimelle istunnolle, jonka osoite on `alkupera`; muille osoitteille null. */
+  tunnisteOsoitteelle(alkupera: string): string | null {
+    for (const istunto of [this.istunto, this.vaistyva]) {
+      if (istunto?.osoite === alkupera) return istunto.tunniste;
+    }
+    return null;
   }
 
   /**
@@ -102,11 +124,13 @@ export class IstuntoHallinta {
     const uusi = await KirjaIstunto.avaa(polku);
     const vanha = this.istunto;
     this.istunto = uusi;
+    this.vaistyva = vanha;
     if (nayta) {
       try {
         await nayta(uusi);
       } catch (virhe) {
         this.istunto = vanha;
+        this.vaistyva = null;
         try {
           await uusi.sulje();
         } catch (sulkuvirhe) {
@@ -115,6 +139,7 @@ export class IstuntoHallinta {
         throw virhe;
       }
     }
+    this.vaistyva = null;
     if (vanha) {
       try {
         await vanha.sulje();

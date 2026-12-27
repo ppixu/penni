@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { TUNNISTE_OTSAKE } from '@penni/server';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { IstuntoHallinta, KirjaIstunto } from './kirjaIstunto.js';
@@ -8,13 +9,19 @@ import { IstuntoHallinta, KirjaIstunto } from './kirjaIstunto.js';
 const hakemisto = mkdtempSync(join(tmpdir(), 'penni-istunto-'));
 afterAll(() => rmSync(hakemisto, { recursive: true, force: true }));
 
+/** Pyyntö istunnon tunnisteella, kuten sovelluksen ikkuna sen tekee. */
+function haeInit(istunto: KirjaIstunto): Promise<Response> {
+  return fetch(`${istunto.osoite}/api/init`, { headers: { [TUNNISTE_OTSAKE]: istunto.tunniste } });
+}
+
 describe('KirjaIstunto', () => {
   it('avaa kirjan, kuuntelee localhostissa ja tarjoilee api:n', async () => {
     const istunto = await KirjaIstunto.avaa(join(hakemisto, 'a.penni'));
     try {
       expect(istunto.osoite).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
-      const vastaus = await fetch(`${istunto.osoite}/api/init`);
-      expect(vastaus.status).toBe(200);
+      expect((await haeInit(istunto)).status).toBe(200);
+      // Koneen muut ohjelmat eivät tiedä tunnistetta.
+      expect((await fetch(`${istunto.osoite}/api/init`)).status).toBe(401);
     } finally {
       await istunto.sulje();
     }
@@ -108,7 +115,7 @@ describe('IstuntoHallinta', () => {
 
       expect(hallinta.nykyinen()).toBe(toka);
       expect(toka.polku).toBe(join(hakemisto, 'h.penni'));
-      const vastaus = await fetch(`${toka.osoite}/api/init`);
+      const vastaus = await haeInit(toka);
       expect(vastaus.status).toBe(200);
       expect(virheVakoilu).toHaveBeenCalled();
 
@@ -133,7 +140,7 @@ describe('IstuntoHallinta', () => {
       await expect(hallinta.vaihda(huonoPolku)).rejects.toThrow();
 
       expect(hallinta.nykyinen()).toBe(eka);
-      const vastaus = await fetch(`${ekaOsoite}/api/init`);
+      const vastaus = await haeInit(eka);
       expect(vastaus.status).toBe(200);
     } finally {
       await hallinta.suljeKaikki();
@@ -149,7 +156,7 @@ describe('IstuntoHallinta', () => {
       const toka = await hallinta.vaihda(join(hakemisto, 'f.penni'), async (uusi) => {
         // Uuden sivun IPC-kutsut tarkistetaan nykyistä osoitetta vasten heti latauksessa.
         nykyinenNaytonAikana = hallinta.nykyinen()?.osoite;
-        vanhaVastasiNaytonAikana = (await fetch(`${eka.osoite}/api/init`)).ok;
+        vanhaVastasiNaytonAikana = (await haeInit(eka)).ok;
         expect(uusi.polku).toBe(join(hakemisto, 'f.penni'));
       });
       expect(nykyinenNaytonAikana).toBe(toka.osoite);
@@ -173,7 +180,7 @@ describe('IstuntoHallinta', () => {
       ).rejects.toThrow('käyttäjä jäi sivulle');
 
       expect(hallinta.nykyinen()).toBe(eka);
-      expect((await fetch(`${eka.osoite}/api/init`)).ok).toBe(true);
+      expect((await haeInit(eka)).ok).toBe(true);
       await expect(fetch(`${uudenOsoite}/api/init`)).rejects.toThrow();
     } finally {
       await hallinta.suljeKaikki();

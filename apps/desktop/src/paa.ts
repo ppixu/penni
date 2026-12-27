@@ -2,7 +2,8 @@ import { existsSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import { basename, join } from 'node:path';
 import { MALLI_SKEEMA } from '@penni/engine';
-import { net, BrowserWindow, app, dialog, protocol, shell } from 'electron';
+import { net, BrowserWindow, app, dialog, protocol, session, shell } from 'electron';
+import { rekisteroiApiTunniste } from './apiTunniste.js';
 import { Asetusvarasto } from './asetusvarasto.js';
 import {
   type BeetatuontiRiippuvuudet,
@@ -462,6 +463,12 @@ async function kaynnista(): Promise<void> {
     });
     kansioluvat.aloitaKaikki();
   }
+  // Ennen ensimmäistä ikkunaa: kirjan API ei vastaa ikkunankaan pyyntöihin ilman tunnistetta.
+  rekisteroiApiTunniste(
+    session.defaultSession.webRequest,
+    (alkupera) => hallinta.tunnisteOsoitteelle(alkupera),
+    () => ikkuna?.webContents.id,
+  );
   const mallit = join(app.getPath('userData'), 'mallit');
   protocol.handle(
     MALLI_SKEEMA,
