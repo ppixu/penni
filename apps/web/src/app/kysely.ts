@@ -561,7 +561,7 @@ export function laskuVirheViesti(e: unknown): string {
       case 'EIKUUKAUSIA':
         return 'Toistovälin on oltava vähintään yksi kuukausi';
       case 'EITOISTOPVM':
-        return 'Toiston päivät ovat virheelliset (päättymispäivä ei voi olla ennen ensimmäistä laskua)';
+        return 'Toiston päivät ovat virheelliset (päättymispäivä ei voi olla ennen ensimmäistä laskua, eikä ensimmäinen lasku yli 60 laskutuskertaa menneisyydessä)';
       case 'TUNTEMATON':
         return 'Odottamaton virhe';
       case 'EITILIA':

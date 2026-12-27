@@ -1,5 +1,11 @@
 import { lisaaPaivia, oikaiseErapaiva, siirraKuukausia } from '../laskutus/paivat.js';
-import { type Toisto, paivitaRivienAlv, pohjaLaskusta, siirraJaksoa } from '../laskutus/toisto.js';
+import {
+  type Toisto,
+  type UusiToisto,
+  paivitaRivienAlv,
+  pohjaLaskusta,
+  siirraJaksoa,
+} from '../laskutus/toisto.js';
 import type { Tuote } from '../laskutus/tuote.js';
 import { TositeTila, TositeTyyppi, onKirjanpidossa } from '../vouchers/enums.js';
 import { type IsoDate, type TositeRivi, onkoPvmValidi } from '../vouchers/types.js';
@@ -37,18 +43,55 @@ function kelpaaValiksi(kuukausia: number): boolean {
   return Number.isInteger(kuukausia) && kuukausia >= 1;
 }
 
+/** Enintään näin monta laskua yksi toisto saa olla jäljessä (kuukausittain 5 vuotta). */
+const ERAANTYNEITA_ENINTAAN = 60;
+
+/** Olisiko toistolla `tanaan` enemmän erääntyneitä laskuja kuin yhdellä ajolla luodaan? */
+function liikaaErantyneita(t: UusiToisto, tanaan: IsoDate): boolean {
+  let pvm = t.seuraava;
+  for (let n = 0; n <= ERAANTYNEITA_ENINTAAN; n++) {
+    if (!onErantynyt({ ...t, seuraava: pvm }, tanaan)) return false;
+    pvm = siirraKuukausia(pvm, t.kuukausia);
+  }
+  return true;
+}
+
+/**
+ * Toiston aikataulun tarkistus ennen tallennusta: päivät ovat kelvollisia, eikä toisto tuottaisi
+ * heti yli 60 erääntynyttä laskua (esim. aloituspäivä 0001-01-01) → EITOISTOPVM.
+ */
+function tarkistaAikataulu(t: UusiToisto, env: ResourceEnv): void {
+  if (!onkoPvmValidi(t.seuraava))
+    throw new ResourceError('EITOISTOPVM', 'Toiston ensimmäinen päivä on virheellinen');
+  if (t.loppuu !== undefined && !onkoPvmValidi(t.loppuu))
+    throw new ResourceError('EITOISTOPVM', 'Toiston päättymispäivä on virheellinen');
+  if (liikaaErantyneita(t, env.aika.slice(0, 10)))
+    throw new ResourceError('EITOISTOPVM', 'Toiston ensimmäinen päivä on liian kaukana menneessä');
+}
+
+/** Tallentaa toiston (uusi tai muokattu); aikataulu tarkistetaan, ks. `tarkistaAikataulu`. */
+export async function tallennaToisto(
+  storage: Storage,
+  toisto: UusiToisto,
+  env: ResourceEnv,
+): Promise<Toisto> {
+  tarkistaAikataulu(toisto, env);
+  return storage.saveToisto(toisto);
+}
+
 /**
  * Luo toiston KIRJATUSTA myyntilaskusta (spec §5.2). Puuttuva tai poistettu tosite → EITOSITETTA;
  * muu kuin kirjattu myyntilasku (esim. luonnos) → EIKELPAA; `kuukausia` ei kokonaisluku ≥ 1 →
  * EIKUUKAUSIA; laskulta ei siirry pohjaan yhtään riviä (esim. tuotu Kitsas-lasku ilman rivejä) →
  * EIRIVEJA, koska sellaisen toiston jokainen luonnos kaatuisi; `seuraava` tai `loppuu` ei ole
- * kelvollinen ISO-päivä tai `loppuu` on ennen ensimmäistä luontipäivää → EITOISTOPVM.
+ * kelvollinen ISO-päivä tai `loppuu` on ennen ensimmäistä luontipäivää → EITOISTOPVM,
+ * samoin kuin yli 60 heti erääntyvää laskua.
  * Asiakas tulee laskulta, pohja `pohjaLaskusta`:lla.
  */
 export async function luoToistoLaskusta(
   storage: Storage,
   syote: ToistoLaskustaSyote,
-  _env: ResourceEnv,
+  env: ResourceEnv,
 ): Promise<Toisto> {
   const t = await storage.getTosite(syote.tosite);
   if (!t || t.tila === TositeTila.POISTETTU)
@@ -66,7 +109,7 @@ export async function luoToistoLaskusta(
   if (syote.loppuu !== undefined && (!onkoPvmValidi(syote.loppuu) || syote.loppuu < seuraava))
     throw new ResourceError('EITOISTOPVM', 'Toiston päättymispäivä on virheellinen');
 
-  return storage.saveToisto({
+  const uusi: UusiToisto = {
     ...(syote.nimi !== undefined ? { nimi: syote.nimi } : {}),
     ...(t.kumppani !== undefined ? { kumppani: t.kumppani } : {}),
     kuukausia: syote.kuukausia,
@@ -75,7 +118,8 @@ export async function luoToistoLaskusta(
     pohja,
     lahdeTosite: t.id,
     aktiivinen: true,
-  });
+  };
+  return tallennaToisto(storage, uusi, env);
 }
 
 const avain = (toisto: number, pvm: IsoDate) => `${toisto}|${pvm}`;
@@ -154,7 +198,7 @@ function siirraAikataulua(t: Toisto): Toisto {
   };
 }
 
-const onErantynyt = (t: Toisto, tanaan: IsoDate) =>
+const onErantynyt = (t: UusiToisto, tanaan: IsoDate) =>
   t.aktiivinen &&
   kelpaaValiksi(t.kuukausia) &&
   t.seuraava <= tanaan &&
@@ -201,6 +245,8 @@ export async function luoErantyneetToistot(
   const epaonnistuneet: EpaonnistunutToisto[] = [];
   for (let toisto of erantyneet) {
     try {
+      if (liikaaErantyneita(toisto, tanaan))
+        throw new ResourceError('EITOISTOPVM', 'Toiston ensimmäinen päivä on liian vanha');
       while (onErantynyt(toisto, tanaan)) {
         const k = avain(toisto.id, toisto.seuraava);
         if (!olemassa.has(k)) {

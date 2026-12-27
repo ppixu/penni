@@ -610,7 +610,7 @@ export function luoKasittelijat(storage: Storage, kello: () => string) {
     }),
 
     tallennaToisto: async ({ body }: { body: Record<string, unknown> }) => {
-      const tallennettu = await tallennaToisto(storage, decodeToisto(body));
+      const tallennettu = await tallennaToisto(storage, decodeToisto(body), env());
       return { status: 200 as const, body: encodeToisto(tallennettu) };
     },
 

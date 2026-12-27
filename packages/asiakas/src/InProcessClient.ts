@@ -385,7 +385,7 @@ export class InProcessClient implements KpClient {
     return haeToistot(this.storage);
   }
   tallennaToisto(toisto: UusiToisto): Promise<Toisto> {
-    return tallennaToisto(this.storage, toisto);
+    return tallennaToisto(this.storage, toisto, this.env());
   }
   poistaToisto(id: number): Promise<void> {
     return poistaToisto(this.storage, id);
