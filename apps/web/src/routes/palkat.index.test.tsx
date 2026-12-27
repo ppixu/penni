@@ -250,6 +250,20 @@ describe('/palkat', () => {
     expect(await client.listaaTositteet({})).toHaveLength(3);
   });
 
+  it('lataamatta tehty erillisilmoituksen merkintä näyttää tallennettavan summan', async () => {
+    const vahvistus = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const { user, client } = await renderRoute('/palkat', {
+      seed: palkkaSiemen(),
+      arrange: huhtikuunAjo,
+    });
+    const ilmoitus = await screen.findByRole('region', { name: 'Erillisilmoitus 4/2026' });
+    await user.click(within(ilmoitus).getByRole('button', { name: 'Merkitse lähetetyksi' }));
+    await waitFor(() => expect(vahvistus).toHaveBeenCalledTimes(1));
+    expect(vahvistus.mock.calls[0]?.[0]).toMatch(/sairausvakuutusmaksu 57,68\s€/);
+    expect(vahvistus.mock.calls[0]?.[0]).toContain('Et ole ladannut tiedostoa');
+    expect((await client.haeAsetukset()).PalkatErillisilmoitukset).toBeUndefined();
+  });
+
   it('kesken jäänyt tallennus ei näy maksettuna, vaan ohjaa tallentamaan uudelleen', async () => {
     await renderRoute('/palkat', {
       seed: palkkaSiemen(),
