@@ -11,6 +11,7 @@
     "dev": "pnpm build && electron dist/paa.js",
     "dev:packaged": "pnpm run paketoi && open out/Penni-darwin-arm64/Penni.app",
     "paketoi": "node scripts/paketoi.mjs",
+    "paketoi:julkaisu": "node scripts/paketoi.mjs --julkaisu",
     "paketoi:mas": "node scripts/paketoi.mjs --mas",
     "test": "vitest run",
     "test:watch": "vitest"

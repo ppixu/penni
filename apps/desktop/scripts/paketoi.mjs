@@ -5,6 +5,7 @@ import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import packager from '@electron/packager';
 import { BUNDLE_ID, lueMasAsetukset, masInfoLisaykset, viimeisteleMas } from './macAppStore.mjs';
+import { lueJulkaisuAsetukset, viimeisteleJulkaisu } from './macJulkaisu.mjs';
 
 const juuri = join(dirname(fileURLToPath(import.meta.url)), '..');
 const tyotilanJuuri = join(juuri, '..', '..');
@@ -13,12 +14,16 @@ const webDist = join(juuri, '..', 'web', 'dist');
 // `--mas` (pnpm paketoi:mas): Mac App Store -koonti (platform 'mas', hiekkalaatikko-oikeudet,
 // allekirjoitus ja .pkg — ks. macos/README.md). Ilman lippua koonti on täsmälleen sama
 // suoraan ladattava darwin-koonti kuin ennenkin.
-const mas = process.argv.includes('--mas')
-  ? lueMasAsetukset(
-      process.env,
-      JSON.parse(readFileSync(join(juuri, 'package.json'), 'utf8')).version,
-    )
+const { version: pakettiVersio } = JSON.parse(readFileSync(join(juuri, 'package.json'), 'utf8'));
+const mas = process.argv.includes('--mas') ? lueMasAsetukset(process.env, pakettiVersio) : null;
+
+// `--julkaisu` (pnpm paketoi:julkaisu): sama suoraan ladattava koonti allekirjoitettuna,
+// notarisoituna ja .dmg:ksi pakattuna. Asetukset luetaan ennen rakentamista, jotta puuttuva
+// tunnusprofiili ei selviä vasta minuuttien päästä.
+const julkaisu = process.argv.includes('--julkaisu')
+  ? lueJulkaisuAsetukset(process.env, pakettiVersio)
   : null;
+if (mas && julkaisu) throw new Error('Valitse joko --mas tai --julkaisu.');
 
 // Siirtotila (VITE_TILA) leivotaan web-buildiin build-ajassa eikä ajossa. Jos apps/web/dist olisi
 // rakennettu erillisellä, käsin ajetulla komennolla (tai pelkällä `pnpm build`, joka EI aseta
@@ -132,6 +137,7 @@ const [sovellus] = await packager({
   name: 'Penni',
   platform: mas ? 'mas' : 'darwin',
   ...(mas ? { arch: mas.arch, appVersion: mas.versio, buildVersion: mas.koonti } : {}),
+  ...(julkaisu ? { appVersion: julkaisu.versio, buildVersion: julkaisu.versio } : {}),
   overwrite: true,
   electronVersion,
   icon: join(juuri, 'assets', 'penni.icns'),
@@ -198,6 +204,11 @@ const [sovellus] = await packager({
 if (mas) {
   const { app, pkg } = await viimeisteleMas(sovellus, mas);
   console.log(`Valmis (Mac App Store): ${pkg ?? app}`);
+} else if (julkaisu) {
+  const { dmg } = await viimeisteleJulkaisu(sovellus, julkaisu, process.arch);
+  console.log(
+    `Valmis (${julkaisu.adHoc ? 'ad hoc -kokeilu, ei jaettavaksi' : 'julkaisu'}): ${dmg}`,
+  );
 } else {
   console.log(`Valmis: ${sovellus}`);
 }

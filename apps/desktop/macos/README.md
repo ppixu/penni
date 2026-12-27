@@ -1,10 +1,11 @@
-# Mac App Store -koonti
+# macOS-koonnit
 
-Penni-työpöytäsovelluksella on kaksi macOS-koontia:
+Penni-työpöytäsovelluksella on kolme macOS-koontia:
 
 | Komento | Koonti | Tila |
 |---|---|---|
 | `pnpm paketoi` | `out/Penni-darwin-arm64/` — suoraan ladattava | ad hoc -allekirjoitus, ei notarisointia, ei päivittäjää |
+| `pnpm paketoi:julkaisu` | `out/Penni-darwin-arm64/Penni-<versio>-arm64.dmg` — suoraan ladattava julkaisu | Developer ID -allekirjoitus, hardened runtime, notarisointi, ei päivittäjää |
 | `pnpm paketoi:mas` | `out/Penni-mas-<arch>/` — Mac App Store | hiekkalaatikko, Apple Distribution -allekirjoitus, `.pkg` |
 
 `paketoi:mas` ajaa saman `scripts/paketoi.mjs`:n `--mas`-lipulla. Ilman lippua koonti ei muutu.
@@ -12,10 +13,30 @@ MAS-osuus on `scripts/macAppStore.mjs`:ssä ja sen testit `src/macAppStore.test.
 
 > **Tila:** pohjatyö. MAS-koonti rakentuu ja allekirjoittuu, ja kirjojen tiedostopääsy hoidetaan
 > hiekkalaatikossa kansioluvilla (ks. *Tiedostopääsy hiekkalaatikossa* alla). Ad hoc
-> -allekirjoitettu koonti on savutestattu hiekkalaatikossa (ks. *Savutesti ilman jakeluvarmenteita*);
+> -allekirjoitettu koonti on savutestattu hiekkalaatikossa (ks. *Mac App Store: savutesti ilman jakeluvarmenteita*);
 > dialogeja vaativat polut ja oikealla Team ID:llä allekirjoitettu koonti ovat yhä kokeilematta.
 
-## Savutesti ilman jakeluvarmenteita
+## Suoraan ladattava julkaisu
+
+`paketoi:julkaisu` allekirjoittaa sovelluksen avainnipun Developer ID Application -varmenteella,
+notarisoi sen, tekee `.dmg`:n ja notarisoi senkin (`scripts/macJulkaisu.mjs`). Notarisoinnin
+tunnukset tallennetaan kerran avainnippuun; ne eivät kulje ympäristömuuttujissa:
+
+```bash
+xcrun notarytool store-credentials penni
+PENNI_NOTAROINTIPROFIILI=penni pnpm --filter @penni/desktop paketoi:julkaisu
+```
+
+| Muuttuja | Merkitys |
+|---|---|
+| `PENNI_NOTAROINTIPROFIILI` | avainnippuprofiilin nimi (pakollinen) |
+| `PENNI_DEVID_IDENTITEETTI` | varmenteen nimi, jos Developer ID Application -varmenteita on useita |
+| `PENNI_VERSIO` | ohittaa `package.json`in version |
+
+Rakenteen voi kokeilla ilman varmennetta ja tunnuksia: `PENNI_DEVID_IDENTITEETTI=-` tekee ad hoc
+-allekirjoitetun `.dmg`:n, joka ei kelpaa jaettavaksi.
+
+## Mac App Store: savutesti ilman jakeluvarmenteita
 
 Hiekkalaatikon voi kokeilla paikallisesti ilman Apple Distribution -varmennetta tai profiilia:
 rakenna allekirjoittamaton koonti (`pnpm paketoi:mas` ilman allekirjoitusmuuttujia), lisää

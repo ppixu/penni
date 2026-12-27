@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Suoraan ladattavan koonnin oikeudet (hardened runtime, ei hiekkalaatikkoa). Notarisointi vaatii
+  hardened runtimen, ja sen alla V8 tarvitsee JIT-poikkeuksen. Muuta ei tarvita: natiivimoduulit
+  allekirjoitetaan samalla varmenteella, joten kirjastojen tarkistus saa olla päällä.
+-->
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+</dict>
+</plist>
