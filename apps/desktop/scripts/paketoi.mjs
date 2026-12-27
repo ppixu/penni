@@ -25,6 +25,15 @@ const julkaisu = process.argv.includes('--julkaisu')
   : null;
 if (mas && julkaisu) throw new Error('Valitse joko --mas tai --julkaisu.');
 
+// Työpöydän pääprosessi ja web-app käyttävät työtilan pakettien käännettyjä dist-kansioita.
+// Vanhentunut dist veisi sovellukseen äänettömästi vanhaa koodia, joten ne käännetään ensin
+// (turbo ohittaa ajan tasalla olevat).
+execFileSync(
+  'pnpm',
+  ['turbo', 'run', 'build', '--filter=@penni/desktop...', '--filter=@penni/web^...'],
+  { cwd: tyotilanJuuri, stdio: 'inherit' },
+);
+
 // Siirtotila (VITE_TILA) leivotaan web-buildiin build-ajassa eikä ajossa. Jos apps/web/dist olisi
 // rakennettu erillisellä, käsin ajetulla komennolla (tai pelkällä `pnpm build`, joka EI aseta
 // VITE_TILA:a), paketoitu sovellus näyttäisi täysin toimivalta mutta renderöijä puhuisi paikallista
