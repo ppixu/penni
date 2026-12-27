@@ -180,6 +180,7 @@ describe('ennakon hyvitys (laskuReducer)', () => {
   const ennakko = (muutos: Partial<AvoinEnnakko> = {}): AvoinEnnakko => ({
     tosite: 5,
     numero: '3',
+    alvKoodi: AlvKoodi.MYYNNIT_NETTO,
     alvProsentti: 25.5,
     netto: 10_000 as Cents,
     avoin: 8_000 as Cents,
@@ -201,6 +202,15 @@ describe('ennakon hyvitys (laskuReducer)', () => {
       alvProsentti: 25.5,
       lisat: { tili: 2861, ennakkoTosite: 5 },
     });
+  });
+
+  it('vähennysrivi saa ennakon alv-koodin, ei oletuskoodia', () => {
+    const tila = laskuReducer(pohja(), {
+      type: 'lisaaEnnakonHyvitys',
+      ennakko: ennakko({ alvKoodi: AlvKoodi.EIALV, alvProsentti: 0 }),
+      tili: 2861,
+    });
+    expect(tila.rivit.at(-1)).toMatchObject({ alvKoodi: AlvKoodi.EIALV, alvProsentti: 0 });
   });
 
   it('sama (ennakko, kanta) lisätään vain kerran; eri kanta samasta ennakosta on oma rivinsä', () => {

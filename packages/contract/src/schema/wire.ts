@@ -170,6 +170,7 @@ export const WireAvoinEnnakkoSchema = z
   .object({
     tosite: z.number(),
     numero: z.string().optional(),
+    alvKoodi: z.number(),
     alvProsentti: z.number(),
     netto: Raha,
     avoin: Raha,

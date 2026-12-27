@@ -155,13 +155,16 @@ export function LaskuLomake({
   const erapvmPuuttuu = saatava && tila.erapvm === '';
   const onEnnakkolasku = tila.maksutapa === Maksutapa.ENNAKKOLASKU;
   // "Hyvitä ennakko": vain muulla kuin ennakkolaskulla; asiakkaan avoimista ennakoista ne, joita
-  // ei vielä ole vähennetty tällä laskulla (yksi vähennysrivi per ennakko ja verokanta).
+  // ei vielä ole vähennetty tällä laskulla (yksi vähennysrivi per ennakko, alv-koodi ja verokanta).
   const valittavatEnnakot = onEnnakkolasku
     ? []
     : (avoimetEnnakot ?? []).filter(
         (e) =>
           !tila.rivit.some(
-            (r) => r.lisat?.ennakkoTosite === e.tosite && r.alvProsentti === e.alvProsentti,
+            (r) =>
+              r.lisat?.ennakkoTosite === e.tosite &&
+              r.alvKoodi === e.alvKoodi &&
+              r.alvProsentti === e.alvProsentti,
           ),
       );
   const lomakeVirhe = laskuLomakeVirhe(tila);

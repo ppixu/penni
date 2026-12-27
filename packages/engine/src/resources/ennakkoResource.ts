@@ -4,16 +4,25 @@ import { nettoYhteensaCents } from '../vouchers/rivi.js';
 import type { TositeRivi } from '../vouchers/types.js';
 import { ResourceError, type Storage, type StoredTosite } from './storage.js';
 
-/** Asiakkaan ennakkolaskun avoin (vielä loppulaskulla hyvittämätön) netto yhdellä verokannalla. */
+/** Asiakkaan ennakkolaskun avoin (vielä loppulaskulla hyvittämätön) netto yhdellä alv-koodilla ja -kannalla. */
 export interface AvoinEnnakko {
   tosite: number; // ennakkolaskun tosite-id (= vähennysrivin `ennakkoTosite`)
   numero?: string;
+  alvKoodi: number;
   alvProsentti: number;
-  netto: Cents; // ennakkolaskun rivien netto tällä kannalla
+  netto: Cents; // ennakkolaskun rivien netto tällä koodilla ja kannalla
   avoin: Cents; // netto − loppulaskujen vähennykset
 }
 
-const avain = (tosite: number, alvProsentti: number) => `${tosite}/${alvProsentti}`;
+const avain = (tosite: number, alvKoodi: number, alvProsentti: number) =>
+  `${tosite}/${alvKoodi}/${alvProsentti}`;
+
+/** Ennakkolaskun alv-koodit yhdellä kannalla, rivijärjestyksessä. */
+const ennakonKoodit = (ennakko: StoredTosite, alvProsentti: number): number[] => [
+  ...new Set(
+    (ennakko.rivit ?? []).filter((r) => r.alvProsentti === alvProsentti).map((r) => r.alvKoodi),
+  ),
+];
 
 /**
  * Tuotu Kitsas-ennakko: Kitsas avaa 2861-riville toisen erän (rivivientigeneroija.cpp:220-223),
@@ -25,7 +34,7 @@ function onTuotuEnnakko(t: StoredTosite): boolean {
 
 /**
  * Asiakkaan avoimet ennakot "Hyvitä ennakko" -valintaan (spec §6.1). Pennin ennakkolasku ei avaa
- * toista erää, vaan avoin johdetaan: kirjatun ennakkolaskun rivien netto kannoittain miinus
+ * toista erää, vaan avoin johdetaan: kirjatun ennakkolaskun rivien netto alv-koodeittain ja kannoittain miinus
  * kirjattujen laskujen vähennysrivit (`ennakkoTosite` = ennakon id, netto negatiivinen). Hyvitetyn
  * (hyvityslasku 214) loppulaskun vähennykset eivät kuluta ennakkoa. Vain `avoin > 0` palautetaan;
  * tuodut Kitsas-ennakot jätetään pois.
@@ -40,12 +49,17 @@ export async function haeAvoimetEnnakot(
   ]);
   const hyvitetyt = new Set(hyvitykset.map((h) => h.alkuperainenTosite));
 
+  const idlla = new Map(laskut.map((t) => [t.id, t]));
   const vahennetty = new Map<string, number>();
   for (const t of laskut) {
     if (t.maksutapa === Maksutapa.ENNAKKOLASKU || hyvitetyt.has(t.id)) continue;
     for (const r of t.rivit ?? []) {
       if (r.ennakkoTosite == null) continue;
-      const k = avain(r.ennakkoTosite, r.alvProsentti);
+      // Ennakosta poikkeava koodi (vanha tallennus) kuluttaa kannan ensimmäistä ryhmää.
+      const ennakko = idlla.get(r.ennakkoTosite);
+      const koodit = ennakko ? ennakonKoodit(ennakko, r.alvProsentti) : [];
+      const koodi = koodit.includes(r.alvKoodi) ? r.alvKoodi : (koodit[0] ?? r.alvKoodi);
+      const k = avain(r.ennakkoTosite, koodi, r.alvProsentti);
       vahennetty.set(k, (vahennetty.get(k) ?? 0) - nettoYhteensaCents(r));
     }
   }
@@ -54,46 +68,57 @@ export async function haeAvoimetEnnakot(
   for (const t of laskut) {
     if (t.maksutapa !== Maksutapa.ENNAKKOLASKU || t.kumppani !== kumppani) continue;
     if (onTuotuEnnakko(t)) continue;
-    const kannoittain = new Map<number, number>();
-    for (const r of t.rivit ?? [])
-      kannoittain.set(
-        r.alvProsentti,
-        (kannoittain.get(r.alvProsentti) ?? 0) + nettoYhteensaCents(r),
-      );
-    for (const [alvProsentti, netto] of kannoittain) {
-      const avoin = netto - (vahennetty.get(avain(t.id, alvProsentti)) ?? 0);
+    const ryhmat = new Map<string, { alvKoodi: number; alvProsentti: number; netto: number }>();
+    for (const r of t.rivit ?? []) {
+      const { alvKoodi, alvProsentti } = r;
+      const k = avain(t.id, alvKoodi, alvProsentti);
+      const ryhma = ryhmat.get(k) ?? { alvKoodi, alvProsentti, netto: 0 };
+      ryhma.netto += nettoYhteensaCents(r);
+      ryhmat.set(k, ryhma);
+    }
+    for (const [k, { alvKoodi, alvProsentti, netto }] of ryhmat) {
+      const avoin = netto - (vahennetty.get(k) ?? 0);
       if (avoin <= 0) continue;
       tulos.push({
         tosite: t.id,
         ...(t.numero !== undefined ? { numero: t.numero } : {}),
+        alvKoodi,
         alvProsentti,
         netto: netto as Cents,
         avoin: avoin as Cents,
       });
     }
   }
-  tulos.sort((a, b) => a.tosite - b.tosite || a.alvProsentti - b.alvProsentti);
+  tulos.sort(
+    (a, b) => a.tosite - b.tosite || a.alvProsentti - b.alvProsentti || a.alvKoodi - b.alvKoodi,
+  );
   return tulos;
 }
 
 /**
  * Loppulaskun ennakon vähennysrivien tarkistus kirjattaessa (spec §6.1), ennen laskunumeron
  * lukemista. Jokaisen `ennakkoTosite`-rivin on viitattava kirjattuun, poistamattomaan
- * ennakkolaskuun samalta asiakkaalta, eikä yhden ennakon (kannoittain) vähennysten summa tällä
- * laskulla saa ylittää ennakon avointa nettoa. Tuotu Kitsas-ennakko ei ole avoimissa, joten sitä
- * ei voi vähentää. Rikkomus -> `EIENNAKKOA`.
+ * ennakkolaskuun samalta asiakkaalta, eikä yhden ennakon (alv-koodeittain ja kannoittain)
+ * vähennysten summa tällä laskulla saa ylittää ennakon avointa nettoa. Vähennyksen alv-koodi on
+ * ennakon koodi, jotta ennakosta laskettu vero myös peruuntuu: poikkeava koodi korvataan ennakon
+ * koodilla, ja jos ennakolla on kannalla useita koodeja, vähennys hylätään. Tuotu Kitsas-ennakko ei ole avoimissa, joten sitä
+ * ei voi vähentää. Rikkomus -> `EIENNAKKOA`. Palauttaa laskun rivit korjatuin koodein.
  */
 export async function tarkistaEnnakonVahennykset(
   storage: Storage,
   kumppani: number | undefined,
   rivit: readonly TositeRivi[],
-): Promise<void> {
-  const vahennysrivit = rivit.filter((r) => r.ennakkoTosite != null);
-  if (vahennysrivit.length === 0) return;
+): Promise<TositeRivi[]> {
+  if (!rivit.some((r) => r.ennakkoTosite != null)) return [...rivit];
 
+  const tulos: TositeRivi[] = [];
   const vahennetty = new Map<string, { tosite: number; alvProsentti: number; summa: number }>();
-  for (const r of vahennysrivit) {
-    const id = r.ennakkoTosite as number;
+  for (const r of rivit) {
+    if (r.ennakkoTosite == null) {
+      tulos.push(r);
+      continue;
+    }
+    const id = r.ennakkoTosite;
     const e = await storage.getTosite(id);
     if (e === null || e.tila === TositeTila.POISTETTU)
       throw new ResourceError('EIENNAKKOA', `Ennakkolaskua ${id} ei löydy`);
@@ -107,7 +132,15 @@ export async function tarkistaEnnakonVahennykset(
     const netto = nettoYhteensaCents(r);
     if (netto >= 0)
       throw new ResourceError('EIENNAKKOA', `${nimi}: vähennysrivin summan on oltava negatiivinen`);
-    const k = avain(id, r.alvProsentti);
+    const koodit = ennakonKoodit(e, r.alvProsentti);
+    if (koodit.length > 1 && !koodit.includes(r.alvKoodi))
+      throw new ResourceError(
+        'EIENNAKKOA',
+        `${nimi}: vähennysrivin alv-koodi ${r.alvKoodi} ei ole ennakkolaskulla (alv ${r.alvProsentti} %)`,
+      );
+    const alvKoodi = koodit.includes(r.alvKoodi) ? r.alvKoodi : (koodit[0] ?? r.alvKoodi);
+    tulos.push({ ...r, alvKoodi });
+    const k = avain(id, alvKoodi, r.alvProsentti);
     const tama = vahennetty.get(k) ?? { tosite: id, alvProsentti: r.alvProsentti, summa: 0 };
     tama.summa -= netto;
     vahennetty.set(k, tama);
@@ -115,7 +148,7 @@ export async function tarkistaEnnakonVahennykset(
 
   const avoimet = new Map(
     (await haeAvoimetEnnakot(storage, kumppani as number)).map((a) => [
-      avain(a.tosite, a.alvProsentti),
+      avain(a.tosite, a.alvKoodi, a.alvProsentti),
       a,
     ]),
   );
@@ -130,4 +163,5 @@ export async function tarkistaEnnakonVahennykset(
       );
     }
   }
+  return tulos;
 }

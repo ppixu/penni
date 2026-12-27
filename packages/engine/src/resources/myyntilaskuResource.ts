@@ -311,15 +311,18 @@ export async function tallennaMyyntilasku(
  */
 export async function kirjaaMyyntilaskuYdin(
   storage: Storage,
-  syote: MyyntilaskuSyote,
+  annettu: MyyntilaskuSyote,
   env: ResourceEnv,
   id?: number,
 ): Promise<StoredTosite> {
-  const { maksutapa, maksuperusteinen, tilit } = await ratkaiseLaskunTilit(storage, syote);
+  const { maksutapa, maksuperusteinen, tilit } = await ratkaiseLaskunTilit(storage, annettu);
   if (id !== undefined) await haeMyyntilaskuluonnos(storage, id);
-  if (maksutapa === Maksutapa.ENNAKKOLASKU && syote.kumppani === undefined)
+  if (maksutapa === Maksutapa.ENNAKKOLASKU && annettu.kumppani === undefined)
     throw new ResourceError('EIKUMPPANIA', 'Ennakkolaskulla on oltava asiakas');
-  await tarkistaEnnakonVahennykset(storage, syote.kumppani, syote.rivit);
+  const syote = {
+    ...annettu,
+    rivit: await tarkistaEnnakonVahennykset(storage, annettu.kumppani, annettu.rivit),
+  };
 
   const viennit = generoiLaskunViennit({
     rivit: syote.rivit,

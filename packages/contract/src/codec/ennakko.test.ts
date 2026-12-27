@@ -7,6 +7,7 @@ describe('avoin ennakko -codec', () => {
     const e = {
       tosite: 4,
       numero: '12',
+      alvKoodi: 11,
       alvProsentti: 25.5,
       netto: Euro.fromCents(100000),
       avoin: Euro.fromCents(60000),
@@ -15,6 +16,7 @@ describe('avoin ennakko -codec', () => {
     expect(w).toEqual({
       tosite: 4,
       numero: '12',
+      alvKoodi: 11,
       alvProsentti: 25.5,
       netto: '1000.00',
       avoin: '600.00',
@@ -25,6 +27,7 @@ describe('avoin ennakko -codec', () => {
   it('puuttuva numero jää pois', () => {
     const w = encodeAvoinEnnakko({
       tosite: 1,
+      alvKoodi: 11,
       alvProsentti: 14,
       netto: Euro.fromCents(100),
       avoin: Euro.fromCents(100),

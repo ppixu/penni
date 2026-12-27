@@ -463,6 +463,7 @@ export function runLaskutusClientConformance(name: string, makeClient: MakeClien
           {
             tosite: ennakko.id,
             numero: ennakko.numero,
+            alvKoodi: 11,
             alvProsentti: 25.5,
             netto: 10_000 as Cents,
             avoin: 10_000 as Cents,
