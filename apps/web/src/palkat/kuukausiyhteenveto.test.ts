@@ -198,6 +198,43 @@ describe('kuukausiyhteenvedot', () => {
   });
 });
 
+describe('kesken jäänyt tallennus', () => {
+  it('ajo ilman erää on avoin, ei maksettu; muokkaus korjaa', async () => {
+    const { client } = kirja();
+    const paivita = client.paivitaTosite.bind(client);
+    client.paivitaTosite = async () => {
+      throw new Error('yhteys katkesi');
+    };
+    await expect(
+      tallennaPalkkaAjo(client, luonnosA('2026-04-01'), undefined, () => NYT),
+    ).rejects.toMatchObject({ koodi: 'KESKEN' });
+    client.paivitaTosite = paivita;
+
+    const huhti = async () => {
+      const t = await client.listaaTositteet({});
+      return kuukausiyhteenvedot(t, eraSaldot(t), {}, EI_SALDOJA)[0];
+    };
+    expect(await huhti()).toMatchObject({
+      avoinEra: 66_168,
+      keskenAjot: [{ tositeId: 1, maksupaiva: '2026-04-01', lahetetty: false }],
+    });
+    await tallennaPalkkaAjo(client, luonnosA('2026-04-01'), 1, () => NYT);
+    expect(await huhti()).toMatchObject({ avoinEra: 66_168, keskenAjot: [] });
+  });
+
+  it('pelkkä verovapaa korvaus ei jää kesken', async () => {
+    const { client } = kirja();
+    const l = luonnosA('2026-04-01');
+    l.syotteet[0]?.rivit.splice(0, 2);
+    await tallennaPalkkaAjo(client, l, undefined, () => NYT);
+    const t = await client.listaaTositteet({});
+    expect(kuukausiyhteenvedot(t, eraSaldot(t), {}, EI_SALDOJA)[0]).toMatchObject({
+      avoinEra: 0,
+      keskenAjot: [],
+    });
+  });
+});
+
 describe('avoimetOmaVeroErat ja eraSaldot', () => {
   it('maksu sulkee kuukauden erät; muiden kuukausien erät jäävät auki', async () => {
     const { client, storage, tositteet } = await kolmeAjoa();

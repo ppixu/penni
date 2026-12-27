@@ -1,5 +1,6 @@
 import {
   type IsoDate,
+  type PalkkaAjo,
   type StoredTosite,
   TositeTila,
   TositeTyyppi,
@@ -24,8 +25,13 @@ export interface KuukausiYhteenveto {
   ajot: { tositeId: number; maksupaiva: IsoDate; lahetetty?: IsoDate; maarapaiva: IsoDate }[];
   ennakonpidatys: Cents;
   sava: Cents;
-  /** Kuukauden ajojen avoin OmaVero-velka; positiivinen = maksamatta. */
+  /** Kuukauden ajojen avoin OmaVero-velka; positiivinen = maksamatta. Kesken jääneet mukana. */
   avoinEra: Cents;
+  /**
+   * Ajot, joiden OmaVero-velalla ei ole erää: tallennus jäi kesken (tallennaPalkkaAjo.ts), joten
+   * maksua ei voi kohdistaa ennen kuin ajo tallennetaan uudelleen.
+   */
+  keskenAjot: { tositeId: number; maksupaiva: IsoDate; lahetetty: boolean }[];
   erillisilmoitusLahetetty?: IsoDate;
   erillisilmoitusMaarapaiva: IsoDate;
   omaVeroEraPaiva: IsoDate;
@@ -55,6 +61,19 @@ export function eraSaldot(tositteet: readonly StoredTosite[]): Map<number, Cents
   return saldot;
 }
 
+/** Ajosta OmaVeroon maksettava summa: ennakonpidätykset ja sairausvakuutusmaksu. */
+const omaVeroSumma = (palkka: PalkkaAjo): number =>
+  palkka.henkilot.reduce((s, h) => s + h.tulos.ennakonpidatys + h.tulos.sava, 0);
+
+/** Kirjatut ajot, joilla on OmaVero-velkaa mutta ei yhtään omaa erävientiä. */
+function erattomatAjot(tositteet: readonly StoredTosite[]): Set<number> {
+  return new Set(
+    palkkaAjotTositteista(tositteet.filter((t) => !t.viennit.some((v) => v.era === t.id)))
+      .filter((a) => omaVeroSumma(a.palkka) > 0)
+      .map((a) => a.id),
+  );
+}
+
 /**
  * Yhteenveto maksukuukausittain, uusin ensin. Mukana ovat kuukaudet, joilla on palkka-ajo tai
  * lähetetyksi merkitty erillisilmoitus, sekä `lisakuukaudet` ("ei palkanmaksua" -ilmoitusta varten).
@@ -69,6 +88,7 @@ export function kuukausiyhteenvedot(
   const ajot = palkkaAjotTositteista(tositteet).sort(
     (a, b) => a.pvm.localeCompare(b.pvm) || a.id - b.id,
   );
+  const erattomat = erattomatAjot(tositteet);
   const kuukaudet = new Set([
     ...ajot.map((a) => kuukausiPaivasta(a.pvm)),
     ...Object.keys(erillis),
@@ -91,7 +111,17 @@ export function kuukausiyhteenvedot(
         })),
         ennakonpidatys: henkilot.reduce((s, h) => s + h.tulos.ennakonpidatys, 0) as Cents,
         sava: henkilot.reduce((s, h) => s + h.tulos.sava, 0) as Cents,
-        avoinEra: omat.reduce((s, a) => s - (erat.get(a.id) ?? 0), 0) as Cents,
+        avoinEra: omat.reduce(
+          (s, a) => s - (erat.get(a.id) ?? 0) + (erattomat.has(a.id) ? omaVeroSumma(a.palkka) : 0),
+          0,
+        ) as Cents,
+        keskenAjot: omat
+          .filter((a) => erattomat.has(a.id))
+          .map((a) => ({
+            tositeId: a.id,
+            maksupaiva: a.pvm,
+            lahetetty: a.palkka.ilmoitus !== undefined,
+          })),
         ...(lahetetty !== undefined ? { erillisilmoitusLahetetty: lahetetty } : {}),
         erillisilmoitusMaarapaiva: erillisilmoituksenMaarapaiva(kuukausi),
         omaVeroEraPaiva: omaVeroEraPaiva(kuukausi),

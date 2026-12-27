@@ -174,6 +174,30 @@ describe('/palkat', () => {
     expect(await client.listaaTositteet({})).toHaveLength(0);
   });
 
+  it('kesken jäänyt tallennus ei näy maksettuna, vaan ohjaa tallentamaan uudelleen', async () => {
+    await renderRoute('/palkat', {
+      seed: palkkaSiemen(),
+      arrange: async (c) => {
+        const paivita = c.paivitaTosite.bind(c);
+        c.paivitaTosite = async () => {
+          throw new Error('yhteys katkesi');
+        };
+        await expect(huhtikuunAjo(c)).rejects.toThrow('tallennettiin');
+        c.paivitaTosite = paivita;
+      },
+    });
+    const omaVero = await screen.findByRole('region', { name: 'OmaVero 4/2026' });
+    expect(within(omaVero).getByRole('alert')).toHaveTextContent('tallennus jäi kesken');
+    expect(
+      within(omaVero).getByRole('link', { name: 'Avaa ja tallenna uudelleen' }),
+    ).toHaveAttribute('href', '/palkat/1/muokkaa');
+    expect(omaVero).toHaveTextContent('Avoinna 661,68 €');
+    expect(within(omaVero).queryByText('Maksettu')).not.toBeInTheDocument();
+    expect(
+      within(omaVero).queryByRole('button', { name: 'Kirjaa maksetuksi' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('erillisilmoitus: lataus, merkintä lähetetyksi ja ohje samasta tunnisteesta', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const lataukset = seuraaLatauksia();

@@ -11,6 +11,8 @@ import { type KuukausiYhteenveto, kuukausiTekstina } from './kuukausiyhteenveto.
 /** Luvut näkyvät OmaVerossa maksukuukautta seuraavan kuun 6. päivänä (sama kuu kuin eräpäivä). */
 const nakyyOmaVerossa = (erapaiva: IsoDate): IsoDate => `${erapaiva.slice(0, 7)}-06`;
 
+const LINKKI = 'font-semibold underline';
+
 /**
  * Kuukauden OmaVero-maksu palkoista: ennakonpidätykset ja työnantajan sairausvakuutusmaksu
  * kopiointinappeineen (sama asettelu kuin alv:n OmaVero-täyttöavussa). Erillistä ilmoitusta
@@ -25,7 +27,14 @@ export function OmaVeroMaksu({
   viite: string | undefined;
   tanaan: IsoDate;
 }) {
-  const { kuukausi, ennakonpidatys, sava, avoinEra, omaVeroEraPaiva: erapaiva } = yhteenveto;
+  const {
+    kuukausi,
+    ennakonpidatys,
+    sava,
+    avoinEra,
+    keskenAjot,
+    omaVeroEraPaiva: erapaiva,
+  } = yhteenveto;
   const { kopioitu, viesti, kopioi } = useKopiointi<string>();
   const [dialogi, setDialogi] = useState(false);
   const [maksu, setMaksu] = useState<StoredTosite | null>(null);
@@ -86,12 +95,32 @@ export function OmaVeroMaksu({
         Luvut näkyvät OmaVerossa {muotoilePvm(nakyyOmaVerossa(erapaiva))}, kun kuukauden ilmoitukset
         on annettu Tulorekisteriin. OmaVeroon ei anneta palkoista omaa ilmoitusta.
       </p>
+      {keskenAjot.map((a) => (
+        <p key={a.tositeId} role="alert" className="text-[12.5px] text-[var(--danger)]">
+          Palkanmaksun {muotoilePvm(a.maksupaiva)} tallennus jäi kesken, joten maksua OmaVeroon ei
+          voi vielä kirjata.{' '}
+          {a.lahetetty ? (
+            <>
+              Peru ensin ilmoituksen lähetysmerkintä ja tallenna palkanmaksu uudelleen.{' '}
+              <Link to="/palkat/$id" params={{ id: String(a.tositeId) }} className={LINKKI}>
+                Avaa palkanmaksu
+              </Link>
+            </>
+          ) : (
+            <Link to="/palkat/$id/muokkaa" params={{ id: String(a.tositeId) }} className={LINKKI}>
+              Avaa ja tallenna uudelleen
+            </Link>
+          )}
+        </p>
+      ))}
       <div className="flex flex-wrap items-center gap-3">
         {avoinEra > 0 ? (
           <>
-            <Button variant="sec" size="compact" type="button" onClick={() => setDialogi(true)}>
-              Kirjaa maksetuksi
-            </Button>
+            {keskenAjot.length === 0 && (
+              <Button variant="sec" size="compact" type="button" onClick={() => setDialogi(true)}>
+                Kirjaa maksetuksi
+              </Button>
+            )}
             <span
               className={`text-[12.5px] ${erapaiva < tanaan ? 'font-semibold text-[var(--danger)]' : 'text-[var(--text-muted)]'}`}
             >
