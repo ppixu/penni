@@ -5,13 +5,7 @@ import {
 } from '@penni/storage-sqlite-core';
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import { luoOo1Ajuri } from './ajuri-oo1.js';
-
-interface Pyynto {
-  id: number;
-  metodi: string;
-  args: unknown[];
-}
-type Vastaus = { id: number; ok: true; arvo: unknown } | { id: number; ok: false; virhe: string };
+import { type Pyynto, type Vastaus, virheVastaus } from './viestit.js';
 
 let storage: SqliteCoreStorage | undefined;
 // biome-ignore lint/suspicious/noExplicitAny: SAHPool-poolin tyyppi tulee ajonaikaisesta moduulista
@@ -111,11 +105,7 @@ self.addEventListener('message', async (ev: MessageEvent<Pyynto>) => {
     const arvo = tulos instanceof Map ? Array.from(tulos.entries()) : tulos;
     self.postMessage({ id, ok: true, arvo } satisfies Vastaus);
   } catch (e) {
-    self.postMessage({
-      id,
-      ok: false,
-      virhe: e instanceof Error ? e.message : String(e),
-    } satisfies Vastaus);
+    self.postMessage(virheVastaus(id, e) satisfies Vastaus);
   }
 });
 

@@ -33,13 +33,7 @@ import type {
 } from '@penni/engine';
 import type { Cents } from '@penni/euro';
 import type { SqliteCoreSeed } from '@penni/storage-sqlite-core';
-
-interface Pyynto {
-  id: number;
-  metodi: string;
-  args: unknown[];
-}
-type Vastaus = { id: number; ok: true; arvo: unknown } | { id: number; ok: false; virhe: string };
+import { type Pyynto, type Vastaus, virheVastauksesta } from './viestit.js';
 
 /** OPFS-pohjainen Storage + close + nollaa (velhon uudelleensiemennys). */
 export interface OpfsStorage extends Storage {
@@ -64,7 +58,7 @@ export async function createOpfsStorage(
     if (!p) return;
     odottavat.delete(ev.data.id);
     if (ev.data.ok) p.resolve(ev.data.arvo);
-    else p.reject(new Error(ev.data.virhe));
+    else p.reject(virheVastauksesta(ev.data));
   });
 
   const kutsu = <T>(metodi: string, ...args: unknown[]): Promise<T> =>
