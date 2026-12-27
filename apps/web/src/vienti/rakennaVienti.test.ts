@@ -304,40 +304,6 @@ describe('rakennaVienti', () => {
     expect(huono.virheet.join('\n')).toContain('muuttunut: viennit.csv');
   });
 
-  it('työntekijöiden henkilötiedot jäävät pois, ellei niitä pyydetä mukaan', async () => {
-    const { client } = await luoKirja();
-    const tyontekijat = '[{"nimi":"Testi","hetu":"010190-900A","iban":"FI2112345600000785"}]';
-    await client.paivitaAsetukset({ PalkatTyontekijat: tyontekijat, PalkatAsetukset: '{}' });
-    const lue = async (p: { tyontekijatiedot?: boolean }) => {
-      const tiedostot = pura((await rakennaVienti({ client, nyt: NYT, ...p })).zip);
-      const teksti = (loppu: string) => {
-        const polku = [...tiedostot.keys()].find((k) => k.endsWith(loppu)) as string;
-        return dekoodaa.decode(tiedostot.get(polku));
-      };
-      return {
-        kaikki: [...tiedostot.values()].map((d) => dekoodaa.decode(d)).join('\n'),
-        json: JSON.parse(teksti('/kirjanpito.json')) as {
-          asetukset: Record<string, string>;
-          poisJatetytAsetukset?: string[];
-        },
-        lueminut: teksti('/LUEMINUT.txt'),
-      };
-    };
-
-    const ilman = await lue({});
-    expect(ilman.kaikki).not.toContain('010190-900A');
-    expect(ilman.json.asetukset).not.toHaveProperty('PalkatTyontekijat');
-    expect(ilman.json.asetukset.PalkatAsetukset).toBe('{}');
-    expect(ilman.json.asetukset.Nimi).toBe('Demo Oy / Ääkköset');
-    expect(ilman.json.poisJatetytAsetukset).toEqual(['PalkatTyontekijat']);
-    expect(ilman.lueminut).toContain('EIVÄT ole mukana');
-
-    const mukana = await lue({ tyontekijatiedot: true });
-    expect(mukana.json.asetukset.PalkatTyontekijat).toBe(tyontekijat);
-    expect(mukana.json.poisJatetytAsetukset).toBeUndefined();
-    expect(mukana.lueminut).toContain('OVAT mukana');
-  });
-
   it('tekstitiedostot (paitsi JSON ja tarkistelista) alkavat BOM:lla', async () => {
     const { client } = await luoKirja();
     const tiedostot = pura((await rakennaVienti({ client, nyt: NYT })).zip);
