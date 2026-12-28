@@ -1,7 +1,7 @@
 import { verokausiHistoria, viimeisinIlmoitettu } from '@/alv/alvKaudet';
 import { maksamatonAlv } from '@/alv/maksamatonAlv';
 import { useEnsimmainenKirjaus } from '@/alv/useEnsimmainenKirjaus';
-import { useInit, useSaldot, useTositteet } from '@/app/kysely';
+import { useAlvLaskelma, useInit, useSaldot, useTositteet } from '@/app/kysely';
 import { KpiKortti } from '@/components/KpiKortti';
 import { TositeSumma } from '@/components/TositeSumma';
 import { TositeTyyppiIkoni } from '@/components/TositeTyyppiIkoni';
@@ -13,7 +13,7 @@ import { Aloitus } from '@/kojelauta/Aloitus';
 import { RengasKaavio } from '@/kojelauta/RengasKaavio';
 import { TuloslaskelmaKortti } from '@/kojelauta/TuloslaskelmaKortti';
 import { TulosvirtaKaavio } from '@/kojelauta/TulosvirtaKaavio';
-import { type Huomio, kojelaudanHuomiot } from '@/kojelauta/huomiot';
+import { type Huomio, eraantyvaAlvKausi, kojelaudanHuomiot } from '@/kojelauta/huomiot';
 import { tulosjako } from '@/kojelauta/tulosjako';
 import { onLukittu, tositeTyyppiLabel } from '@/lib/tosite';
 import { cn } from '@/lib/utils';
@@ -119,6 +119,24 @@ function Kojelauta() {
     [chart, saldot],
   );
 
+  const alvPohja =
+    init && alvIlmoitukset && ensimmainen.valmis
+      ? {
+          tanaan,
+          asetukset: init.asetukset,
+          tilikaudet: kaudet,
+          kausiKk: verokausiHistoria(init.asetukset),
+          alvIlmoitettuAsti: ilmoitettuAsti,
+          ensimmainenKirjaus: ensimmainen.pvm,
+        }
+      : undefined;
+  const eraantyva = alvPohja && eraantyvaAlvKausi(alvPohja);
+  const { data: alvLaskelma } = useAlvLaskelma(
+    eraantyva?.kausi ?? { alkupvm: '', loppupvm: '' },
+    Boolean(eraantyva),
+  );
+  const alvMaksettava = eraantyva ? alvLaskelma?.maksettava : undefined;
+
   const huomiot = useMemo<Huomio[]>(() => {
     if (!init || !saldot || !luonnokset || !alvIlmoitukset || !ensimmainen.valmis) return [];
     let vastaavaa = 0;
@@ -134,6 +152,7 @@ function Kojelauta() {
       kausiKk: verokausiHistoria(init.asetukset),
       alvIlmoitettuAsti: ilmoitettuAsti,
       ensimmainenKirjaus: ensimmainen.pvm,
+      alvMaksettava,
       maksamatonAlv: maksamatonAlv(alvIlmoitukset, chart, verovelka),
       luonnoksia: luonnokset.length,
       puuttuviaKuitteja: kuitittomat.filter((t) => !onLukittu(t, init.asetukset.TilitPaatetty))
@@ -146,6 +165,7 @@ function Kojelauta() {
     saldot,
     luonnokset,
     kuitittomat,
+    alvMaksettava,
     alvIlmoitukset,
     chart,
     verovelka,

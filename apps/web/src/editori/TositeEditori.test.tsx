@@ -140,6 +140,31 @@ describe('TositeEditori — tasaava rivi pankkitilille', () => {
   });
 });
 
+describe('TositeEditori — omalla rahalla maksettu meno', () => {
+  it('valinta vaihtaa maksurivin tilin ja takaisin', async () => {
+    const { user } = await renderReitittimessa(
+      <TositeEditori
+        chart={CHART}
+        alkupaiva="2026-06-01"
+        pankkitili={1900}
+        omaRahaTili={3000}
+        onTallenna={async () => undefined}
+      />,
+    );
+    const nimi = /Maksoin omalla rahalla/;
+    expect(screen.queryByRole('checkbox', { name: nimi })).not.toBeInTheDocument();
+    await valitseTili(user, 1, '7800');
+    await user.type(screen.getByRole('textbox', { name: /Debet, rivi 1/i }), '60,00');
+    await user.keyboard('{Enter}');
+    const maksutili = () => screen.getByRole('combobox', { name: /Tili, rivi 2/i });
+    await user.click(screen.getByRole('checkbox', { name: nimi }));
+    expect(maksutili()).toHaveValue('3000 Myynti');
+    expect(screen.getByRole('textbox', { name: /Kredit, rivi 2/i })).toHaveValue('60,00');
+    await user.click(screen.getByRole('checkbox', { name: nimi }));
+    expect(maksutili()).toHaveValue('1900 Pankkitili');
+  });
+});
+
 describe('TositeEditori — mistä → mihin -yhteenveto', () => {
   it('näyttää tilit, joilta raha lähtee ja joille se kirjataan', async () => {
     const { user } = await render0();

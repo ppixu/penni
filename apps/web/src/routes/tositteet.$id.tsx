@@ -343,6 +343,13 @@ function TositeNaytto() {
   const nro = tosite.tunniste > 0 ? `${tosite.sarja} ${tosite.tunniste}`.trim() : 'Luonnos';
   const raja = init?.asetukset.TilitPaatetty;
   const lukittu = onLukittu(tosite, typeof raja === 'string' ? raja : undefined);
+  // Moottori ei tallenna mitään muutosta kirjattuun tositteeseen, jonka alv on lukitulla
+  // alv-kaudella (PVMALV), joten sitä ei tarjota muokattavaksi. Kuitin voi yhä lisätä.
+  const alvRaja = init?.asetukset.AlvIlmoitettu;
+  const alvLukittu =
+    onKirjanpidossa(tosite.tila) &&
+    alvRaja !== undefined &&
+    tosite.viennit.some((v) => v.alvKoodi !== 0 && v.pvm <= alvRaja);
   // Poistettu (Poistetut-lista) näytetään vain luku -tilassa: sitä ei muokata eikä poisteta uudelleen.
   const poistettu = tosite.tila === TositeTila.POISTETTU;
   // Viennitön lasku (esim. eräpäivällinen laskun runko) jää vain luku -näkymään: editorin
@@ -422,7 +429,7 @@ function TositeNaytto() {
   );
 
   // Muokattava tosite avautuu suoraan ruudukkoeditoriin kuitin esikatselun viereen.
-  if (alkutila && !lukittu && !poistettu)
+  if (alkutila && !lukittu && !alvLukittu && !poistettu)
     return (
       <TositeMuokkaus
         key={`${tosite.id}:${versio}`}
@@ -461,10 +468,25 @@ function TositeNaytto() {
               {typeof raja === 'string' ? muotoilePvm(raja) : ''}), eikä sitä voi muokata tai
               poistaa.
             </p>
+          ) : alvLukittu &&
+            !tosite.palkka &&
+            !onLasku(tosite) &&
+            RUUDUKKOTYYPIT.has(tosite.tyyppi) ? (
+            <p className="mb-3 text-[12.5px]">
+              Tositteen alv-kausi on lukittu, joten sitä ei voi muokata. Tee korjaus{' '}
+              <Link to="/tositteet/uusi" className="text-[var(--accent)] hover:underline">
+                uudella tositteella
+              </Link>{' '}
+              tai avaa kausi uudelleen{' '}
+              <Link to="/alv" className="text-[var(--accent)] hover:underline">
+                ALV-sivulla
+              </Link>
+              . Kuitin voit silti lisätä.
+            </p>
           ) : (
             <p className="mb-3 text-[12.5px] text-[var(--text-muted)]">{vainLukuSyy(tosite)}</p>
           )}
-          {!lukittu && !tosite.palkka && tyypinVoiVaihtaa(tosite) ? (
+          {!lukittu && !alvLukittu && !tosite.palkka && tyypinVoiVaihtaa(tosite) ? (
             <div className="mb-3">
               <SegmentedControl
                 nimi="Tyyppi"

@@ -375,6 +375,10 @@ export function TekoalySivu() {
             </Osio>
 
             <Osio otsikko="2. Yhdistä">
+              <p className={TEKSTI}>
+                Tekoälyn lukemat tiedot lähtevät sen palveluntarjoajalle, esimerkiksi Anthropicille
+                tai OpenAI:lle.
+              </p>
               <div>
                 <SegmentedControl
                   nimi="Tekoäly"
@@ -412,10 +416,7 @@ export function TekoalySivu() {
         </Osio>
 
         <Osio otsikko="Tiedot ja rajat">
-          <p className={TEKSTI}>
-            Tekoälyn lukemat tiedot lähtevät sen palveluntarjoajalle (esim. Anthropic tai OpenAI).
-            Penni ei itse lähetä mitään.
-          </p>
+          <p className={TEKSTI}>Penni ei itse lähetä tietojasi minnekään.</p>
           <p className={TEKSTI}>
             Pennin kautta tekoäly ei voi kirjata tositteita, muuttaa tai poistaa kirjattuja, lukita
             kausia eikä ilmoittaa veroja. Kuitin se voi liittää myös kirjattuun tositteeseen.

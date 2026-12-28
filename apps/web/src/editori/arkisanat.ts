@@ -24,14 +24,18 @@ const ARKISANAT: readonly (readonly [tilinNimessa: string, sanat: string])[] = [
   ['sakot', 'sakko parkkisakko'],
   ['ammattikirjallisuus', 'kirja opas'],
   ['toimitilavuokr', 'toimisto työtila työhuone'],
+  ['maksetut kulut', 'oma omat omalla omilla omista raha rahat rahalla rahoilla itse'],
+  ['velat osakkaille', 'oma omat omalla omilla omista raha rahat rahalla rahoilla itse'],
 ];
 
-/** Löytyykö tili arkisanalla: "bensa" (jo "ben") → Polttoaineet ja lataus. */
+/** Löytyykö tili arkisanoilla: "bensa" (jo "ben") → Polttoaineet ja lataus, "omat rahat" → velat. */
 export function osuuArkisanaan(tilinNimi: string, haku: string): boolean {
   const q = haku.trim().toLowerCase();
   if (q.length < 3) return false;
   const nimi = tilinNimi.toLowerCase();
   return ARKISANAT.some(
-    ([osa, sanat]) => nimi.includes(osa) && sanat.split(' ').some((sana) => sana.startsWith(q)),
+    ([osa, sanat]) =>
+      nimi.includes(osa) &&
+      q.split(/\s+/).every((alku) => sanat.split(' ').some((sana) => sana.startsWith(alku))),
   );
 }

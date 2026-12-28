@@ -10,6 +10,7 @@ import {
 } from '@/app/kysely';
 import { type LomakkeenTaytto, TositeEditori } from '@/editori/TositeEditori';
 import { oletusPankkitili } from '@/editori/oletusPankkitili';
+import { omanRahanTili } from '@/editori/omaRaha';
 import { onTyhjaRivi } from '@/editori/reducer';
 import { tositeEditorille } from '@/editori/tositeEditorille';
 import type { TositeEditoriTila } from '@/editori/types';
@@ -338,6 +339,7 @@ function UusiTositeLomake({
         {...(luonnos ? { initial: luonnos.alkutila } : {})}
         alaotsikko="Luonnos · numero annetaan kirjattaessa"
         pankkitili={pankkitili}
+        omaRahaTili={omanRahanTili(chart, init?.asetukset.muoto)}
         onkoAlvVelvollinen={alvVelvollinen}
         taytto={taytto}
         onMuutos={(tila) => {

@@ -108,6 +108,9 @@ export function KumppaniDialog({
               className={KENTTA_LUOKKA}
             />
           </label>
+          <p className="text-[12px] text-[var(--text-muted)]">
+            Yritykselle lähetettävässä yli 400 euron laskussa pitää olla ostajan osoite.
+          </p>
           {(paikallinenVirhe ?? virheviesti) && (
             <p className="text-[12.5px] text-[var(--danger)]">{paikallinenVirhe ?? virheviesti}</p>
           )}

@@ -5,11 +5,14 @@ import { kuittiPuuttuu } from './arvio.js';
 
 const EI_TOSITTEITA: ListattuTosite[] = [];
 
-const rajaus = (kausi: Tilikausi | undefined) =>
+/** Tilikausi tai muu aikaväli, esimerkiksi alv-kausi. */
+type Vali = Pick<Tilikausi, 'alkaa' | 'loppuu'>;
+
+const rajaus = (kausi: Vali | undefined) =>
   kausi ? { alkupvm: kausi.alkaa, loppupvm: kausi.loppuu } : {};
 
 /** Kauden luonnokset vanhin ensin, eli siinä järjestyksessä, jossa ne kirjataan. */
-export function useKirjattavat(kausi: Tilikausi | undefined) {
+export function useKirjattavat(kausi: Vali | undefined) {
   const { data: init } = useInit();
   const kysely = useTositteet({ bucket: 'luonnos', ...rajaus(kausi) }, init !== undefined);
   const { data } = kysely;
@@ -24,7 +27,7 @@ export function useKirjattavat(kausi: Tilikausi | undefined) {
 }
 
 /** Kauden ostot, joilta puuttuu kuitti (luonnokset ja kirjatut), uusin ensin. */
-export function usePuuttuvatKuitit(kausi: Tilikausi | undefined) {
+export function usePuuttuvatKuitit(kausi: Vali | undefined) {
   const { data: init } = useInit();
   const tilit = useTilitNumeroittain();
   const luonnokset = useTositteet({ bucket: 'luonnos', ...rajaus(kausi) }, init !== undefined);

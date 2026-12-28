@@ -102,6 +102,7 @@ export function TositeEditori({
   virheviesti,
   onkoAlvVelvollinen,
   pankkitili,
+  omaRahaTili,
   tallennettuLinkki,
   otsikko = 'Uusi tosite',
   alaotsikko = 'Luonnos · ei numeroa ennen tallennusta',
@@ -124,6 +125,8 @@ export function TositeEditori({
   kohdennukset?: readonly Kohdennus[] | undefined;
   /** Kirjanpidon oletuspankkitili: Meno/Tulo-tositteen tasaava rivi esitäytetään sillä. */
   pankkitili?: number | undefined;
+  /** Omalla rahalla maksetun menon vastatili (omaRaha.ts); puuttuu = valintaa ei näytetä. */
+  omaRahaTili?: number | undefined;
   /** Alv-velvollisuus päivälle (tilin alv-oletuksen esitäyttö); puuttuu = velvollinen. */
   onkoAlvVelvollinen?: (pvm: string) => boolean;
   alkupaiva: string;
@@ -276,6 +279,11 @@ export function TositeEditori({
   const palkinOhje =
     palkinTila === 'tyhja' ? (puute && onTallenna ? PUUTETEKSTIT[puute] : undefined) : ohje?.teksti;
   const palkinId = useId();
+  /** Menon maksurivi pankista tai omasta rahasta: valinta vaihtaa sen tilin. */
+  const maksurivi =
+    tila.tyyppi === TositeTyyppi.MENO && pankkitili !== undefined && omaRahaTili !== undefined
+      ? tila.rows.find((r) => (r.tili === pankkitili || r.tili === omaRahaTili) && r.debetSnt === 0)
+      : undefined;
   /**
    * Nurinpäin näyttävän tositteen kirjaus odottaa vahvistusta. Kysymys koskee juuri näitä
    * rivejä: mikä tahansa rivien muutos vaihtaa taulukon ja poistaa kysymyksen.
@@ -532,6 +540,23 @@ export function TositeEditori({
               kohdennukset={kohdennukset}
             />
           </div>
+
+          {maksurivi && pankkitili !== undefined && omaRahaTili !== undefined ? (
+            <label className="flex items-center gap-2 self-start text-[12.5px]">
+              <input
+                type="checkbox"
+                checked={maksurivi.tili === omaRahaTili}
+                onChange={(e) =>
+                  dispatch(
+                    e.target.checked
+                      ? { type: 'vaihdaMaksutili', mista: pankkitili, mihin: omaRahaTili }
+                      : { type: 'vaihdaMaksutili', mista: omaRahaTili, mihin: pankkitili },
+                  )
+                }
+              />
+              Maksoin omalla rahalla, en yrityksen tililtä
+            </label>
+          ) : null}
 
           {virheviesti ? (
             <p role="alert" className="text-[12.5px] text-[var(--danger)]">

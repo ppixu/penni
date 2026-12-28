@@ -6,6 +6,7 @@ import {
   valmisteleAlvTilitys,
 } from '@/app/kysely';
 import { Button } from '@/components/ui/button';
+import { useKirjattavat, usePuuttuvatKuitit } from '@/tarkistettavat/useTarkistettavat';
 import { muotoilePvm } from '@penni/euro';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
@@ -23,11 +24,14 @@ export function TilitaDialog({
   kausi,
   kausiKk,
   onPeruuta,
+  onTarkista,
   onValmis,
 }: {
   kausi: AlvKausi;
   kausiKk: KausiPituus;
   onPeruuta: () => void;
+  /** Avaa kauden keskeneräiset: luonnokset tai puuttuvat kuitit. */
+  onTarkista?: (mita: 'luonnokset' | 'kuitit') => void;
   /** Kutsutaan onnistuneen tilityksen jälkeen (sivu sulkee dialogin ja näyttää vahvistuksen). */
   onValmis: () => void;
 }) {
@@ -36,6 +40,9 @@ export function TilitaDialog({
   const { tilita, virheviesti, tilittaa } = useTilitaAlv();
   const [valmistelu, setValmistelu] = useState<AlvValmistelu | null>(null);
   const [valmisteluVirhe, setValmisteluVirhe] = useState<string | null>(null);
+  const vali = { alkaa: kausi.alkupvm, loppuu: kausi.loppupvm };
+  const luonnoksia = useKirjattavat(vali).rivit.length;
+  const kuititta = usePuuttuvatKuitit(vali).rivit.length;
   const kaynnistetty = useRef(false);
   const peruttu = useRef(false);
 
@@ -93,9 +100,35 @@ export function TilitaDialog({
         <p className="mb-4 text-[12.5px] tabular-nums text-[var(--text-muted)]">
           {muotoilePvm(kausi.alkupvm)} – {muotoilePvm(kausi.loppupvm)}
         </p>
-        <p className="mb-3 text-[12.5px] text-[var(--warning)]">
-          Kirjaa ensin kaikki kauden tositteet. Lukituksen jälkeen niiden alv ei muutu, ja luvut
-          ovat valmiit ilmoitettavaksi OmaVerossa. Penni ei lähetä ilmoitusta.
+        {luonnoksia > 0 || kuititta > 0 ? (
+          <div
+            role="alert"
+            className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-card)] border border-[var(--warning)] px-3 py-2 text-[12.5px]"
+          >
+            <span>
+              Kaudella on vielä{' '}
+              {[
+                luonnoksia > 0 && (luonnoksia === 1 ? '1 luonnos' : `${luonnoksia} luonnosta`),
+                kuititta > 0 &&
+                  (kuititta === 1 ? '1 osto ilman kuittia' : `${kuititta} ostoa ilman kuittia`),
+              ]
+                .filter(Boolean)
+                .join(' ja ')}
+              . Hoida ne ennen lukitusta, jotta alv menee oikein.
+            </span>
+            <Button
+              variant="sec"
+              size="compact"
+              type="button"
+              onClick={() => onTarkista?.(luonnoksia > 0 ? 'luonnokset' : 'kuitit')}
+            >
+              Tarkista ne
+            </Button>
+          </div>
+        ) : null}
+        <p className="mb-3 text-[12.5px] text-[var(--text-muted)]">
+          Lukituksen jälkeen kauden tositteiden alv ei muutu, ja luvut ovat valmiit ilmoitettavaksi
+          OmaVerossa. Penni ei lähetä ilmoitusta.
         </p>
         {valmistelu === null && valmisteluVirhe === null && (
           <p className="text-[13px] text-[var(--text-muted)]">Valmistellaan laskelmaa…</p>

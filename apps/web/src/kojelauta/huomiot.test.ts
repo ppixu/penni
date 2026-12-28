@@ -53,6 +53,19 @@ describe('kojelaudanHuomiot', () => {
     expect(avaimet(syote({ ...alv, tanaan: '2026-10-25' }))).not.toContain('alv');
   });
 
+  it('alv: erääntyvän kauden summa on mukana, kun se tiedetään', () => {
+    const alv = {
+      asetukset: { AlvVelvollinen: 'true' },
+      alvIlmoitettuAsti: '2026-06-30',
+      tanaan: '2026-11-05',
+    };
+    const teksti = (alvMaksettava?: Cents) =>
+      kojelaudanHuomiot(syote({ ...alv, alvMaksettava })).find((x) => x.avain === 'alv')?.teksti;
+    expect(teksti()).toMatch(/12\.11\.2026\.$/);
+    expect(teksti(504_637 as Cents)).toMatch(/Maksettavaa kirjausten mukaan 5\s046,37\s€\.$/);
+    expect(teksti(-1_000 as Cents)).toMatch(/Palautusta kirjausten mukaan 10,00\s€\.$/);
+  });
+
   it('alv: lukittu mutta maksamaton kausi näkyy eräpäivään asti', () => {
     const maksamatonAlv = {
       kausi: { alkupvm: '2026-07-01', loppupvm: '2026-09-30' },

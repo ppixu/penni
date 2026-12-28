@@ -147,8 +147,9 @@ describe('TilitaDialog', () => {
     );
     const dialogi = await screen.findByRole('dialog', { name: 'Lukitse alv-kausi' });
     expect(
-      within(dialogi).getByText(/Kirjaa ensin kaikki kauden tositteet.*Penni ei lähetä ilmoitusta/),
+      within(dialogi).getByText(/tositteiden alv ei muutu.*Penni ei lähetä ilmoitusta/),
     ).toBeInTheDocument();
+    expect(within(dialogi).queryByRole('button', { name: 'Tarkista ne' })).not.toBeInTheDocument();
     // Valmistelu valmistuu → dialogi näyttää täsmälleen tilitettävät luvut ja eräpäivän.
     const maksettava = await within(dialogi).findByText(
       'Maksettava vero / Palautukseen oikeuttava vero',
@@ -167,6 +168,36 @@ describe('TilitaDialog', () => {
     expect(tositteet[0]?.otsikko).toBe('Arvonlisävero 2026-03-01 – 2026-03-31');
     const init = await client.haeInit();
     expect(init.asetukset.AlvIlmoitettu).toBe('2026-03-31');
+  });
+
+  it('kertoo kauden luonnoksista ja vie tarkistamaan ne', async () => {
+    const onTarkista = vi.fn();
+    const { user } = await renderWithProviders(
+      <TilitaDialog
+        kausi={KAUSI}
+        kausiKk={1}
+        onPeruuta={() => {}}
+        onTarkista={onTarkista}
+        onValmis={() => {}}
+      />,
+      {
+        seed: async (c) => {
+          await siemennaMyynti(c);
+          for (const pvm of ['2026-03-20', '2026-04-02'])
+            await c.luoTosite({
+              pvm,
+              tyyppi: TositeTyyppi.MUISTIO,
+              tila: TositeTila.LUONNOS,
+              viennit: [],
+            });
+        },
+      },
+    );
+    const dialogi = await screen.findByRole('dialog', { name: 'Lukitse alv-kausi' });
+    // Huhtikuun luonnos ei kuulu lukittavaan kauteen.
+    expect(await within(dialogi).findByText(/Kaudella on vielä 1 luonnos\./)).toBeInTheDocument();
+    await user.click(within(dialogi).getByRole('button', { name: 'Tarkista ne' }));
+    expect(onTarkista).toHaveBeenCalledWith('luonnokset');
   });
 
   it('tyhjä lopullinen laskelma pitää Tilitä-napin disabloituna', async () => {

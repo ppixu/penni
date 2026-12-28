@@ -1,6 +1,6 @@
 import { type AlvKausi, type KausiPituus, alvErapaiva, seuraavaAlvKausi } from '@/alv/alvKaudet';
 import { type Asetukset, type Tilikausi, onkoAlvVelvollinen } from '@penni/engine';
-import { type Cents, muotoileEuro, muotoilePvm } from '@penni/euro';
+import { type Cents, Euro, muotoileEuro, muotoilePvm } from '@penni/euro';
 
 export type HuomionTaso = 'virhe' | 'varoitus' | 'vinkki';
 
@@ -24,6 +24,8 @@ export interface HuomioSyote {
   ensimmainenKirjaus?: string | undefined;
   /** Viimeksi lukittu alv-kausi, jonka vero on vielä velkana (alv/maksamatonAlv.ts). */
   maksamatonAlv?: { kausi: AlvKausi; maksettava: Cents } | null | undefined;
+  /** Erääntyvän alv-kauden (eraantyvaAlvKausi) maksettava; palautus on negatiivinen. */
+  alvMaksettava?: Cents | undefined;
   /** Valitun kauden luonnosten määrä (Kitsas: "Tiliöinti on kesken N tositteessa"). */
   luonnoksia: number;
   /** Valitun kauden ostot ilman kuittia; lukitun kauden kirjatut eivät ole mukana. */
@@ -40,6 +42,29 @@ function paivia(a: string, b: string): number {
 
 const kausivali = (k: { alkaa: string; loppuu: string }) =>
   `${muotoilePvm(k.alkaa)}–${muotoilePvm(k.loppuu)}`;
+
+/**
+ * Seuraava ilmoittamaton alv-kausi, jos sen ilmoitus on myöhässä tai erääntyy kahden viikon
+ * sisällä (aloitusbrowser.cpp:227-299; Kitsaksessa alle 12 pv).
+ */
+export function eraantyvaAlvKausi(
+  s: Pick<
+    HuomioSyote,
+    'tanaan' | 'asetukset' | 'tilikaudet' | 'kausiKk' | 'alvIlmoitettuAsti' | 'ensimmainenKirjaus'
+  >,
+): { kausi: AlvKausi; erapvm: string; jaljella: number } | null {
+  const kausi = seuraavaAlvKausi(
+    s.alvIlmoitettuAsti,
+    s.kausiKk,
+    s.asetukset.AlvAlkaa,
+    s.tilikaudet,
+    s.ensimmainenKirjaus,
+  );
+  if (!kausi || !onkoAlvVelvollinen(s.asetukset, kausi.alkupvm)) return null;
+  const erapvm = alvErapaiva(kausi.loppupvm, s.kausiKk);
+  const jaljella = paivia(s.tanaan, erapvm);
+  return jaljella <= 14 ? { kausi, erapvm, jaljella } : null;
+}
 
 /**
  * Kojelaudan huomiot Kitsaksen aloitussivun vinkkien mukaan (aloitusbrowser.cpp:132-336):
@@ -61,36 +86,24 @@ export function kojelaudanHuomiot(s: HuomioSyote): Huomio[] {
     });
   }
 
-  // aloitusbrowser.cpp:227-299: seuraava ilmoittamaton kausi; myöhässä tai kaksi viikkoa
-  // eräpäivään (Kitsaksessa alle 12 pv).
-  const alv = seuraavaAlvKausi(
-    s.alvIlmoitettuAsti,
-    s.kausiKk,
-    s.asetukset.AlvAlkaa,
-    s.tilikaudet,
-    s.ensimmainenKirjaus,
-  );
-  if (alv && onkoAlvVelvollinen(s.asetukset, alv.alkupvm)) {
-    const erapvm = alvErapaiva(alv.loppupvm, s.kausiKk);
-    const jaljella = paivia(s.tanaan, erapvm);
-    const kausi = `${muotoilePvm(alv.alkupvm)}–${muotoilePvm(alv.loppupvm)}`;
-    if (jaljella < 0) {
-      tulos.push({
-        avain: 'alv',
-        taso: 'varoitus',
-        otsikko: 'Alv-ilmoitus on myöhässä',
-        teksti: `Kauden ${kausi} ilmoituksen eräpäivä oli ${muotoilePvm(erapvm)}.`,
-        linkki: { to: '/alv', label: 'Avaa alv' },
-      });
-    } else if (jaljella <= 14) {
-      tulos.push({
-        avain: 'alv',
-        taso: 'vinkki',
-        otsikko: 'Alv-ilmoitus erääntyy pian',
-        teksti: `Kauden ${kausi} ilmoituksen eräpäivä on ${muotoilePvm(erapvm)}.`,
-        linkki: { to: '/alv', label: 'Avaa alv' },
-      });
-    }
+  const alv = eraantyvaAlvKausi(s);
+  if (alv) {
+    const { kausi, erapvm, jaljella } = alv;
+    const vali = `${muotoilePvm(kausi.alkupvm)}–${muotoilePvm(kausi.loppupvm)}`;
+    const summa =
+      s.alvMaksettava === undefined
+        ? ''
+        : s.alvMaksettava < 0
+          ? ` Palautusta kirjausten mukaan ${muotoileEuro(Euro.abs(s.alvMaksettava))}.`
+          : ` Maksettavaa kirjausten mukaan ${muotoileEuro(s.alvMaksettava)}.`;
+    const myohassa = jaljella < 0;
+    tulos.push({
+      avain: 'alv',
+      taso: myohassa ? 'varoitus' : 'vinkki',
+      otsikko: myohassa ? 'Alv-ilmoitus on myöhässä' : 'Alv-ilmoitus erääntyy pian',
+      teksti: `Kauden ${vali} ilmoituksen eräpäivä ${myohassa ? 'oli' : 'on'} ${muotoilePvm(erapvm)}.${summa}`,
+      linkki: { to: '/alv', label: 'Avaa alv' },
+    });
   }
 
   // Pennin oma huomio: lukitus ei ilmoita eikä maksa veroa. Eräpäivän jälkeen maksu näkyy

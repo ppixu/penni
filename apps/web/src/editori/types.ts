@@ -68,6 +68,8 @@ export type EditoriAction =
     }
   | { type: 'setDebet'; avain: string; snt: Cents } // setting debet zeroes kredit
   | { type: 'setKredit'; avain: string; snt: Cents } // and vice-versa
+  /** Maksutilin vaihto (pankki ↔ oma raha) riveillä, joilta raha lähtee. */
+  | { type: 'vaihdaMaksutili'; mista: number; mihin: number }
   | { type: 'vaihdaPuolet' } // debet ja kredit päittäin jokaisella rivillä
   | { type: 'setAlvKoodi'; avain: string; alvKoodi: number; alvProsentti: number }
   | { type: 'setBruttoSyotto'; avain: string; brutto: boolean }

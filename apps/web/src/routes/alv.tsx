@@ -33,7 +33,7 @@ import {
   onkoMaksuperusteinenAlv,
 } from '@penni/engine';
 import { muotoileEuro, muotoilePvm } from '@penni/euro';
-import { Link, createFileRoute } from '@tanstack/react-router';
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { ChevronDown } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -111,6 +111,7 @@ function AlvNaytto({
   alkuKausi: AlvKausi | null;
   onVahvistus: (kausi: AlvKausi) => void;
 }) {
+  const navigate = useNavigate();
   const asetukset = init.asetukset;
   const historia = verokausiHistoria(asetukset);
   const raja = asetukset.AlvIlmoitettu;
@@ -379,6 +380,12 @@ function AlvNaytto({
           kausi={kausi}
           kausiKk={historia}
           onPeruuta={() => setDialogiAuki(false)}
+          onTarkista={(mita) =>
+            void navigate({
+              to: '/tarkistettavat',
+              search: mita === 'kuitit' ? { nayta: 'kuitit' } : {},
+            })
+          }
           onValmis={() => {
             setDialogiAuki(false);
             onVahvistus(kausi);

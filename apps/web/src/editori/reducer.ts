@@ -115,6 +115,13 @@ export function reducer(tila: TositeEditoriTila, action: EditoriAction): TositeE
           debetSnt: action.snt !== 0 ? ZERO : r.debetSnt,
         })),
       };
+    case 'vaihdaMaksutili':
+      return {
+        ...tila,
+        rows: tila.rows.map((r) =>
+          r.tili === action.mista && r.debetSnt === 0 ? { ...r, tili: action.mihin } : r,
+        ),
+      };
     case 'vaihdaPuolet':
       return {
         ...tila,
