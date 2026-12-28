@@ -921,7 +921,7 @@ describe('TositeEditori — Tab summasta', () => {
     return tulos;
   }
 
-  it('Meno: Tab siirtyy seuraavaan soluun, palkki neuvoo ja Lisää rivi toimii kuin Enter', async () => {
+  it('Meno: Tab siirtyy seuraavaan soluun, palkki neuvoo ja Valitse tili toimii kuin Enter', async () => {
     const { user } = await kirjoitaSumma('Meno', 1900);
     // Tab ei lisää riviä eikä siirrä fokusta muualle kuin seuraavaan soluun.
     expect(screen.getByRole('textbox', { name: 'Kredit, rivi 1' })).toHaveFocus();
@@ -932,7 +932,7 @@ describe('TositeEditori — Tab summasta', () => {
 
     // Selaimessa painike on seuraava pysähdys alv-solun jälkeen; jsdom poikkeaa suljetun alv-listan
     // vaihtoehdoissa, joten fokus asetetaan tässä suoraan.
-    act(() => screen.getByRole('button', { name: 'Lisää rivi' }).focus());
+    act(() => screen.getByRole('button', { name: 'Valitse tili' }).focus());
     await user.keyboard('{Enter}');
     // Sama tulos kuin Enterillä summasta.
     expect(screen.getByRole('combobox', { name: 'Tili, rivi 2' })).toHaveValue('1900 Pankkitili');
@@ -950,11 +950,11 @@ describe('TositeEditori — Tab summasta', () => {
 
   it('ilman oletuspankkitiliä neuvo pysyy, kunnes lisätyn rivin tili on valittu', async () => {
     const { user } = await kirjoitaSumma('Meno');
-    await user.click(screen.getByRole('button', { name: 'Lisää rivi' }));
+    await user.click(screen.getByRole('button', { name: 'Valitse tili' }));
     const palkki = screen.getByRole('status');
     expect(palkki).toHaveTextContent('✓ Täsmää');
     expect(palkki).toHaveTextContent('Valitse vielä, miltä tililtä maksoit.');
-    expect(screen.queryByRole('button', { name: 'Lisää rivi' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Valitse tili' })).not.toBeInTheDocument();
     await valitseTili(user, 2, '1900');
     expect(palkki).not.toHaveTextContent('Valitse');
     expect(screen.getByRole('button', { name: 'Kirjaa' })).toBeEnabled();

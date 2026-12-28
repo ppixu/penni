@@ -378,7 +378,7 @@ export function TositeEditori({
     else void teeTallenna(jaUusi);
   }
 
-  /** Tasaava rivi (Enter ruudukossa tai palkin Lisää rivi); fokus siirtyy efektissä sen tiliin. */
+  /** Tasaava rivi (Enter ruudukossa tai palkin Valitse tili); fokus siirtyy efektissä sen tiliin. */
   function lisaaTasaava() {
     dispatch({ type: 'addBalancingRow', ...(pankkitili !== undefined ? { pankkitili } : {}) });
   }

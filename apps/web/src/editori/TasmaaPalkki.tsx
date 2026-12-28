@@ -13,6 +13,8 @@ const TYYLI: Record<TasmaaTila, string> = {
   warn: 'bg-[var(--surface)] border-[var(--warning)] text-[var(--warning)]',
 };
 
+const KESKEN = 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--text)]';
+
 export function TasmaaPalkki({
   tila,
   erotus,
@@ -29,7 +31,7 @@ export function TasmaaPalkki({
   id?: string | undefined;
   /** Mitä käyttäjän pitää vielä tehdä ("Valitse vielä, miltä tililtä maksoit."). */
   ohje?: string | undefined;
-  /** Keskeneräisen kirjauksen painike "Lisää rivi"; puuttuu = ei painiketta. */
+  /** Keskeneräisen kirjauksen painike "Valitse tili"; puuttuu = ei painiketta. */
   onLisaaRivi?: (() => void) | undefined;
 }) {
   return (
@@ -40,7 +42,8 @@ export function TasmaaPalkki({
       aria-live="polite"
       className={cn(
         'sticky bottom-0 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-card)] border px-[14px] py-[9px] text-[12.5px] font-semibold tabular-nums',
-        TYYLI[tila],
+        // Kesken oleva kirjaus ei ole virhe: punainen vain, kun summat eroavat eikä neuvoa ole.
+        ohje && tila !== 'tyhja' ? KESKEN : TYYLI[tila],
       )}
     >
       {tila === 'tyhja' ? (
@@ -66,7 +69,7 @@ export function TasmaaPalkki({
             <span>Erotus {muotoileEuro(erotus)}</span>
             {onLisaaRivi ? (
               <Button variant="sec" size="compact" type="button" onClick={onLisaaRivi}>
-                Lisää rivi
+                Valitse tili
               </Button>
             ) : null}
           </span>

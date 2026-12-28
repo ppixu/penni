@@ -108,7 +108,7 @@ The centerpiece and the daily driver. A keyboard-first double-entry grid; **fast
 - `warn` (only `EITASMAAPVM`) → `--warning` hint; save still allowed.
 - `confirm` (era/account, VAT-exempt) → a small confirm step before finalize, never a silent pass.
 - An empty voucher can't be booked: the buttons wait and the balance bar says why. A Muistio may be booked without entries when it has a title or an attachment, a Tiliote when it has the statement's details.
-- When a Meno/Tulo lacks its other side, the bar says what to choose next and offers `Lisää rivi` (same as `Enter`). `Tab` never adds rows; the button is the next stop after the row's last cell.
+- When a Meno/Tulo lacks its other side, the bar says what to choose next and offers `Valitse tili` (same as `Enter`). `Tab` never adds rows; the button is the next stop after the row's last cell.
 - The live `✓ Täsmää` is the always-visible expression of the debet=kredit invariant.
 
 **Numbering:** the draft shows "Luonnos · ei numeroa ennen tallennusta"; the sequential `tunniste` is assigned on finalize (per `(tilikausi, sarja)`), shown after save — reflecting that numbering is a property of the finalized record.
