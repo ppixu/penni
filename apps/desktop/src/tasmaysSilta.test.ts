@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { TasmaysAineisto, TilioteEsikatselu } from '@penni/luku';
+import { luoEml } from '@penni/sahkoposti/testi';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { type TasmaysLukija, type Valitsin, tasmaysKasittelijat } from './tasmaysSilta.js';
 
@@ -43,6 +44,7 @@ function lukija(): TasmaysLukija & {
     lueAineisto: vi.fn().mockResolvedValue(tyhjaAineisto),
     esikatseleTiliote: vi.fn().mockReturnValue(tyhjaEsikatselu),
     lueTiedosto: async (polku) => new TextEncoder().encode(`luettu:${polku}`),
+    lueViestiliite: async (viesti, nimi) => new TextEncoder().encode(`liite:${viesti}:${nimi}`),
   };
 }
 
@@ -173,6 +175,33 @@ describe('tasmaysKasittelijat — lueTiedosto', () => {
     await expect(k.lueTiedosto(tapahtuma(), join(kansio, 'ei-ole.pdf'))).rejects.toThrow(
       /Pääsy estetty/,
     );
+  });
+
+  it('antaa viestin liitteen PDF:nä samoin ehdoin kuin viestin', async () => {
+    const data = new TextEncoder().encode('%PDF-1.4 kuitti');
+    const eml = luoEml({ liitteet: [{ nimi: 'kuitti.pdf', tyyppi: 'application/pdf', data }] });
+    writeFileSync(join(kansio, 'viesti.eml'), eml);
+    writeFileSync(join(juuri, 'muu.eml'), eml);
+    symlinkSync(join(juuri, 'muu.eml'), join(kansio, 'linkki.eml'));
+    mkdirSync(join(kansio, 'arkisto.eml'));
+    writeFileSync(join(kansio, 'arkisto.eml', 'a.pdf'), 'tavallinen');
+
+    const k = tasmaysKasittelijat(dialogi(kansio), () => OSOITE);
+    const lue = (polku: string) => k.lueTiedosto(tapahtuma(), polku);
+    await expect(lue(join(kansio, 'viesti.eml', 'kuitti.pdf'))).rejects.toThrow(/Pääsy estetty/);
+    await k.valitseKuittikansio(tapahtuma());
+    expect(await lue(join(kansio, 'viesti.eml', 'kuitti.pdf'))).toEqual(data);
+    expect(new TextDecoder().decode(await lue(join(kansio, 'arkisto.eml', 'a.pdf')))).toBe(
+      'tavallinen',
+    );
+    await expect(lue(join(kansio, 'viesti.eml', 'muu.pdf'))).rejects.toThrow(/ei ole enää/);
+    for (const polku of [
+      join(juuri, 'muu.eml', 'kuitti.pdf'),
+      join(kansio, 'linkki.eml', 'kuitti.pdf'),
+      `${kansio}/../muu.eml/kuitti.pdf`,
+      `${kansio}/viesti.eml/../../salaisuus.txt`,
+    ])
+      await expect(lue(polku)).rejects.toThrow(/Pääsy estetty/);
   });
 
   it('uusi kansiovalinta korvaa edellisen', async () => {
