@@ -178,6 +178,16 @@ describe('Kojelauta', () => {
     expect(screen.queryByRole('link', { name: 'Tuo Kitsas-kirjanpito' })).not.toBeInTheDocument();
   });
 
+  it('uusi kirja kertoo mistä aloittaa, ei nollia eikä myöhässä olevaa alv-ilmoitusta', async () => {
+    const alvKirja = { ...SEED, asetukset: { ...SEED.asetukset, AlvVelvollinen: 'true' } };
+    await renderRoute('/', { seed: alvKirja });
+    expect(await screen.findByText('Mistä aloitetaan?')).toBeInTheDocument();
+    const sivu = within(screen.getByLabelText('kojelauta'));
+    expect(sivu.getByRole('link', { name: 'Uusi tosite' })).toBeInTheDocument();
+    expect(screen.queryByText('ALV-velka')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('huomiot')).not.toBeInTheDocument();
+  });
+
   it('tarjoaa Kitsas-tuontia työpöydällä vain tyhjään kirjaan', async () => {
     window.penni = {
       valitseJaLue: async () => null,

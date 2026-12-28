@@ -27,11 +27,10 @@ const SEED = {
   asetukset: { Nimi: 'Vanha Oy', AlvVelvollinen: 'false' },
 };
 
-/** Täyttää vaiheet 1 ja 2; velho jää vaiheeseen 3 (tilikausi). */
+/** Täyttää vaiheen 1; velho jää vaiheeseen 2 (tilikausi). */
 async function taytaTilikauteen(user: UserEvent, nimi = 'Uusi Yritys Oy', muoto = 'oy') {
   await user.type(await screen.findByLabelText('Organisaation nimi'), nimi);
   await user.selectOptions(screen.getByLabelText('Yritysmuoto'), muoto);
-  await user.click(screen.getByRole('button', { name: 'Seuraava' }));
   await user.click(screen.getByRole('button', { name: 'Seuraava' }));
 }
 
@@ -64,10 +63,7 @@ describe('Uusi kirjanpito -velho', () => {
     expect(seuraava).toBeEnabled();
     await user.click(seuraava);
 
-    // Step 2: chart template (yritys preselected).
-    await user.click(screen.getByRole('button', { name: 'Seuraava' }));
-
-    // Step 3: fiscal year (defaults valid) -> finish.
+    // Step 2: fiscal year (defaults valid) -> finish.
     await user.click(screen.getByRole('button', { name: 'Luo kirjanpito' }));
 
     // Lands on the dashboard, showing the new book's name (sidebar + topbar alaotsikko).

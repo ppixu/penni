@@ -20,6 +20,8 @@ export interface HuomioSyote {
   kausiKk: KausiPituus;
   /** Viimeinen ilmoitettu alv-päivä (alv/alvKaudet.ts:n viimeisinIlmoitettu). */
   alvIlmoitettuAsti: string | undefined;
+  /** Kirjan ensimmäisen kirjatun tositteen päivä. */
+  ensimmainenKirjaus?: string | undefined;
   /** Valitun kauden luonnosten määrä (Kitsas: "Tiliöinti on kesken N tositteessa"). */
   luonnoksia: number;
   /** Valitun kauden ostot ilman kuittia; lukitun kauden kirjatut eivät ole mukana. */
@@ -58,7 +60,13 @@ export function kojelaudanHuomiot(s: HuomioSyote): Huomio[] {
   }
 
   // aloitusbrowser.cpp:227-299: seuraava ilmoittamaton kausi; myöhässä tai alle 12 pv eräpäivään.
-  const alv = seuraavaAlvKausi(s.alvIlmoitettuAsti, s.kausiKk, s.asetukset.AlvAlkaa, s.tilikaudet);
+  const alv = seuraavaAlvKausi(
+    s.alvIlmoitettuAsti,
+    s.kausiKk,
+    s.asetukset.AlvAlkaa,
+    s.tilikaudet,
+    s.ensimmainenKirjaus,
+  );
   if (alv && onkoAlvVelvollinen(s.asetukset, alv.alkupvm)) {
     const erapvm = alvErapaiva(alv.loppupvm, s.kausiKk);
     const jaljella = paivia(s.tanaan, erapvm);

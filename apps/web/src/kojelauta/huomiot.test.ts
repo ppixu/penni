@@ -52,6 +52,12 @@ describe('kojelaudanHuomiot', () => {
     expect(avaimet(syote({ ...alv, tanaan: '2026-10-25' }))).not.toContain('alv');
   });
 
+  it('alv: kesken vuotta aloitetulle ei väitetä aiempia kausia myöhästyneiksi', () => {
+    const alv = { asetukset: { AlvVelvollinen: 'true' }, tilikaudet: [K26] };
+    expect(avaimet(syote(alv))).toContain('alv');
+    expect(avaimet(syote({ ...alv, ensimmainenKirjaus: '2026-10-05' }))).not.toContain('alv');
+  });
+
   it('luonnokset näkyvät määränä', () => {
     expect(kojelaudanHuomiot(syote({ luonnoksia: 3 }))[0]?.otsikko).toBe(
       '3 luonnosta odottaa kirjausta',

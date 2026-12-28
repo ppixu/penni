@@ -77,7 +77,7 @@ export function UusiKirjanpitoVelho() {
 
   return (
     <>
-      <TopBar otsikko="Uusi kirjanpito" alaotsikko={`Vaihe ${vaihe} / 3`} />
+      <TopBar otsikko="Uusi kirjanpito" alaotsikko={`Vaihe ${vaihe} / 2`} />
       <section
         aria-label="uusi-kirjanpito"
         className="flex flex-1 flex-col gap-5 overflow-auto px-[22px] py-5"
@@ -112,6 +112,12 @@ export function UusiKirjanpitoVelho() {
                 ))}
               </select>
             </label>
+            {muoto === 'tmi' && (
+              <p className="-mt-2 text-[12px] text-[var(--text-muted)]">
+                Toiminimelle näytetään aluksi vain pienyrittäjän perustilit. Muut tilit saa näkyviin
+                tilikartasta.
+              </p>
+            )}
             <label className="flex items-center gap-2 text-[13px]">
               <input type="checkbox" checked={alv} onChange={(e) => setAlv(e.target.checked)} />
               Arvonlisäverovelvollinen
@@ -129,40 +135,6 @@ export function UusiKirjanpitoVelho() {
         )}
 
         {vaihe === 2 && (
-          <div className="flex max-w-md flex-col gap-4">
-            <fieldset className="flex flex-col gap-2">
-              <legend className={LABEL_LUOKKA}>Tilikartta</legend>
-              <label className="flex items-center gap-2 text-[13px]">
-                <input type="radio" name="kartta" value="yritys" defaultChecked />
-                Yritys (oy, tmi, ay, ky, osk)
-              </label>
-              {muoto === 'tmi' && (
-                <p className="ml-6 text-[12px] text-[var(--text-muted)]">
-                  Toiminimelle näytetään aluksi vain pienyrittäjän perustilit. Muut tilit saa
-                  näkyviin tilikartasta.
-                </p>
-              )}
-              <label className="flex items-center gap-2 text-[13px] text-[var(--text-subtle)]">
-                <input type="radio" name="kartta" value="yhdistys" disabled />
-                Yhdistys — tulossa
-              </label>
-              <label className="flex items-center gap-2 text-[13px] text-[var(--text-subtle)]">
-                <input type="radio" name="kartta" value="asoy" disabled />
-                Asunto-osakeyhtiö — tulossa
-              </label>
-            </fieldset>
-            <div className="flex gap-2">
-              <Button variant="sec" type="button" onClick={() => setVaihe(1)}>
-                Takaisin
-              </Button>
-              <Button type="button" onClick={() => setVaihe(3)}>
-                Seuraava
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {vaihe === 3 && (
           <div className="flex max-w-md flex-col gap-4">
             <label className={LABEL_LUOKKA}>
               Tilikausi alkaa
@@ -220,7 +192,7 @@ export function UusiKirjanpitoVelho() {
               </div>
             ) : (
               <div className="flex gap-2">
-                <Button variant="sec" type="button" disabled={luodaan} onClick={() => setVaihe(2)}>
+                <Button variant="sec" type="button" disabled={luodaan} onClick={() => setVaihe(1)}>
                   Takaisin
                 </Button>
                 <Button
