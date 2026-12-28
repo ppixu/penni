@@ -7,6 +7,7 @@ export * from './partners/kumppaninTunnistus.js';
 export * from './kohdennukset/kohdennus.js';
 export * from './kohdennukset/budjetti.js';
 export * from './vouchers/enums.js';
+export * from './vouchers/odottaaKuittia.js';
 export * from './vouchers/types.js';
 export * from './vouchers/palkka.js';
 export * from './vouchers/rivi.js';

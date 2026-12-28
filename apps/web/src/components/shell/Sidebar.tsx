@@ -11,9 +11,11 @@ import {
   FileText,
   Landmark,
   LayoutDashboard,
+  ListChecks,
   Percent,
   Receipt,
   Settings,
+  Sparkles,
   SquarePlus,
   Table2,
   UserRound,
@@ -51,9 +53,20 @@ const onLaskuissa = ({ polku, laji }: Osoite) =>
   alla(polku, LASKUPOLUT) ||
   (alla(polku, ['/tositteet']) && (laji === 'tulot' || laji === 'menot'));
 
-const NAV_ALKU: NavKohta[] = [
+/** Kuukauden työ siinä järjestyksessä, jossa se tehdään: tuo, tarkista, kirjaa. */
+const TYO: NavKohta[] = [
   { to: '/', label: 'Kojelauta', icon: LayoutDashboard },
   { to: '/tositteet/uusi', label: 'Uusi tosite', icon: SquarePlus },
+];
+const TILIOTE: NavKohta = { to: '/tasmays', label: 'Tuo tiliote', icon: Landmark };
+const TARKISTETTAVAT: NavKohta = {
+  to: '/tarkistettavat',
+  label: 'Tarkistettavat',
+  icon: ListChecks,
+};
+
+/** Kirjanpidon aineisto. */
+const AINEISTO: NavKohta[] = [
   {
     to: '/tositteet',
     label: 'Tositteet',
@@ -62,19 +75,20 @@ const NAV_ALKU: NavKohta[] = [
   },
   { to: '/myyntilaskut', label: 'Laskut', icon: FileSpreadsheet, myos: onLaskuissa },
 ];
-
 const PALKAT: NavKohta = { to: '/palkat', label: 'Palkat', icon: UserRound };
+const KUMPPANIT: NavKohta = { to: '/kumppanit', label: 'Kumppanit', icon: Users };
 
-const NAV_LOPPU: NavKohta[] = [
-  { to: '/kumppanit', label: 'Kumppanit', icon: Users },
+/** Mitä kirjanpidosta seuraa: luvut, verot ja vuoden lopetus. */
+const TULOKSET: NavKohta[] = [
   { to: '/raportit', label: 'Raportit', icon: FileText },
   { to: '/alv', label: 'ALV', icon: Percent },
-  { to: '/tilikartta', label: 'Tilikartta', icon: Table2 },
+  { to: '/tilinpaatos', label: 'Tilinpäätös', icon: BookCheck },
 ];
 
-// Harvemmin käytetyt kohdat painuvat alas kirjanvaihdon viereen.
+// Kerran säädettävät kohdat painuvat alas kirjanvaihdon viereen.
 const NAV_ALA: NavKohta[] = [
-  { to: '/tilinpaatos', label: 'Tilinpäätös', icon: BookCheck },
+  { to: '/tilikartta', label: 'Tilikartta', icon: Table2 },
+  { to: '/tekoaly', label: 'Tekoäly', icon: Sparkles },
   { to: '/asetukset', label: 'Asetukset', icon: Settings },
 ];
 
@@ -153,11 +167,10 @@ export function Sidebar({
   const kayttaja = useKayttaja();
   // Täsmäytys lukee tiedostoja levyltä työpöytäsillan kautta — piilossa pelkässä selaimessa
   // (sama ehto kuin itse näkymän suojauksessa, ks. tasmays/silta.ts).
-  const nav: NavKohta[] = [
-    ...NAV_ALKU,
-    ...(palkat ? [PALKAT] : []),
-    ...(onkoTasmaysSilta() ? [{ to: '/tasmays', label: 'Tuo tiliote', icon: Landmark }] : []),
-    ...NAV_LOPPU,
+  const ryhmat: NavKohta[][] = [
+    [...TYO, ...(onkoTasmaysSilta() ? [TILIOTE] : []), TARKISTETTAVAT],
+    [...AINEISTO, ...(palkat ? [PALKAT] : []), KUMPPANIT],
+    TULOKSET,
   ];
   return (
     <nav
@@ -195,8 +208,12 @@ export function Sidebar({
         <NavigointiNapit />
       </div>
       <TilikausiValitsin />
-      {nav.map((kohta) => (
-        <NavLinkki key={kohta.to} kohta={kohta} onSiirry={onSulje} />
+      {ryhmat.map((kohdat) => (
+        <div key={kohdat[0]?.to} className="mb-3 flex flex-col gap-[2px]">
+          {kohdat.map((kohta) => (
+            <NavLinkki key={kohta.to} kohta={kohta} onSiirry={onSulje} />
+          ))}
+        </div>
       ))}
       <div className="mt-auto flex flex-col gap-[3px]">
         {NAV_ALA.map((kohta) => (
