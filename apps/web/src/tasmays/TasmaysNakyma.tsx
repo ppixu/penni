@@ -157,7 +157,7 @@ function Ohje(): React.ReactElement {
     ],
     [
       'Valitse kuittikansio',
-      'Valinnainen. Penni lukee kansion kuitit ja yhdistää ne tapahtumiin summan, päivän ja myyjän perusteella. Ilman kansiota luonnokset jäävät kuitittomiksi.',
+      'Valinnainen. Penni lukee kansion kuitit, myös sähköpostien (.eml) liitteet, ja yhdistää ne tapahtumiin summan, päivän ja myyjän perusteella. Ilman kansiota luonnokset jäävät kuitittomiksi.',
     ],
     [
       'Tarkista rivit',
