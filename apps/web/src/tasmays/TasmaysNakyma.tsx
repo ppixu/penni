@@ -146,51 +146,57 @@ function TietoRyhma({
 }
 
 /**
- * Tyhjän sivun käyttöohje: tiliote ja kuittikansio yhdistetään tapahtumiksi, jotka
- * tarkistetaan ja joista luodaan luonnokset kerralla. Näytetään kunnes työlistalla on rivejä.
+ * Tyhjä näkymä: samat valinnat kuin yläpalkissa, mutta selityksen vieressä. Näytetään, kunnes
+ * tiliote on luettu; sen jälkeen valinnat siirtyvät työlistan yläpuolelle.
  */
-function Ohje(): React.ReactElement {
-  const vaiheet: [string, string][] = [
-    [
-      'Valitse tiliote',
-      'Pankin tiliote PDF:nä, camt-XML:nä, TITO-tiedostona tai CSV:nä. Jokaisesta tilitapahtumasta tulee työlistalle rivi.',
-    ],
-    [
-      'Valitse kuittikansio',
-      'Valinnainen. Penni lukee kansion kuitit ja yhdistää ne tapahtumiin summan, päivän ja myyjän perusteella. Ilman kansiota luonnokset jäävät kuitittomiksi.',
-    ],
-    [
-      'Tarkista rivit',
-      'Jokaisella rivillä näkyy tili, jolle se kirjataan, ja mistä tili on peräisin. "Valitse tili" tarkoittaa, että Penni ei löytänyt tiliä. "Summa ei täsmää" ja "Kuitti puuttuu" vaativat huomiota: valitse rivi, niin voit vaihtaa tiliä, liittää kuitin tai lisätä tiedoston oikealla.',
-    ],
-    [
-      'Luo luonnokset',
-      'Rivit, joilla on tili, on valittu valmiiksi, omistajan siirtoja lukuun ottamatta; poista valinta niiltä, joista et halua vielä luonnosta. Valituista luodaan kerralla luonnokset kuitteineen. Ne näkyvät raporteissa vasta, kun kirjaat ne Tositteet-sivulla.',
-    ],
-  ];
+function Aloitus({
+  tiliote,
+  kuitit,
+  pankkitili,
+  tila,
+}: {
+  tiliote: React.ReactNode;
+  kuitit: React.ReactNode;
+  pankkitili: React.ReactNode;
+  tila: React.ReactNode;
+}): React.ReactElement {
+  const kohta = 'grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-3 py-5 puhelin:grid-cols-1';
+  const teksti = 'mt-1 text-[13px] text-[var(--text-muted)]';
   return (
-    <div className="max-w-[560px]">
-      <h3 className="mb-1 text-[14px] font-semibold">Tiliotteen tuonti</h3>
-      <p className="mb-4 text-[13px] text-[var(--text-muted)]">
-        Tuo kuukauden tiliote ja kuitit yhdellä kertaa: Penni yhdistää kuitit pankkitapahtumiin ja
-        tekee niistä luonnokset, jotka tarkistat ja kirjaat.
+    <div className="max-w-[640px]">
+      <div className={kohta}>
+        <div>
+          <h3 className="text-[15px] font-semibold">Tiliote</h3>
+          <p className={teksti}>
+            Lataa kuukauden tiliote verkkopankista. PDF, camt-XML, TITO ja CSV käyvät.
+          </p>
+        </div>
+        {tiliote}
+      </div>
+      <div className={`${kohta} border-t border-[var(--border)]`}>
+        <div>
+          <h3 className="text-[15px] font-semibold">
+            Kuitit <span className="font-normal text-[var(--text-subtle)]">(valinnainen)</span>
+          </h3>
+          <p className={teksti}>
+            Kansio, jossa kuukauden kuitit ovat. Penni etsii jokaiselle ostolle oman kuitin.
+          </p>
+        </div>
+        {kuitit}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] py-4">
+        {pankkitili}
+        {tila}
+      </div>
+      <p className="text-[13px] text-[var(--text-muted)]">
+        Penni ehdottaa tilit ja tekee ostoista luonnokset. Kirjanpitoon ne menevät vasta, kun
+        hyväksyt ne.
       </p>
-      <ol className="flex flex-col gap-3">
-        {vaiheet.map(([otsikko, teksti], i) => (
-          <li key={otsikko} className="flex gap-3 text-[13px]">
-            <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[12px] font-semibold text-[var(--accent)]">
-              {i + 1}
-            </span>
-            <span>
-              <span className="font-medium">{otsikko}</span>
-              <span className="block text-[var(--text-muted)]">{teksti}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
     </div>
   );
 }
+
+const POLKU = 'text-[12px] text-[var(--text-subtle)]';
 
 function Merkki({ ok, children }: { ok: boolean; children: React.ReactNode }) {
   return (
@@ -767,51 +773,64 @@ function TasmaysSisalto(): React.ReactElement {
       />
     );
 
+  // Ennen ensimmäistä luettua tiliotetta näkyvät vain valinnat selityksineen.
+  const alussa = !aineisto && !sarakejako && rivit.length === 0;
+  const tiliotevalinta =
+    typeof annaTasmaysSilta().tiliotePolku === 'function' ? (
+      <Pudotusalue
+        otsikko="Tiliote"
+        ohje="PDF, camt.053/054 (XML), TITO tai CSV. Pudota tiedosto tähän tai valitse."
+        monta={false}
+        onValitse={(tiedostot) => void valitseTiliotetiedosto(tiedostot)}
+        className="max-w-[340px]"
+      />
+    ) : (
+      <Button
+        variant={alussa ? undefined : 'sec'}
+        type="button"
+        onClick={() => void valitseTiliotePolku()}
+      >
+        Valitse tiliote
+      </Button>
+    );
+  const kuittivalinta = (
+    <Button variant="sec" type="button" onClick={() => void valitseKuittikansioPolku()}>
+      Valitse kuittikansio
+    </Button>
+  );
+  const pankkitilivalinta = (
+    <div className="flex items-center gap-2 text-[12px] text-[var(--text-muted)]">
+      Pankkitili
+      <TiliValitsin
+        tilit={chart}
+        arvo={pankkitili}
+        ariaLabel="Pankkitili"
+        onValitse={valitsePankkitili}
+      />
+    </div>
+  );
+  const luvunTila = edistyminen ? (
+    <output className={POLKU}>
+      {VAIHEEN_NIMI[edistyminen.vaihe]}: {edistyminen.valmiina} / {edistyminen.yhteensa}
+    </output>
+  ) : lukemassa ? (
+    <output className={POLKU}>Luetaan…</output>
+  ) : null;
+
   return (
     <>
       <TopBar otsikko="Tuo tiliote" alaotsikko={init?.asetukset.Nimi} />
       <section aria-label="tasmays-sivu" className="flex flex-1 flex-col overflow-hidden">
-        <div className="flex flex-wrap items-center gap-3 border-b border-[var(--border)] px-[22px] py-4">
-          {typeof annaTasmaysSilta().tiliotePolku === 'function' ? (
-            <Pudotusalue
-              otsikko="Tiliote"
-              ohje="PDF, camt.053/054 (XML), TITO tai CSV. Pudota tiedosto tähän tai valitse."
-              monta={false}
-              onValitse={(tiedostot) => void valitseTiliotetiedosto(tiedostot)}
-              className="max-w-[340px]"
-            />
-          ) : (
-            <Button variant="sec" type="button" onClick={() => void valitseTiliotePolku()}>
-              Valitse tiliote
-            </Button>
-          )}
-          <span className="text-[12px] text-[var(--text-subtle)]">
-            {tiliotePolku ?? 'Ei tiliotetta valittu'}
-          </span>
-          <Button variant="sec" type="button" onClick={() => void valitseKuittikansioPolku()}>
-            Valitse kuittikansio
-          </Button>
-          <span className="text-[12px] text-[var(--text-subtle)]">
-            {kuittikansioPolku ?? 'Ei kuittikansiota valittu'}
-          </span>
-          <div className="flex items-center gap-2 text-[12px] text-[var(--text-muted)]">
-            Pankkitili
-            <TiliValitsin
-              tilit={chart}
-              arvo={pankkitili}
-              ariaLabel="Pankkitili"
-              onValitse={valitsePankkitili}
-            />
+        {!alussa && (
+          <div className="flex flex-wrap items-center gap-3 border-b border-[var(--border)] px-[22px] py-4">
+            {tiliotevalinta}
+            {tiliotePolku && <span className={POLKU}>{tiliotePolku}</span>}
+            {kuittivalinta}
+            {kuittikansioPolku && <span className={POLKU}>{kuittikansioPolku}</span>}
+            {pankkitilivalinta}
+            {luvunTila}
           </div>
-          {edistyminen && (
-            <output className="text-[12px] text-[var(--text-subtle)]">
-              {VAIHEEN_NIMI[edistyminen.vaihe]}: {edistyminen.valmiina} / {edistyminen.yhteensa}
-            </output>
-          )}
-          {lukemassa && !edistyminen && (
-            <output className="text-[12px] text-[var(--text-subtle)]">Luetaan…</output>
-          )}
-        </div>
+        )}
 
         {(virhe ?? paivitaAsetukset.virheviesti) && (
           <div className="flex items-baseline gap-3 px-[22px] py-2">
@@ -876,7 +895,26 @@ function TasmaysSisalto(): React.ReactElement {
                 onPeru={() => setSarakejako(null)}
               />
             )}
-            {!sarakejako && rivit.length === 0 && !lukemassa && <Ohje />}
+            {alussa && (
+              <Aloitus
+                tiliote={
+                  <div className="flex flex-col items-end gap-1 puhelin:items-start">
+                    {tiliotevalinta}
+                    {tiliotePolku && <span className={POLKU}>{perusnimi(tiliotePolku)}</span>}
+                  </div>
+                }
+                kuitit={
+                  <div className="flex flex-col items-end gap-1 puhelin:items-start">
+                    {kuittivalinta}
+                    {kuittikansioPolku && (
+                      <span className={POLKU}>{perusnimi(kuittikansioPolku)}</span>
+                    )}
+                  </div>
+                }
+                pankkitili={pankkitilivalinta}
+                tila={luvunTila}
+              />
+            )}
             {!sarakejako &&
               rivit.length > 0 &&
               RYHMAT.map(({ ryhma, otsikko }) => {
@@ -988,6 +1026,7 @@ function TasmaysSisalto(): React.ReactElement {
 
           <section
             aria-label="rivin tiedot"
+            hidden={alussa}
             className="w-[320px] shrink-0 overflow-auto border-l border-[var(--border)] px-[18px] py-4 puhelin:w-full puhelin:overflow-visible puhelin:border-t puhelin:border-l-0 puhelin:px-[22px]"
           >
             {valittuRivi && !sarakejako ? (
@@ -1014,7 +1053,9 @@ function TasmaysSisalto(): React.ReactElement {
           </section>
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-[var(--border)] px-[22px] py-3">
+        <div
+          className={`flex-wrap items-center justify-end gap-3 border-t border-[var(--border)] px-[22px] py-3 ${alussa ? 'hidden' : 'flex'}`}
+        >
           {luotuja !== null && luotuja > 0 && (
             <output className="mr-auto text-[12.5px] text-[var(--positive)]">
               {luotuja === 1

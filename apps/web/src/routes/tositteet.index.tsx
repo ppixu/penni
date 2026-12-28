@@ -1,5 +1,6 @@
 import { useKumppanit, useLaskuluonnokset, useMenot, useTositteet, useTulot } from '@/app/kysely';
 import { LajiteltavaOtsikko } from '@/components/LajiteltavaOtsikko';
+import { Pudotusvalikko } from '@/components/Pudotusvalikko';
 import { TositeSumma } from '@/components/TositeSumma';
 import { TositeTyyppiIkoni } from '@/components/TositeTyyppiIkoni';
 import { TopBar } from '@/components/shell/TopBar';
@@ -117,6 +118,13 @@ const MAKSUTILAT: { arvo: Maksutila; label: string }[] = [
 ];
 
 /** Tulot/Menot-rajauksen tyhjä tila: oma kehotus ja luontilinkki kuten entisillä listoilla. */
+/** Laskut-kohdasta tultaessa otsikko kertoo saman kuin sivupalkki. */
+const OTSIKOT = {
+  kaikki: 'Tositteet',
+  tulot: 'Tulot ja myyntilaskut',
+  menot: 'Menot ja ostolaskut',
+} as const;
+
 const TYHJA_RAHAVIRTA = {
   tulot: { teksti: 'Ei tuloja. Luo ensimmäinen lasku.', linkki: 'Luo lasku' },
   menot: { teksti: 'Ei menoja. Luo ensimmäinen ostolasku.', linkki: 'Luo ostolasku' },
@@ -398,33 +406,31 @@ function Selaus() {
   return (
     <>
       <TopBar
-        otsikko="Tositteet"
+        otsikko={OTSIKOT[laji]}
         toiminnot={
           <>
             {laji === 'tulot' && (
-              <>
-                <Button variant="sec" size="compact" asChild>
-                  <Link to="/toistot">Toistuvat laskut</Link>
-                </Button>
-                <Button variant="sec" size="compact" asChild>
-                  <Link to="/vakioviitteet">Vakioviitteet</Link>
-                </Button>
-                <Button variant="sec" size="compact" asChild>
-                  <Link to="/tuotteet">Tuotteet</Link>
-                </Button>
-              </>
+              <Pudotusvalikko nimi="Laskutus">
+                <Link to="/myyntilaskut/ryhma">Uusi ryhmälasku</Link>
+                <Link to="/toistot">Toistuvat laskut</Link>
+                <Link to="/tuotteet">Tuotteet</Link>
+                <Link to="/vakioviitteet">Vakioviitteet</Link>
+              </Pudotusvalikko>
             )}
-            <Button variant="sec" size="compact" asChild>
-              <Link to="/myyntilaskut/uusi">+ Myyntilasku</Link>
-            </Button>
-            <Button variant="sec" size="compact" asChild>
-              <Link to="/myyntilaskut/ryhma">Uusi ryhmälasku</Link>
-            </Button>
-            <Button variant="sec" size="compact" asChild>
-              <Link to="/ostolaskut/uusi">+ Ostolasku</Link>
-            </Button>
+            {laji === 'menot' && (
+              // Useimmista ostoista on kuitti, ei laskua.
+              <Button variant="sec" size="compact" asChild>
+                <Link to="/tositteet/uusi">+ Uusi tosite</Link>
+              </Button>
+            )}
             <Button size="compact" asChild>
-              <Link to="/tositteet/uusi">+ Uusi tosite</Link>
+              {laji === 'tulot' ? (
+                <Link to="/myyntilaskut/uusi">+ Myyntilasku</Link>
+              ) : laji === 'menot' ? (
+                <Link to="/ostolaskut/uusi">+ Ostolasku</Link>
+              ) : (
+                <Link to="/tositteet/uusi">+ Uusi tosite</Link>
+              )}
             </Button>
           </>
         }

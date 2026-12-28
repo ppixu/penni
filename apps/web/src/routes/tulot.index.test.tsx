@@ -385,6 +385,7 @@ describe('Tulot', () => {
 
     // A:n laskupvm on 2026-01-10 — Alkaen 2026-05-01 pudottaa sen pois; B (2026-06-01) jää.
     // Oletuksena väli on tilikausi; käsin syötetty päivä korvaa sen (ja irrottaa pikavalinnasta).
+    await user.click(within(sivu).getByRole('button', { name: 'Muu aika' }));
     const alkaen = within(sivu).getByLabelText('Alkaen');
     await user.clear(alkaen);
     await user.type(alkaen, '2026-05-01');

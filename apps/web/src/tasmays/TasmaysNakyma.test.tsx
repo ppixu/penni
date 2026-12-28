@@ -1354,7 +1354,7 @@ describe('TasmaysNakyma — tiliotetiedoston pudotus ja CSV-sarakkeet', () => {
     await renderRoute('/tasmays', { seed: SEED });
     expect(
       await screen.findByText(
-        'Pankin tiliote PDF:nä, camt-XML:nä, TITO-tiedostona tai CSV:nä. Jokaisesta tilitapahtumasta tulee työlistalle rivi.',
+        'Lataa kuukauden tiliote verkkopankista. PDF, camt-XML, TITO ja CSV käyvät.',
       ),
     ).toBeInTheDocument();
   });
