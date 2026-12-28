@@ -23,7 +23,7 @@ import {
   tyypinVaihtoSyote,
   useTositeTallennus,
 } from '@/editori/useTositeTallennus';
-import { onLasku, tositeTyyppiLabel, tyypinVoiVaihtaa } from '@/lib/tosite';
+import { onLasku, onLukittu, tositeTyyppiLabel, tyypinVoiVaihtaa } from '@/lib/tosite';
 import { JAETTU_ASETTELU, JAETTU_PAA, LiitePaneeli } from '@/liitteet/LiitePaneeli.js';
 import type { LadattavaLiite } from '@/liitteet/LiitteidenLataus.js';
 import { LiitteidenLataus } from '@/liitteet/LiitteidenLataus.js';
@@ -37,11 +37,11 @@ import {
 } from '@/tallennus/useAutomaattinenTallennus';
 import { useTallentamatonVaroitus } from '@/tallentamaton/useTallentamatonVaroitus';
 import { tositeVertailuun } from '@/tallentamaton/vertailu';
+import { tarkistettaviin } from '@/tarkistettavat/osoite';
 import { lueTositteenTiliote } from '@/tiliote/tiliotetiedot';
 import { EdellinenSeuraava, useTositeNaapurit } from '@/tositteet/EdellinenSeuraava.js';
-import { LISTALTA, onListalta } from '@/tositteet/listanJarjestys.js';
+import { LISTALTA, lueListanJarjestys, onListalta } from '@/tositteet/listanJarjestys.js';
 import {
-  type IsoDate,
   ResourceError,
   type StoredTosite,
   type Tili,
@@ -56,6 +56,7 @@ import {
 import { muotoileEuro, muotoilePvm } from '@penni/euro';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
+import { ListChecks } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
 
 export const Route = createFileRoute('/tositteet/$id')({ component: TositeReitti });
@@ -75,12 +76,6 @@ const RUUDUKKOTYYPIT: ReadonlySet<number> = new Set([
   TositeTyyppi.MUU,
   ...TYYPPIVAIHTOEHDOT.map((t) => t.arvo),
 ]);
-
-/** Osuuko kirjattu tosite lukittuun kauteen (sama sääntö kuin moottorissa). */
-function onLukittu(tosite: StoredTosite, raja: IsoDate | undefined): boolean {
-  if (raja === undefined || raja === '' || tosite.tila < TositeTila.KIRJANPIDOSSA) return false;
-  return tosite.pvm <= raja || tosite.viennit.some((v) => v.pvm <= raja);
-}
 
 /**
  * Miksi tosite näytetään vain luku -muodossa (ei lukittu kausi): kerrotaan todellinen syy, ei
@@ -239,8 +234,9 @@ function TositeNaytto() {
   // Listalta avattu tosite selataan listan järjestyksessä; merkintä kulkee selauksen mukana.
   const listalta = useLocation({ select: (l) => onListalta(l.state) });
   const naapurit = useTositeNaapurit(tosite, listalta);
+  const tarkistus = listalta ? lueListanJarjestys()?.sivu : undefined;
 
-  /** Pehmeä poisto vahvistuksen jälkeen; onnistuessa takaisin tositeluetteloon. */
+  /** Pehmeä poisto vahvistuksen jälkeen; onnistuessa takaisin listalle, jolta tosite avattiin. */
   async function poistaTosite(nimi: string, tallennus?: TallennuksenPysaytys) {
     if (!window.confirm(`Poistetaanko tosite ${nimi}? Poisto kirjataan tositelokiin.`)) return;
     setToimintoVirhe(null);
@@ -260,7 +256,10 @@ function TositeNaytto() {
         qc.invalidateQueries({ queryKey: ['budjettivertailu'] }),
       ]);
       // Poisto on jo vahvistettu: keskeneräiset muokkaukset poistetulle tositteelle eivät estä.
-      await navigate({ to: '/tositteet', ignoreBlocker: true });
+      await navigate({
+        ...(tarkistus ? tarkistettaviin(tarkistus) : { to: '/tositteet' }),
+        ignoreBlocker: true,
+      });
     } catch (e) {
       tallennus?.jatka();
       setToimintoVirhe(poistoVirhe(e));
@@ -350,6 +349,16 @@ function TositeNaytto() {
 
   const toiminnot = (tallennus?: TallennuksenPysaytys) => (
     <>
+      {tarkistus ? (
+        <Link
+          {...tarkistettaviin(tarkistus)}
+          aria-label="Tarkistettavat, takaisin listalle"
+          className={buttonVariants({ variant: 'sec', size: 'compact' })}
+        >
+          <ListChecks className="size-4" aria-hidden />
+          Tarkistettavat
+        </Link>
+      ) : null}
       <EdellinenSeuraava
         naapurit={naapurit}
         onSiirry={(seuraavaId) =>

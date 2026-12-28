@@ -32,6 +32,42 @@ export function lueTavut(tiedosto: File): Promise<Uint8Array> {
 }
 
 /**
+ * Lukee valitut tai pudotetut tiedostot ja antaa ne yksi kerrallaan tallennettavaksi. Yhden virhe
+ * ei estä muita. Palauttaa virheviestin tai null.
+ */
+export async function lataaTiedostot(
+  tiedostot: readonly File[],
+  onLataa: (l: LadattavaLiite) => Promise<void>,
+): Promise<string | null> {
+  const virheet: string[] = [];
+  for (const tiedosto of tiedostot) {
+    if (tiedosto.size > LIITE_MAX_TAVUT) {
+      virheet.push(
+        tiedostot.length > 1
+          ? `${tiedosto.name}: liite on liian suuri (yli 10 Mt).`
+          : 'Liite on liian suuri (yli 10 Mt).',
+      );
+      continue;
+    }
+    try {
+      const data = await lueTavut(tiedosto);
+      await onLataa({
+        nimi: tiedosto.name,
+        tyyppi: tiedosto.type || 'application/octet-stream',
+        data,
+      });
+    } catch {
+      virheet.push(
+        tiedostot.length > 1
+          ? `${tiedosto.name}: liitteen tallennus epäonnistui.`
+          : 'Liitteen tallennus epäonnistui.',
+      );
+    }
+  }
+  return virheet.length > 0 ? virheet.join(' ') : null;
+}
+
+/**
  * Tositteen liitteiden lisäys pudotusalueena (yhteinen Pudotusalue-komponentti). Lista
  * liitteistä avaus- ja poistopainikkeineen on Liitelistassa — liitteet näytetään kerran.
  */
@@ -47,32 +83,7 @@ export function LiitteidenLataus({
 
   async function valitut(tiedostot: File[]) {
     setVirhe(null);
-    const virheet: string[] = [];
-    for (const tiedosto of tiedostot) {
-      if (tiedosto.size > LIITE_MAX_TAVUT) {
-        virheet.push(
-          tiedostot.length > 1
-            ? `${tiedosto.name}: liite on liian suuri (yli 10 Mt).`
-            : 'Liite on liian suuri (yli 10 Mt).',
-        );
-        continue;
-      }
-      try {
-        const data = await lueTavut(tiedosto);
-        await onLataa({
-          nimi: tiedosto.name,
-          tyyppi: tiedosto.type || 'application/octet-stream',
-          data,
-        });
-      } catch {
-        virheet.push(
-          tiedostot.length > 1
-            ? `${tiedosto.name}: liitteen tallennus epäonnistui.`
-            : 'Liitteen tallennus epäonnistui.',
-        );
-      }
-    }
-    if (virheet.length > 0) setVirhe(virheet.join(' '));
+    setVirhe(await lataaTiedostot(tiedostot, onLataa));
   }
 
   return (
