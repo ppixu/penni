@@ -153,7 +153,7 @@ export const KOMENNOT: Record<string, Komento> = {
   },
   liite: {
     tyokalu: 'liite_lisays',
-    kaytto: 'penni liite <tositeId> <tiedosto.pdf|.jpg|.png> [--nimi <nimi>]',
+    kaytto: 'penni liite <tositeId> <tiedosto.pdf|.jpg|.png|.eml> [--nimi <nimi>]',
     optiot: { nimi: { type: 'string' } },
     syote: async (v, pos) => {
       const polku = pos[1];

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { luoTestiPdf } from '@penni/luku/testi';
+import { luoEml } from '@penni/sahkoposti/testi';
 import { createSqliteStorage } from '@penni/storage-sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { suorita } from './suorita.js';
@@ -96,6 +97,47 @@ describe('tiliote', () => {
     } finally {
       storage.close();
     }
+  });
+
+  it('--kuitit takes the PDFs out of saved emails and attaches the right one', async () => {
+    const kuitit = mkdtempSync(join(hakemisto, 'eml-'));
+    const viesti = (rivit: string[]) =>
+      luoEml({
+        liitteet: [{ nimi: 'invoice.pdf', tyyppi: 'application/pdf', data: luoTestiPdf(rivit) }],
+      });
+    // two senders, same attachment name; only the second one matches the statement row
+    writeFileSync(
+      join(kuitit, '1.eml'),
+      viesti(['Kuvapankki Lumo Oy', 'Päivämäärä 3.02.2026', 'Yhteensä 77,00 EUR']),
+    );
+    const oikea = ['Pilvipalvelu Oy', 'Päivämäärä 15.02.2026', 'Yhteensä 20,00 EUR'];
+    writeFileSync(join(kuitit, '2.eml'), viesti(oikea));
+    writeFileSync(join(kuitit, '3.eml'), luoEml({ html: '<p>Kiitos</p>' }));
+    writeFileSync(join(kuitit, '4.eml'), viesti(HELMIKUU)); // a statement is not a receipt
+
+    const { out, io: streams } = io();
+    const koodi = await suorita(
+      ['--kirja', kirja, 'tiliote', pdf, '--json', '--luonnokset', '--kuitit', kuitit],
+      streams,
+    );
+    expect(koodi).toBe(0);
+    const tulos = JSON.parse(out.join(''));
+    expect(tulos.rivit[1]).toMatchObject({
+      kuitti: { nimi: 'invoice (2).pdf', tasmays: 'summa' },
+      kuittiLiitetty: true,
+    });
+    expect(tulos.kuititIlmanTapahtumaa).toMatchObject([
+      { nimi: 'invoice.pdf', syy: 'eiTapahtumaa' },
+      { nimi: '3.eml', syy: 'Viestissä ei ole PDF- tai kuvaliitettä. Tulosta viesti PDF:ksi.' },
+    ]);
+    const lista = io();
+    await suorita(
+      ['--kirja', kirja, 'liitteet', String(tulos.rivit[1].luonnos), '--json'],
+      lista.io,
+    );
+    expect(JSON.parse(lista.out.join('')).liitteet).toMatchObject([
+      { nimi: 'invoice (2).pdf', tyyppi: 'application/pdf', koko: luoTestiPdf(oikea).length },
+    ]);
   });
 
   it('--rivit picks and corrects rows, --kuitit attaches receipts, --tallenna-tiliote stores the file', async () => {

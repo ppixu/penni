@@ -61,10 +61,12 @@ function tiedostoTyokalu<S extends z.ZodType>(m: {
 
 const TIEDOSTOTYOKALUT: Record<string, TiedostoTyokalu> = {
   liite_lisays: tiedostoTyokalu({
-    lisakuvaus: 'Tässä palvelimessa anna tiedoston polku (polku) sisällön ja tyypin sijaan.',
+    lisakuvaus:
+      'Tässä palvelimessa anna tiedoston polku (polku) sisällön ja tyypin sijaan. ' +
+      'Sähköpostiviestistä (.eml) liitetään sen ainoa PDF- tai kuvaliite.',
     syote: z.object({
       tosite: z.number().int(),
-      polku: z.string().min(1).describe('Liitettävän PDF-, JPEG- tai PNG-tiedoston polku'),
+      polku: z.string().min(1).describe('Liitettävän PDF-, JPEG-, PNG- tai .eml-tiedoston polku'),
       nimi: z.string().min(1).optional().describe('Liitteen nimi; oletus tiedoston nimi'),
     }),
     rakenna: async (s, polku) => liiteSyote(s.tosite, await polku(s.polku), s.nimi),
@@ -76,7 +78,11 @@ const TIEDOSTOTYOKALUT: Record<string, TiedostoTyokalu> = {
     syote: z.object({
       polku: z.string().min(1).describe('Tiliote: PDF, camt.053/054 XML, TITO tai pankin CSV'),
       tili: z.number().int().optional(),
-      kuittikansio: z.string().min(1).optional().describe('Kansio, jossa kuitit ovat'),
+      kuittikansio: z
+        .string()
+        .min(1)
+        .optional()
+        .describe('Kansio, jossa kuitit ovat (PDF, JPEG, PNG tai sähköposti .eml)'),
       luonnokset: z.boolean().optional(),
       rivit: z.array(rivivalintaSchema).min(1).optional(),
       tallennaTiliote: z.boolean().optional(),
