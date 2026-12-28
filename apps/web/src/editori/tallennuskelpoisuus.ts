@@ -1,7 +1,9 @@
 import {
   type Tili,
+  type TilioteTiedot,
   type Tosite,
   TositeTila,
+  TositeTyyppi,
   type ValidationContext,
   type VirheKoodi,
   tarkasta,
@@ -26,6 +28,32 @@ export const SYYT: Record<VirheKoodi, string> = {
   ERA_ILMAN_ERITTELYA: 'erä tilille, jota ei eritellä',
 };
 const MUODOSTUS_EI_ONNISTU = 'alv-vientejä ei voi muodostaa';
+
+/**
+ * Mitä tositteelta puuttuu, jotta siinä on jotain kirjattavaa; null = ei mitään. Moottori ei
+ * huomaa tätä (tyhjä tosite täsmää), koska tiliotteet, tuodut tositteet ja järjestelmän omat
+ * laskelmat voivat olla viennittömiä. Kitsas kysyy ennen viennittömän tositteen tallentamista
+ * (kirjauswg.cpp:291-296). Muistio kelpaa ilman vientejä, kun siinä on selite tai liite, ja
+ * tiliote, kun siinä on tiliotteen tiedot.
+ */
+export function puuttuvaSisalto({
+  tyyppi,
+  onVienteja,
+  otsikko,
+  liitteita,
+  tiliote,
+}: {
+  tyyppi: number;
+  onVienteja: boolean;
+  otsikko: string | undefined;
+  liitteita: number;
+  tiliote: TilioteTiedot | undefined;
+}): 'vienti' | 'muistio' | 'tiliote' | null {
+  if (onVienteja) return null;
+  if (tyyppi === TositeTyyppi.MUISTIO) return otsikko?.trim() || liitteita > 0 ? null : 'muistio';
+  if (tyyppi === TositeTyyppi.TILIOTE) return tiliote ? null : 'tiliote';
+  return 'vienti';
+}
 
 /** Sama TositeSyote kuin tallennuspolulla, tarkastettavaksi annetulla tilalla. */
 function tarkastettava(

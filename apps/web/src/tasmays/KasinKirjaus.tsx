@@ -149,6 +149,7 @@ export function KasinKirjaus({
             Takaisin täsmäytykseen
           </Button>
         }
+        liitteita={liitteet.odottavat.length}
         sivupaneeli={
           <LiitePaneeli
             liitteet={liitteet.odottavat}

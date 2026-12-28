@@ -1,5 +1,5 @@
 import { nurinpain } from '@/editori/nurinpain';
-import { SYYT } from '@/editori/tallennuskelpoisuus';
+import { SYYT, puuttuvaSisalto } from '@/editori/tallennuskelpoisuus';
 import { tositteenSumma } from '@/lib/tosite';
 import {
   AlvKoodi,
@@ -74,12 +74,26 @@ function kirjausviennit(t: ListattuTosite, tilit: ArvioKonteksti['tilit']): Tosi
   return t.viennit.filter((v) => !onAlvVienti(v) && !onRahatili(tilit.get(v.tili)));
 }
 
+const PUUTTEET = {
+  vienti: 'Tili ja summa puuttuvat',
+  muistio: 'Selite puuttuu',
+  tiliote: 'Tiliotteen tiedot puuttuvat',
+};
+
+const onSummia = (t: ListattuTosite) => t.viennit.some((v) => v.debet !== 0 || v.kredit !== 0);
+
 /** Puuttuva sisältö, jota moottori ei huomaa (tyhjä tosite täsmää) tai nimeää epäselvästi. */
 function sisallonPuute(t: ListattuTosite, k: ArvioKonteksti): string | null {
-  const summa = t.viennit.some((v) => v.debet !== 0 || v.kredit !== 0);
-  if (t.tyyppi === TositeTyyppi.TILIOTE)
-    return summa || t.tiliote ? null : 'Tiliotteen tiedot puuttuvat';
-  if (!summa) return 'Tili ja summa puuttuvat';
+  // Sama sääntö kuin tositteen Kirjaa-painikkeella.
+  const puute = puuttuvaSisalto({
+    tyyppi: t.tyyppi,
+    onVienteja: onSummia(t),
+    otsikko: t.otsikko,
+    liitteita: t.liitteita,
+    tiliote: t.tiliote,
+  });
+  if (puute) return PUUTTEET[puute];
+  if (t.tyyppi === TositeTyyppi.TILIOTE) return null;
   const tasmaa = t.viennit.reduce((s, v) => s + v.debet - v.kredit, 0) === 0;
   return !tasmaa && kirjausviennit(t, k.tilit).length === 0 ? 'Tili puuttuu' : null;
 }
@@ -101,6 +115,7 @@ export function arvioiLuonnos(t: ListattuTosite, k: ArvioKonteksti): Arvio {
   if (nurinpain(t.viennit, k.ctx.chart, t.tyyppi).length > 0)
     syyt.push('Debet ja kredit näyttävät olevan väärin päin');
   if (t.tyyppi === TositeTyyppi.PALKKA) syyt.push('Palkka: tarkista summat');
+  if (t.tyyppi === TositeTyyppi.MUISTIO && !onSummia(t)) syyt.push('Muistio ilman summia');
   if (kuittiPuuttuu(t, k.tilit)) syyt.push('Kuitti puuttuu');
   return syyt.length > 0 ? { tila: 'katso', syyt } : { tila: 'valmis' };
 }
