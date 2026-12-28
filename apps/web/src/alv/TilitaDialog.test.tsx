@@ -187,6 +187,7 @@ describe('TilitaDialog', () => {
             await c.luoTosite({
               pvm,
               tyyppi: TositeTyyppi.MUISTIO,
+              sarja: '',
               tila: TositeTila.LUONNOS,
               viennit: [],
             });
