@@ -665,7 +665,7 @@ export function useTallennaRyhmalasku() {
   return { tallenna, virheviesti, tallentaa: mutaatio.isPending };
 }
 
-/** Kirjaa suoritus laskun erälle. Invalidoi laskulistan, tositteet ja saldot. */
+/** Kirjaa maksu laskun erälle. Invalidoi laskulistan, tositteet ja saldot. */
 /** Laskuluonnokset (tila 50–99: myyntilasku ja maksumuistutus) Tulot-näkymän Lähtevät-välilehteen. */
 export function useLaskuluonnokset(enabled = true) {
   const client = useKpClient();

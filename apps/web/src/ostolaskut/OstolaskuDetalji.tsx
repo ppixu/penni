@@ -96,7 +96,7 @@ export function OstolaskuDetalji({ id }: { id: number }) {
               Hyvitä
             </Button>
             <Button type="button" disabled={rivi.avoin <= 0} onClick={() => setMaksuAuki(true)}>
-              Kirjaa suoritus
+              Kirjaa maksu
             </Button>
           </>
         }
