@@ -22,18 +22,15 @@ test('paikallinen kirjanpito säilyy sivun uudelleenlatauksessa', async ({ page 
   await page.getByLabel('Yritysmuoto').selectOption('oy');
   await page.getByRole('button', { name: 'Seuraava' }).click();
 
-  // 2. Vaihe 2: tilikartta (yritys esivalittuna) → seuraava.
-  await page.getByRole('button', { name: 'Seuraava' }).click();
-
-  // 3. Vaihe 3: tilikausi (oletukset kelvollisia) → luo kirjanpito (kirjoittaa OPFS-kantaan).
+  // 2. Viimeinen vaihe: oletukset kelpaavat → luo kirjanpito (kirjoittaa OPFS-kantaan).
   await page.getByRole('button', { name: 'Luo kirjanpito' }).click();
 
-  // 4. Uusi kirjanpito on aktiivinen: nimi näkyy sivupalkissa ENNEN reloadia.
+  // 3. Uusi kirjanpito on aktiivinen: nimi näkyy sivupalkissa ENNEN reloadia.
   await expect(page.getByText(nimi).first()).toBeVisible();
 
-  // 5. Lataa sivu uudelleen — OPFS-kannan pitäisi säilyttää kirjanpito.
+  // 4. Lataa sivu uudelleen — OPFS-kannan pitäisi säilyttää kirjanpito.
   await page.reload();
 
-  // 6. Nimi on yhä näkyvissä reloadin jälkeen (= OPFS-pysyvyys toimii, siemennys ohitettiin).
+  // 5. Nimi on yhä näkyvissä reloadin jälkeen (= OPFS-pysyvyys toimii, siemennys ohitettiin).
   await expect(page.getByText(nimi).first()).toBeVisible();
 });
