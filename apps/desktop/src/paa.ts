@@ -255,6 +255,7 @@ function rekisteroiKasittelijat(): void {
       ? [process.execPath]
       : [process.execPath, join(import.meta.dirname, 'kaynnistys.js')],
     mas: process.mas === true,
+    claudeAsetukset: join(app.getPath('appData'), 'Claude', 'claude_desktop_config.json'),
   });
 }
 

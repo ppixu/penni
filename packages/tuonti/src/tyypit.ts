@@ -233,11 +233,27 @@ export interface TekoalyTiedot {
   este: 'appstore' | 'sijainti' | null;
 }
 
+/** Sivun valinnat Claude Desktop -yhteydelle. Komento ja kirja tulevat pääprosessista. */
+export interface ClaudeValinnat {
+  /** `valitseTekoalynKansio`n palauttama polku; muut hylätään. */
+  kansio: string | null;
+  vainLuku: boolean;
+  palkat: boolean;
+}
+
+/**
+ * `eiClaudea` = Clauden asetuskansiota ei ole, `lukukelvoton` = asetustiedostoa ei voitu tulkita.
+ * Kummassakaan, kuten ei `peruttu`-tuloksessa, mitään ei ole muutettu.
+ */
+export type ClaudeTulos = 'lisatty' | 'peruttu' | 'eiClaudea' | 'lukukelvoton';
+
 /** Oman tekoälyn yhdistäminen (MCP) työpöydällä. */
 export interface TekoalySilta {
   tekoalyTiedot(): Promise<TekoalyTiedot>;
   /** Kansiovalitsin; null, jos käyttäjä perui. */
   valitseTekoalynKansio(): Promise<string | null>;
+  /** Lisää Pennin Claude Desktopin asetuksiin, kun käyttäjä on vahvistanut sen ikkunassa. */
+  yhdistaClaude(valinnat: ClaudeValinnat): Promise<ClaudeTulos>;
 }
 
 /** What the preview screen shows before the user commits to importing. */

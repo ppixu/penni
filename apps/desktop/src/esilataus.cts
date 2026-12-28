@@ -85,6 +85,7 @@ const silta: TuontiSilta &
   tallennaSuodatin: (nakyma, arvo) => ipcRenderer.invoke('suodattimet:tallenna', nakyma, arvo),
   tekoalyTiedot: () => ipcRenderer.invoke('tekoaly:tiedot'),
   valitseTekoalynKansio: () => ipcRenderer.invoke('tekoaly:valitseKansio'),
+  yhdistaClaude: (valinnat) => ipcRenderer.invoke('tekoaly:yhdistaClaude', valinnat),
 };
 
 contextBridge.exposeInMainWorld('penni', silta);
