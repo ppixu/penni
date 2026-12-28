@@ -237,7 +237,10 @@ export function RahavirtaTaulu({
       header: () => <span className="sr-only">Kuitti ja alkuperä</span>,
       cell: ({ row }) => (
         <span className="inline-flex items-center gap-2">
-          <LiiteMerkki liitteita={row.original.liitteita} />
+          <LiiteMerkki
+            liitteita={row.original.liitteita}
+            odottaaKuittia={row.original.kuittiPuuttuu === true}
+          />
           <AlkuperaLippu alkupera={row.original.alkupera} />
         </span>
       ),

@@ -260,6 +260,7 @@ export const WireRahavirtaRiviSchema = z
     summa: Raha,
     avoin: Raha,
     liitteita: z.number().optional(),
+    kuittiPuuttuu: z.literal(true).optional(),
     alkupera: z.enum(['kotimaa', 'eu', 'muu']).optional(),
     otsikko: z.string().optional(),
     kumppani: z.number().optional(),

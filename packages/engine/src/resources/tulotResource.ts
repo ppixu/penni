@@ -2,6 +2,7 @@ import { type Cents, Euro } from '@penni/euro';
 import { Luonne, type LuonneArvo, onko } from '../accounts/luonne.js';
 import { type Alkupera, tositteenAlkupera } from '../alv/alkupera.js';
 import { Maksutapa, TositeTyyppi, VientiTyyppi, onKirjanpidossa } from '../vouchers/enums.js';
+import { odottaaKuittia } from '../vouchers/odottaaKuittia.js';
 import type { IsoDate, TositeVienti } from '../vouchers/types.js';
 import { ENNAKKO_ALV_LYKATTY } from './maksuperusteinenTunnistus.js';
 import { eranVienti, muistutuksenSumma, muistutustenMaarat } from './myyntilaskuResource.js';
@@ -37,6 +38,8 @@ export interface RahavirtaRivi {
   summa: Cents; // netto + alv (gross)
   avoin: Cents; // 0 when the voucher carries no era
   liitteita: number; // attachment count (0 = no receipt)
+  /** Ostolta puuttuu kuitti: odottaaKuittia eikä liitteitä. Puuttuu, kun kuittia ei odoteta. */
+  kuittiPuuttuu?: true;
   alkupera?: Alkupera; // kotimaa / EU / EU:n ulkopuoli (tositteenAlkupera); absent when unknown
   otsikko?: string;
   kumppani?: number;
@@ -131,6 +134,7 @@ async function listaa(
   ]);
   const tositteet = listat.flat();
   const chart = await storage.getChart();
+  const tilit = new Map(chart.map((t) => [t.numero, t]));
   const luonteet = new Map<number, LuonneArvo>(chart.map((t) => [t.numero, t.luonne]));
   const eraMap = await storage.queryErat(
     suodatin.saldopvm !== undefined ? { saldopvm: suodatin.saldopvm } : {},
@@ -230,6 +234,7 @@ async function listaa(
       avoin,
       liitteita: liitteita.get(t.id) ?? 0,
     };
+    if (rivi.liitteita === 0 && odottaaKuittia(t, tilit)) rivi.kuittiPuuttuu = true;
     if (t.otsikko !== undefined) rivi.otsikko = t.otsikko;
     if (t.erapvm !== undefined) rivi.erapvm = t.erapvm;
     if (era != null) rivi.era = era;

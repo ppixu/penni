@@ -859,3 +859,34 @@ describe('listaaTulot — maksumuistutukset', () => {
     expect(lista[0]?.muistutettu).toBeUndefined();
   });
 });
+
+describe('kuittiPuuttuu', () => {
+  it('merkitään ostolle ilman liitettä, ei liitteelliselle eikä myynnille', async () => {
+    const storage = seed();
+    const osto = {
+      pvm: '2026-03-03',
+      tyyppi: TositeTyyppi.MENO,
+      tila: TositeTila.KIRJANPIDOSSA,
+      tunniste: 0,
+      sarja: '',
+      otsikko: 'Osto',
+      viennit: [
+        { ...myynti.viennit[0], tili: 4000, debet: c(500), pvm: '2026-03-03' },
+        { ...myynti.viennit[0], tili: 1910, debet: c(0), kredit: c(500), pvm: '2026-03-03' },
+      ] as typeof myynti.viennit,
+    };
+    await storage.saveTosite(osto, env);
+    const kuitillinen = await storage.saveTosite(osto, env);
+    await storage.saveLiite({
+      tosite: kuitillinen.id,
+      nimi: 'kuitti.pdf',
+      tyyppi: 'application/pdf',
+      luotu: '2026-03-03T00:00:00.000Z',
+      data: new Uint8Array([1]),
+    });
+    await storage.saveTosite(myynti, env);
+
+    expect((await listaaMenot(storage, {})).map((r) => r.kuittiPuuttuu)).toEqual([true, undefined]);
+    expect((await listaaTulot(storage, {})).map((r) => r.kuittiPuuttuu)).toEqual([undefined]);
+  });
+});

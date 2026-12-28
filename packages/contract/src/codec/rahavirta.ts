@@ -15,6 +15,8 @@ export interface WireRahavirtaRivi {
   avoin: string | number;
   /** Liitteiden lukumäärä; puuttuva (vanhempi palvelin) tulkitaan nollaksi. */
   liitteita?: number;
+  /** Vanhempi palvelin ei lähetä tätä: silloin puutteesta ei varoiteta. */
+  kuittiPuuttuu?: true;
   alkupera?: Alkupera;
   otsikko?: string;
   kumppani?: number;
@@ -43,6 +45,7 @@ export function encodeRahavirtaRivi(r: RahavirtaRivi): WireRahavirtaRivi {
     avoin: centsToWire(r.avoin),
     liitteita: r.liitteita,
   };
+  if (r.kuittiPuuttuu !== undefined) w.kuittiPuuttuu = r.kuittiPuuttuu;
   if (r.otsikko !== undefined) w.otsikko = r.otsikko;
   if (r.kumppani !== undefined) w.kumppani = r.kumppani;
   if (r.kumppaniNimi !== undefined) w.kumppaniNimi = r.kumppaniNimi;
@@ -71,6 +74,7 @@ export function decodeRahavirtaRivi(w: WireRahavirtaRivi): RahavirtaRivi {
     avoin: wireToCents(w.avoin),
     liitteita: w.liitteita != null ? Number(w.liitteita) : 0,
   };
+  if (w.kuittiPuuttuu === true) r.kuittiPuuttuu = true;
   if (w.otsikko !== undefined) r.otsikko = w.otsikko;
   if (w.kumppani !== undefined) r.kumppani = w.kumppani;
   if (w.kumppaniNimi !== undefined) r.kumppaniNimi = w.kumppaniNimi;

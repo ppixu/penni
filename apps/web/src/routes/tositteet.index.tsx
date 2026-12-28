@@ -1,4 +1,11 @@
-import { useKumppanit, useLaskuluonnokset, useMenot, useTositteet, useTulot } from '@/app/kysely';
+import {
+  useKumppanit,
+  useLaskuluonnokset,
+  useMenot,
+  useTilitNumeroittain,
+  useTositteet,
+  useTulot,
+} from '@/app/kysely';
 import { LajiteltavaOtsikko } from '@/components/LajiteltavaOtsikko';
 import { TositeSumma } from '@/components/TositeSumma';
 import { TositeTyyppiIkoni } from '@/components/TositeTyyppiIkoni';
@@ -42,6 +49,8 @@ import {
   type ListattuTosite,
   type RahavirtaRivi,
   type RahavirtaSuodatin,
+  type Tili,
+  odottaaKuittia,
   tositteenKumppani,
 } from '@penni/engine';
 import { type Cents, Euro, muotoileEuro, muotoilePvm } from '@penni/euro';
@@ -122,7 +131,7 @@ const TYHJA_RAHAVIRTA = {
   menot: { teksti: 'Ei menoja. Luo ensimmäinen ostolasku.', linkki: 'Luo ostolasku' },
 } as const;
 
-const sarakkeet: ColumnDef<ListattuTosite>[] = [
+const luoSarakkeet = (tilit: ReadonlyMap<number, Tili>): ColumnDef<ListattuTosite>[] => [
   { id: 'pvm', header: 'Pvm', accessorFn: (t) => muotoilePvm(t.pvm) },
   {
     id: 'tyyppi',
@@ -153,7 +162,10 @@ const sarakkeet: ColumnDef<ListattuTosite>[] = [
     header: () => <span className="sr-only">Kuitti ja alkuperä</span>,
     cell: ({ row }) => (
       <span className="inline-flex items-center gap-2">
-        <LiiteMerkki liitteita={row.original.liitteita} />
+        <LiiteMerkki
+          liitteita={row.original.liitteita}
+          odottaaKuittia={odottaaKuittia(row.original, tilit)}
+        />
         <AlkuperaLippu alkupera={row.original.alkupera} />
       </span>
     ),
@@ -370,6 +382,8 @@ function Selaus() {
     );
   }, [luonnokset, hakusana, kumppani]);
 
+  const tilit = useTilitNumeroittain();
+  const sarakkeet = useMemo(() => luoSarakkeet(tilit), [tilit]);
   const table = useReactTable({
     data: naytettavat,
     columns: sarakkeet,
