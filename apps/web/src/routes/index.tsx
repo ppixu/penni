@@ -12,11 +12,11 @@ import { TuloslaskelmaKortti } from '@/kojelauta/TuloslaskelmaKortti';
 import { TulosvirtaKaavio } from '@/kojelauta/TulosvirtaKaavio';
 import { type Huomio, kojelaudanHuomiot } from '@/kojelauta/huomiot';
 import { tulosjako } from '@/kojelauta/tulosjako';
-import { tositeTyyppiLabel } from '@/lib/tosite';
+import { onLukittu, tositeTyyppiLabel } from '@/lib/tosite';
 import { cn } from '@/lib/utils';
+import { usePuuttuvatKuitit } from '@/tarkistettavat/useTarkistettavat';
 import { useValittuTilikausi } from '@/tilikausi/valittuTilikausi';
 import { paikallinenTanaan } from '@/tositteet/pikavalinnat';
-import { lueTositeSuodattimet, tallennaTositeSuodattimet } from '@/tositteet/suodattimet';
 import { onkoTyopoyta } from '@/tuonti/silta';
 import { Luonne, TositeTyyppi, lataaKartta, nimi, onko, tiliTyypilla } from '@penni/engine';
 import { type Cents, muotoileEuro, muotoilePvm } from '@penni/euro';
@@ -68,6 +68,7 @@ function Kojelauta() {
   );
   const { data: luonnokset } = useTositteet({ bucket: 'luonnos', ...kaudelta }, init !== undefined);
   const { data: alvIlmoitukset } = useTositteet({ tyyppi: TositeTyyppi.ALVLASKELMA });
+  const { rivit: kuitittomat } = usePuuttuvatKuitit(kausi);
 
   const chart = useMemo(() => (init ? lataaKartta(init.tilit) : []), [init]);
   const summa = (mask: number): Cents =>
@@ -118,10 +119,12 @@ function Kojelauta() {
       kausiKk: verokausiHistoria(init.asetukset),
       alvIlmoitettuAsti: viimeisinIlmoitettu(init.asetukset.AlvIlmoitettu, alvIlmoitukset),
       luonnoksia: luonnokset.length,
+      puuttuviaKuitteja: kuitittomat.filter((t) => !onLukittu(t, init.asetukset.TilitPaatetty))
+        .length,
       vastaavaa,
       vastattavaa,
     });
-  }, [init, saldot, luonnokset, alvIlmoitukset, kaudet, tanaan]);
+  }, [init, saldot, luonnokset, kuitittomat, alvIlmoitukset, kaudet, tanaan]);
 
   const recent = [...(tositteet ?? [])]
     .sort((a, b) => (a.pvm < b.pvm ? 1 : a.pvm > b.pvm ? -1 : b.id - a.id))
@@ -298,12 +301,7 @@ function HuomioKortti({ huomio }: { huomio: Huomio }) {
       </div>
       <Link
         to={huomio.linkki.to}
-        // Luonnokset avautuvat tositelistan Luonnokset-välilehdelle (muistettu valinta).
-        onClick={
-          huomio.avain === 'luonnokset'
-            ? () => tallennaTositeSuodattimet({ ...lueTositeSuodattimet(), bucket: 'luonnos' })
-            : undefined
-        }
+        search={huomio.linkki.search ?? {}}
         className="shrink-0 self-center text-[12.5px] font-medium text-[var(--accent)] hover:underline"
       >
         {huomio.linkki.label}

@@ -6,11 +6,6 @@ import { Button } from '@/components/ui/button';
 import { TiliValitsin } from '@/editori/TiliValitsin';
 import type { LadattavaLiite } from '@/liitteet/LiitteidenLataus';
 import {
-  OLETUSSUODATTIMET,
-  lueTositeSuodattimet,
-  tallennaTositeSuodattimet,
-} from '@/tositteet/suodattimet';
-import {
   CSV_SARAKKEET_ASETUS,
   type CsvEsikatselu,
   type CsvSarakkeet as CsvSarakejako,
@@ -165,7 +160,7 @@ function Ohje(): React.ReactElement {
     ],
     [
       'Luo luonnokset',
-      'Rivit, joilla on tili, on valittu valmiiksi, omistajan siirtoja lukuun ottamatta; poista valinta niiltä, joista et halua vielä luonnosta. Valituista luodaan kerralla luonnokset kuitteineen. Ne näkyvät raporteissa vasta, kun kirjaat ne Tositteet-sivulla.',
+      'Rivit, joilla on tili, on valittu valmiiksi, omistajan siirtoja lukuun ottamatta; poista valinta niiltä, joista et halua vielä luonnosta. Valituista luodaan kerralla luonnokset kuitteineen. Ne näkyvät raporteissa vasta, kun kirjaat ne Tarkistettavat-sivulla.',
     ],
   ];
   return (
@@ -1021,15 +1016,7 @@ function TasmaysSisalto(): React.ReactElement {
                 ? '1 luonnos luotu. Se näkyy raporteissa vasta kirjattuna.'
                 : `${luotuja} luonnosta luotu. Ne näkyvät raporteissa vasta kirjattuina.`}{' '}
               <Link
-                to="/tositteet"
-                // Luonnokset-välilehti ilman muita rajauksia, jotta juuri luodut näkyvät.
-                onClick={() =>
-                  tallennaTositeSuodattimet({
-                    ...lueTositeSuodattimet(),
-                    ...OLETUSSUODATTIMET,
-                    bucket: 'luonnos',
-                  })
-                }
+                to="/tarkistettavat"
                 className="font-medium text-[var(--accent)] hover:underline"
               >
                 Näytä luonnokset
