@@ -27,6 +27,23 @@ describe('pdfTekstiLukija', () => {
     const polku = join(kansio, 'tyhja.pdf');
     writeFileSync(polku, luoTestiPdf([]));
     const tulos = await pdfTekstiLukija().lue(polku);
-    expect(tulos).toEqual({ ok: false, virhe: expect.stringContaining('tekstikerrosta') });
+    expect(tulos).toEqual({
+      ok: false,
+      virhe: expect.stringContaining('tekstikerrosta'),
+      kuva: true,
+    });
+  });
+
+  it('tunnistaa valokuvan mallilla luettavaksi ja HEIC-kuvan lukukelvottomaksi', async () => {
+    const lue = (...alku: number[]) =>
+      pdfTekstiLukija().lue('/ei/levylla', new Uint8Array([...alku, ...Array(50).fill(7)]));
+    const kuva = { ok: false, kuva: true, virhe: expect.stringContaining('tekstikerrosta') };
+    expect(await lue(0xff, 0xd8, 0xff, 0xe0)).toEqual(kuva);
+    expect(await lue(0x89, 0x50, 0x4e, 0x47)).toEqual(kuva);
+    const heic = [0, 0, 0, 24, ...new TextEncoder().encode('ftypheic')];
+    expect(await lue(...heic)).toEqual({
+      ok: false,
+      virhe: 'HEIC-kuvaa ei voi lukea. Tallenna se JPG-kuvana.',
+    });
   });
 });

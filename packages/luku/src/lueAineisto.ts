@@ -55,7 +55,7 @@ export async function lueAineisto(
     kirjaaVirhe(tiedosto, async () => {
       const tulos = await lukija.lue(tiedosto, sisalto);
       if (tulos.ok) kuitit.push({ tiedosto, kuitti: tulos.kuitti });
-      else lukematta.push({ tiedosto, syy: tulos.virhe });
+      else lukematta.push({ tiedosto, syy: tulos.virhe, ...(tulos.kuva ? { kuva: true } : {}) });
     });
   const lueViestinKuitit = (tiedosto: string) =>
     kirjaaVirhe(tiedosto, async () => {

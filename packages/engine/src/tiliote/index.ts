@@ -7,6 +7,7 @@ export * from './poimiTiliotteet.js';
 export * from './ehdotaKirjaus.js';
 export * from './alvVelanMaksu.js';
 export * from './tyolista.js';
+export * from './taydennaTyolista.js';
 export * from './tasmaysSaannot.js';
 export * from './riviTositteeksi.js';
 export * from './muodostaTyolista.js';
