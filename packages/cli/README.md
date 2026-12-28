@@ -21,7 +21,9 @@ penni --kirja kirja.penni perustiedot
 
 ## MCP server
 
-`penni mcp` serves the same tools over the Model Context Protocol (stdio), for Claude Desktop,
+`penni mcp` serves the same tools over the Model Context Protocol (stdio), for Claude Desktop, Claude Code,
+Codex and any other local MCP client.
+
 The Mac app contains the server, so nothing needs to be built or installed. The app's **Tekoäly**
 page gives the finished command for the open book; it looks like this:
 
@@ -76,8 +78,9 @@ recognises payroll and people from names and account numbers. Without `--palkat`
   and the agent cannot edit or delete such a draft.
 - **Employees' names** (the payroll register and payroll runs) are replaced in all text, in either
   name order and with or without ä/ö.
-- **Employees' surnames** alone are also replaced on vouchers with a payment from a bank or cash
-  account. The amount of such a voucher stays visible unless it uses a wage account.
+- **Payments to employees**: a voucher that pays from a bank or cash account and has an employee's
+  name or surname, or a wage word, in its title, reference, descriptions or attachment names is
+  withheld like a payroll voucher, whatever account it uses. Expense reimbursements are included.
 - **Private customers' names** are replaced: a customer with no business ID whose name has no company
   form (Oy, Ab, ry, …). A one-word name is replaced only on that customer's own vouchers.
 - **Salary rows on a statement** lose their name, reference and amount. A row counts as salary when
