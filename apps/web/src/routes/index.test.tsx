@@ -1,4 +1,5 @@
 import { OLETUS_SYOTE } from '@/client/luoSiemen';
+import { kiinnitaPaiva } from '@/test/kiinnitaPaiva';
 import { renderRoute } from '@/test/renderRoute';
 import { valitseTilikausi } from '@/test/valitseTilikausi';
 import { TositeTila, TositeTyyppi } from '@penni/engine';
@@ -227,6 +228,27 @@ describe('Kojelauta', () => {
     expect(sivu.getByRole('link', { name: 'Uusi tosite' })).toBeInTheDocument();
     expect(screen.queryByText('Maksettava alv')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('huomiot')).not.toBeInTheDocument();
+  });
+
+  describe('kirja, jossa on vasta luonnoksia', () => {
+    kiinnitaPaiva('2026-11-05');
+    it('alv lasketaan ensimmäisen luonnoksen kaudesta, ei tammikuusta', async () => {
+      await renderRoute('/', {
+        seed: { ...SEED, asetukset: { ...SEED.asetukset, AlvVelvollinen: 'true' } },
+        arrange: async (c) => {
+          await c.luoTosite({
+            tyyppi: TositeTyyppi.MENO,
+            tila: TositeTila.LUONNOS,
+            pvm: '2026-10-03',
+            sarja: '',
+            otsikko: 'Pilvikone Oy',
+            viennit: [],
+          });
+        },
+      });
+      expect(await screen.findByText('Yksi luonnos odottaa kirjausta')).toBeInTheDocument();
+      expect(screen.queryByText('Alv-ilmoitus on myöhässä')).not.toBeInTheDocument();
+    });
   });
 
   it('tarjoaa Kitsas-tuontia työpöydällä vain tyhjään kirjaan', async () => {
