@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -205,6 +205,79 @@ describe('MCP:n yksityisyyssuoja', () => {
     expect(tulos.rivit[0]).toMatchObject({ nimi: '[palkkatiedot piilotettu]', maara: null });
     expect(tulos.rivit[1]).toMatchObject({ nimi: 'PILVIPALVELU', maara: { sentit: -2000 } });
     expect(teksti).not.toMatch(/meikäl/i);
+  });
+
+  it.each([
+    'MEIKÄLÄINEN',
+    'M. Meikäläinen',
+    'M.MEIKALAINEN',
+    'Meikäläinen M',
+    'meikäläinen matti j',
+  ])('lähtevä rivi peitetään myös nimellä %s', async (saaja) => {
+    writeFileSync(
+      join(kansio, 'muoto.pdf'),
+      luoTestiPdf(TILIOTE.map((r) => r.replace('MEIKÄLÄINEN MATTI', saaja))),
+    );
+    // Ilman kirjattua palkkaa rivin tunnistaa vain nimestä.
+    await kirjassa(async (c) => {
+      await c.poistaTosite(id.palkka as number);
+      await c.poistaTosite(id.kasinPalkka as number);
+    });
+    const { kutsu } = await kutsuja();
+    const { teksti, tulos } = await kutsu('tiliote', { polku: 'muoto.pdf' });
+    expect(tulos.rivit[0]).toMatchObject({ nimi: '[palkkatiedot piilotettu]', maara: null });
+    expect(tulos.rivit[1]).toMatchObject({ nimi: 'PILVIPALVELU', maara: { sentit: -2000 } });
+    expect(teksti).not.toMatch(/meik[äa]l/i);
+  });
+
+  it('sukunimi osuu vain kokonaisena sanana ja vain lähtevään riviin', async () => {
+    const rivit = [
+      ...TILIOTE.slice(0, 5),
+      '10.02 10.02 MEIKÄLÄISENKATU KIOSKI -10,00 4.990,00',
+      '11.02 11.02 MEIKÄLÄINEN 30,00 5.020,00',
+      '28.02.2026 Saldo 5.020,00',
+    ];
+    writeFileSync(join(kansio, 'muut.pdf'), luoTestiPdf(rivit));
+    const { kutsu } = await kutsuja();
+    const { tulos } = await kutsu('tiliote', { polku: 'muut.pdf' });
+    expect(tulos.rivit.map((r: { maara: { sentit: number } }) => r.maara.sentit)).toEqual([
+      -1000, 3000,
+    ]);
+    // Ilman palkkariviä saldot näkyvät.
+    expect(tulos.saldot).toMatchObject({ loppusaldo: { sentit: 502000 }, tasmaa: true });
+  });
+
+  it('palkkarivin kanssa saldoista kerrotaan vain täsmäys, ei lukuja eikä erotusta', async () => {
+    const { kutsu } = await kutsuja();
+    const { tulos } = await kutsu('tiliote', { polku: 'helmikuu.pdf' });
+    expect(tulos.saldot).toEqual({ tasmaa: true });
+    expect(tulos.kirjanpito).toEqual({ tasmaa: false });
+    const { tulos: kaikki } = await (await kutsuja({ palkat: true })).kutsu('tiliote', {
+      polku: 'helmikuu.pdf',
+    });
+    expect(kaikki.saldot.tapahtumienSumma.sentit).toBe(-PALKKA - 2000);
+    expect(kaikki.kirjanpito.erotus.sentit).toBe(500000);
+  });
+
+  it('kansion palkkalaskelma ei näy ylijääneissä kuiteissa', async () => {
+    mkdirSync(join(kansio, 'kuitit'));
+    writeFileSync(
+      join(kansio, 'kuitit', 'palkkalaskelma-meikalainen.pdf'),
+      luoTestiPdf(['Testi Oy', 'Päivämäärä 10.02.2026', 'Yhteensä 3999,99 EUR']),
+    );
+    const { kutsu } = await kutsuja();
+    const { teksti } = await kutsu('tiliote', { polku: 'helmikuu.pdf', kuittikansio: 'kuitit' });
+    expect(teksti).not.toMatch(/meik[äa]l|399999/i);
+  });
+
+  it('ohje kertoo, että palkkojen yhteissummat näkyvät', async () => {
+    const { client, kutsu } = await kutsuja();
+    expect(client.getInstructions()).toContain('yhteissummat näkyvät');
+    expect((await kutsu('tosite', { id: id.palkka })).tulos.piilotettu).toContain(
+      'yhteissummat näkyvät',
+    );
+    const { saldot } = (await kutsu('saldot', { tilit: [5000], pvm: '2026-12-31' })).tulos;
+    expect(Math.abs(saldot[0].sentit)).toBe(PALKKA);
   });
 
   it('peitetty teksti ei päädy kirjaan, eikä palkkaluonnosta voi muuttaa', async () => {

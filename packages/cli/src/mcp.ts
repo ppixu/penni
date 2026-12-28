@@ -30,7 +30,7 @@ export interface McpAsetukset {
   kansiot: readonly string[];
   /** Vain lukutyökalut, ja kirja avataan vain luettavaksi. */
   vainLuku?: boolean;
-  /** Näytä palkat ja yksityishenkilöiden nimet; oletuksena ne peitetään (ks. yksityisyys.ts). */
+  /** Näytä myös palkkatositteet ja yksityishenkilöiden nimet (ks. yksityisyys.ts). */
   palkat?: boolean;
 }
 
@@ -57,7 +57,7 @@ Kysy käyttäjältä, kun vastapuoli on uusi tai alv-käsittely on epäselvä. K
 
 const SUOJAN_OHJE = `
 
-Palkkatositteiden summat sekä työntekijöiden ja yksityisasiakkaiden nimet on piilotettu ([... piilotettu]). Älä kirjoita paikkamerkkejä takaisin kirjaan äläkä yritä päätellä piilotettua. Käyttäjä voi sallia ne Pennin Tekoäly-sivulla.`;
+Yksittäiset palkkatositteet, tiliotteen palkkarivit sekä työntekijöiden ja yksityisasiakkaiden nimet on piilotettu ([... piilotettu]). Palkkojen yhteissummat näkyvät silti raporteissa ja saldoissa. Jos tiliotteella on piilotettu palkkarivi, saldoista kerrotaan vain, täsmäävätkö ne (tasmaa). Älä kirjoita paikkamerkkejä takaisin kirjaan äläkä yritä päätellä piilotettua. Käyttäjä voi sallia ne Pennin Tekoäly-sivulla.`;
 
 /** Työkalut, joiden syötteenä MCP:ssä on tiedostopolku sisällön sijaan. */
 interface TiedostoTyokalu {

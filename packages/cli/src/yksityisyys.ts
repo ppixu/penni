@@ -15,7 +15,10 @@ import { ASETUS, luePalkkatilit } from '@penni/palkat';
 import { type Tyokalu, type TyokaluEnv, TyokaluVirhe } from '@penni/tyokalut';
 
 /**
- * MCP-palvelimen oletussuoja: tekoälylle ei näytetä palkkoja eikä yksityishenkilöiden nimiä.
+ * MCP-palvelimen oletussuoja: tekoälylle ei näytetä yksittäisiä palkkatositteita, tiliotteen
+ * palkkarivejä eikä työntekijöiden ja yksityisasiakkaiden nimiä. Palkkojen yhteissummat näkyvät
+ * saldoissa ja raporteissa, joita työ vaatii; yhden työntekijän yrityksessä summa on hänen palkkansa.
+ *
  * Kaikki työkalut kulkevat `suoritaSuojattuna`-funktion kautta, eikä yksikään työkalu tiedä siitä:
  *
  * - lukutyökalu saa asiakkaan, joka peittää tiedot jo lähteessä ja tuntee vain läpikäydyt metodit
@@ -25,7 +28,7 @@ import { type Tyokalu, type TyokaluEnv, TyokaluVirhe } from '@penni/tyokalut';
  *
  * Palkkatosite on Palkka-tyyppinen tosite tai mikä tahansa tosite, jolla on vienti palkkatilillä.
  * Nimet ovat palkkarekisterin ja palkka-ajojen henkilöt sekä asiakkaat, joilla ei ole Y-tunnusta
- * eikä yritysmuotoa nimessä. Saldot, raportit ja alv lasketaan koko kirjasta ja näkyvät summina.
+ * eikä yritysmuotoa nimessä. Saldoja, raportteja ja alv-laskelmaa ei rajata.
  */
 
 export const PALKKA_PIILOSSA = '[palkkatiedot piilotettu]';
@@ -33,9 +36,10 @@ export const NIMI_PIILOSSA = '[nimi piilotettu]';
 const MERKKI = 'piilotettu]';
 
 const HUOMAUTUS =
-  'Osa tiedoista on piilotettu: palkkatositteiden summat ja selitteet sekä työntekijöiden ja ' +
-  'yksityisasiakkaiden nimet. Kerro tämä käyttäjälle, jos se vaikuttaa vastaukseen. Käyttäjä voi ' +
-  'sallia ne Pennin Tekoäly-sivulla (valinta --palkat).';
+  'Osa tiedoista on piilotettu: yksittäiset palkkatositteet ja tiliotteen palkkarivit sekä ' +
+  'työntekijöiden ja yksityisasiakkaiden nimet. Palkkojen yhteissummat näkyvät silti raporteissa ' +
+  'ja saldoissa. Kerro tämä käyttäjälle, jos se vaikuttaa vastaukseen. Käyttäjä voi sallia ' +
+  'piilotetut tiedot Pennin Tekoäly-sivulla (valinta --palkat).';
 
 const LOKEROT: TositeBucket[] = ['kirjanpidossa', 'luonnos', 'saapuneet', 'malli', 'poistetut'];
 
@@ -75,8 +79,18 @@ function peitaNimet(teksti: string, haku: RegExp | null): string {
   return teksti.normalize('NFC').replace(haku, NIMI_PIILOSSA);
 }
 
-const osuu = (teksti: string, haku: RegExp | null): boolean =>
-  peitaNimet(teksti, haku) !== teksti.normalize('NFC');
+const osuu = (teksti: unknown, haku: RegExp | null): boolean =>
+  typeof teksti === 'string' && peitaNimet(teksti, haku) !== teksti.normalize('NFC');
+
+/**
+ * Sukunimet yksin. Kokonaisena sanana sukunimi kattaa myös muodot "M. Meikäläinen" ja
+ * "Meikäläinen M", ja kaksoisnimestä kelpaa kumpikin osa.
+ */
+const sukunimet = (nimet: readonly string[]): string[] =>
+  nimet.flatMap((n) => {
+    const sukunimi = n.trim().split(/\s+/).pop() ?? '';
+    return [sukunimi, ...sukunimi.split('-')];
+  });
 
 /** Palkkarekisterin nimet. Lukukelvoton rekisteri pysäyttää: muuten nimet vuotaisivat hiljaa. */
 function tyontekijoidenNimet(asetukset: Asetukset): string[] {
@@ -116,6 +130,8 @@ interface Salaisuudet {
   palkkatilit: ReadonlySet<number>;
   /** Työntekijöiden nimet. */
   tyontekijat: RegExp | null;
+  /** Työntekijöiden sukunimet yksinkin: tiliotteen lähteville riveille ja kuittitiedostoille. */
+  sukunimet: RegExp | null;
   /** Kaikki tekstistä peitettävät nimet. */
   nimet: RegExp | null;
   /** Yksityisasiakkaat (kumppanin id → nimi). */
@@ -151,6 +167,7 @@ async function keraaSalaisuudet(client: KpClient): Promise<Salaisuudet> {
       t.palkka !== undefined ||
       t.viennit.some((v) => tilit.has(v.tili)),
     tyontekijat: nimihaku(tyontekijat),
+    sukunimet: nimihaku([...tyontekijat, ...sukunimet(tyontekijat)]),
     // Yksisanainen asiakasnimi peitetään vain asiakkaan omilta tositteilta: se voi olla tavallinen sana.
     nimet: nimihaku([
       ...tyontekijat,
@@ -243,7 +260,7 @@ function suojattuClient(client: KpClient, s: Salaisuudet): KpClient {
       if (metodi === undefined)
         throw new TyokaluVirhe(
           'YKSITYISYYS',
-          `Tietoa ei voi hakea, kun palkat ja nimet on piilotettu (${String(avain)}).`,
+          `Tietoa ei voi hakea, kun palkkatositteet ja nimet on piilotettu (${String(avain)}).`,
         );
       return metodi;
     },
@@ -270,28 +287,53 @@ function peitaTulos(arvo: unknown, nimet: RegExp | null): unknown {
   return olio;
 }
 
-/** Tiliotteen palkkarivi: kirjattu palkkatosite, ehdotettu palkkatili tai saajana työntekijä. */
-async function peitaTilioterivit(client: KpClient, tulos: Olio, s: Salaisuudet): Promise<Olio> {
-  if (!Array.isArray(tulos.rivit)) return tulos;
+/** Tarkistuksesta vain tulos: saldoista ja erotuksista palkan saisi takaisin vähennyslaskulla. */
+const vainTasmays = (tarkistus: unknown): unknown =>
+  tarkistus ? { tasmaa: (tarkistus as Olio).tasmaa } : tarkistus;
+
+/**
+ * Tiliotteen palkkarivi: kirjattu palkkatosite, ehdotettu palkkatili tai saajana työntekijä.
+ * Pankki kirjoittaa saajan vapaasti, joten lähtevällä rivillä riittää sukunimi: mieluummin
+ * peitetään samanniminen toimittaja kuin näytetään palkka.
+ */
+async function peitaTiliote(client: KpClient, tulos: Olio, s: Salaisuudet): Promise<Olio> {
+  let palkkarivi = false;
   const rivit = await Promise.all(
     (tulos.rivit as Olio[]).map(async (rivi) => {
       const ehdotus = rivi.ehdotus as Olio | null;
       const id = (rivi.tosite ?? rivi.luonnos) as number | null;
       const tosite = id === null ? null : await client.haeTosite(id);
+      const lahteva = (rivi.maara as { sentit: number }).sentit < 0;
+      const haku = lahteva ? s.sukunimet : s.tyontekijat;
       const palkkaa =
         (tosite !== null && s.onPalkkaa(tosite)) ||
         (ehdotus !== null && s.palkkatilit.has(ehdotus.tili as number)) ||
-        osuu(String(rivi.nimi), s.tyontekijat);
+        [rivi.nimi, rivi.viite, ehdotus?.otsikko].some((t) => osuu(t, haku));
       if (!palkkaa) return rivi;
+      palkkarivi = true;
       return {
         ...rivi,
         nimi: PALKKA_PIILOSSA,
         viite: null,
+        kuitti: rivi.kuitti && { ...(rivi.kuitti as Olio), nimi: PALKKA_PIILOSSA },
         ehdotus: ehdotus && { ...ehdotus, otsikko: PALKKA_PIILOSSA },
       };
     }),
   );
-  return { ...tulos, rivit };
+  // Palkkalaskelma voi olla samassa kansiossa kuittien kanssa.
+  const ylijaaneet = (tulos.kuititIlmanTapahtumaa as Olio[]).map((k) =>
+    [k.nimi, k.myyja].some((t) => osuu(t, s.sukunimet) || /palkka/i.test(String(t)))
+      ? { ...k, nimi: PALKKA_PIILOSSA, myyja: null, summaSentit: null }
+      : k,
+  );
+  return {
+    ...tulos,
+    rivit,
+    kuititIlmanTapahtumaa: ylijaaneet,
+    ...(palkkarivi
+      ? { saldot: vainTasmays(tulos.saldot), kirjanpito: vainTasmays(tulos.kirjanpito) }
+      : {}),
+  };
 }
 
 /** Kirjoitus ei saa viedä peitettyä tekstiä kirjaan eikä koskea palkkatositteeseen. */
@@ -313,7 +355,7 @@ async function tarkistaKirjoitus(
   if (tosite && s.onPalkkaa(tosite))
     throw new TyokaluVirhe(
       'YKSITYISYYS',
-      `Tosite ${id} on palkkatosite, ja palkkatiedot on piilotettu. Muuta sitä Pennissä.`,
+      `Tosite ${id} on palkkatosite, ja sen tiedot on piilotettu. Muuta sitä Pennissä.`,
     );
 }
 
@@ -329,7 +371,7 @@ export async function suoritaSuojattuna(
   if (tyokalu.kirjoittava) {
     await tarkistaKirjoitus(tyokalu, client, syote, s);
     tulos = await tyokalu.suorita(client, syote, env);
-    if (tyokalu.nimi === 'tiliote') tulos = await peitaTilioterivit(client, tulos as Olio, s);
+    if (tyokalu.nimi === 'tiliote') tulos = await peitaTiliote(client, tulos as Olio, s);
   } else {
     tulos = await tyokalu.suorita(suojattuClient(client, s), syote, env);
   }

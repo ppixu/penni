@@ -52,7 +52,7 @@ export function tulostaOhje(io: Io): void {
     '',
     'MCP-palvelin (samat työkalut esim. Claudelle):',
     '      käyttö: penni mcp --kirja <polku.penni> [--kansio <kuittikansio> ...] [--vain-luku] [--palkat]',
-    '      (palkat ja yksityishenkilöiden nimet on piilotettu, ellei --palkat ole annettu)',
+    '      (--palkat näyttää myös yksittäiset palkkatositteet ja yksityishenkilöiden nimet)',
   ];
   io.stdout(`${rivit.join('\n')}\n`);
 }

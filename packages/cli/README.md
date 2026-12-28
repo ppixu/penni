@@ -63,7 +63,8 @@ Penni that is already running. The Mac App Store build does not offer this. From
   outside. Relative paths are resolved from the first folder.
 - `--vain-luku` — read tools only, and the book is opened for reading only. A book saved by an older
   Penni version must first be opened once in the app: this mode never upgrades it.
-- `--palkat` — show payroll and private persons. Without it the server withholds them, see below.
+- `--palkat` — show individual payroll vouchers and private persons' names. Without it the server
+  withholds them (payroll totals stay visible in reports and balances), see below.
 
 ### What is withheld by default
 
@@ -76,10 +77,15 @@ Every tool result passes one filter (`src/yksityisyys.ts`). Without `--palkat`:
   name order and with or without ä/ö.
 - **Private customers' names** are replaced: a customer with no business ID whose name has no company
   form (Oy, Ab, ry, …). A one-word name is replaced only on that customer's own vouchers.
-- **Statement rows** paid to an employee or matched to payroll lose their name, reference and amount.
+- **Salary rows on a statement** lose their name, reference and amount. A row counts as salary when
+  it is matched to payroll or names an employee; on outgoing rows the surname alone is enough, so a
+  supplier with the same surname is withheld too. A statement with such a row returns only whether
+  the balances match (`tasmaa`), not the balances, sums or differences.
 
-Not withheld: account balances, reports and statement totals (which include wages as sums), the
-owner's name, pension and insurance invoices, private suppliers, and names written in another form
+**Payroll totals stay visible.** Reports and account balances are not filtered, because the job needs
+them: an agent sees the wage accounts' totals, and with one employee that total is the salary.
+
+Also not withheld: the owner's name, pension and insurance invoices, private suppliers, and names written in another form
 (nicknames, inflected forms, surname alone). The files in `--kansio` are not filtered either if the
 agent can read them itself. A result that had something withheld has a `piilotettu` field, and the
 server refuses to write a `[… piilotettu]` placeholder back to the book. The plain commands below are
