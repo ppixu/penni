@@ -51,7 +51,7 @@ function Raportit() {
   const { data: init } = useInit();
   const navigate = useNavigate();
   const haku = Route.useSearch();
-  const valittu = haku.raportti ?? 'tase';
+  const valittu = haku.raportti ?? 'tulos';
   // Raportin vaihto pudottaa tilirajauksen.
   function setValittu(raportti: string): void {
     void navigate({ to: '/raportit', search: { raportti }, replace: true });
@@ -75,7 +75,7 @@ function Raportit() {
       ),
     [init, kohdennukset],
   );
-  // Oletuksena tase; jos kirjassa ei ole tasekaavaa, ensimmäinen kaavaraportti.
+  // Oletuksena tuloslaskelma: miten yrityksellä menee. Ilman sen kaavaa ensimmäinen kaavaraportti.
   const raportti = lista.find((r) => r.avain === valittu) ?? lista.find((r) => r.kaava) ?? lista[0];
   const muoto = raportti?.kaava && init ? kaavaAvain(init.asetukset, raportti.kaava) : undefined;
   const rajattava = raportti?.tilirajaus === true;

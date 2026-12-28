@@ -9,7 +9,7 @@ export interface Huomio {
   taso: HuomionTaso;
   otsikko: string;
   teksti: string;
-  linkki: { to: string; label: string; search?: { nayta: 'kuitit' } };
+  linkki: { to: string; label: string; search?: { nayta: 'kuitit' } | { raportti: string } };
 }
 
 export interface HuomioSyote {
@@ -53,7 +53,7 @@ export function kojelaudanHuomiot(s: HuomioSyote): Huomio[] {
       otsikko: 'Tase ei ole tasapainossa',
       teksti:
         'Vastaavaa ja vastattavaa eivät ole yhtä suuret, joten kirjauksissa on virhe. Tarkista tase raporteista.',
-      linkki: { to: '/raportit', label: 'Avaa raportit' },
+      linkki: { to: '/raportit', search: { raportti: 'tase' }, label: 'Avaa tase' },
     });
   }
 

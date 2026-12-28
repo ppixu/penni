@@ -1,5 +1,6 @@
 import { useInit } from '@/app/kysely';
 import { AppShell } from '@/components/shell/AppShell';
+import { TopBar } from '@/components/shell/TopBar';
 import { usePalkatKaytossa } from '@/components/shell/palkatKaytossa';
 import { ToistoAjo } from '@/laskutus/ToistoAjo';
 import { useKirjattavat } from '@/tarkistettavat/useTarkistettavat';
@@ -10,7 +11,7 @@ import { PIILOTETUT_AVAIN, SUOSIKIT_AVAIN, lueTiliLista } from '@/tilikartta/til
 import { ValittuTilikausiKonteksti, useTilikausiValinta } from '@/tilikausi/valittuTilikausi';
 import type { KpClient } from '@penni/asiakas';
 import type { QueryClient } from '@tanstack/react-query';
-import { Outlet, createRootRouteWithContext } from '@tanstack/react-router';
+import { Link, Outlet, createRootRouteWithContext } from '@tanstack/react-router';
 import { useMemo } from 'react';
 
 export interface RouterContext {
@@ -18,7 +19,24 @@ export interface RouterContext {
   queryClient: QueryClient;
 }
 
-export const Route = createRootRouteWithContext<RouterContext>()({ component: RootComponent });
+export const Route = createRootRouteWithContext<RouterContext>()({
+  component: RootComponent,
+  notFoundComponent: SivuaEiLoydy,
+});
+
+function SivuaEiLoydy() {
+  return (
+    <>
+      <TopBar otsikko="Sivua ei löydy" />
+      <p className="px-[22px] py-5 text-[13px] text-[var(--text-muted)]">
+        Osoite on väärä tai sivu on siirtynyt.{' '}
+        <Link to="/" className="text-[var(--accent)] hover:underline">
+          Avaa Kojelauta
+        </Link>
+      </p>
+    </>
+  );
+}
 
 function RootComponent() {
   const { data } = useInit();
