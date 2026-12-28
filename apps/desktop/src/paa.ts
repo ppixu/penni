@@ -23,6 +23,7 @@ import { muistavaDialogi } from './muistavaDialogi.js';
 import { NAVIGOINTI_KANAVA, appKomentoKuuntelija, navigointiPaatos } from './navigointi.js';
 import { rekisteroiSuodattimet } from './suodatinSilta.js';
 import { rekisteroiTasmays } from './tasmaysSilta.js';
+import { rekisteroiTekoaly } from './tekoalySilta.js';
 import { rekisteroiTuonti } from './tuontiSilta.js';
 import { luoUusiKirja } from './uusiKirja.js';
 import { rakennaValikko } from './valikko.js';
@@ -246,6 +247,15 @@ function rekisteroiKasittelijat(): void {
   // asetukset alustetaan vasta kaynnista():ssa, siksi getter.
   rekisteroiMalli({ annaOsoite, asetukset: () => asetukset });
   rekisteroiSuodattimet({ annaOsoite, asetukset: () => asetukset });
+  rekisteroiTekoaly({
+    annaOsoite,
+    avoinKirja: () => hallinta.nykyinen()?.polku ?? null,
+    // Kehityksessä binääri on Electron, joka tarvitsee myös aloitusskriptin (kaynnistys.ts).
+    komento: app.isPackaged
+      ? [process.execPath]
+      : [process.execPath, join(import.meta.dirname, 'kaynnistys.js')],
+    mas: process.mas === true,
+  });
 }
 
 /** MAS-koonnissa: tuonnin riippuvuudet, tai null muissa koonneissa (ei tuontia). */

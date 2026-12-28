@@ -151,6 +151,20 @@ export const KOMENNOT: Record<string, Komento> = {
     optiot: {},
     syote: (_v, pos) => ({ tosite: Number(pos[0]) }),
   },
+  'puuttuvat-kuitit': {
+    tyokalu: 'puuttuvat_kuitit',
+    kaytto: 'penni puuttuvat-kuitit [--alkaen <YYYY-MM-DD>] [--loppuen <YYYY-MM-DD>] [--raja <n>]',
+    optiot: {
+      alkaen: { type: 'string' },
+      loppuen: { type: 'string' },
+      raja: { type: 'string' },
+    },
+    syote: (v) => ({
+      ...(v.alkaen !== undefined ? { alkaen: v.alkaen } : {}),
+      ...(v.loppuen !== undefined ? { loppuen: v.loppuen } : {}),
+      ...(v.raja !== undefined ? { raja: Number(v.raja) } : {}),
+    }),
+  },
   liite: {
     tyokalu: 'liite_lisays',
     kaytto: 'penni liite <tositeId> <tiedosto.pdf|.jpg|.png|.eml> [--nimi <nimi>]',

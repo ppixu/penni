@@ -1,15 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { suorita } from './suorita.js';
+import { onkoKomento, suorita } from './suorita.js';
 import { io } from './testi/io.js';
 
 describe('suorita', () => {
+  it('onkoKomento tunnistaa vain komentosanat', () => {
+    for (const k of ['mcp', 'ohje', 'perustiedot', 'puuttuvat-kuitit'])
+      expect(onkoKomento(k), k).toBe(true);
+    for (const k of ['', 'toString', '-psn_0_123', 'kirja.penni', '/a/mcp'])
+      expect(onkoKomento(k), k).toBe(false);
+  });
+
   it('ohje --json prints the registry schema dump, enriched with the invocable komento', async () => {
     const { out, io: streams } = io();
     const koodi = await suorita(['ohje', '--json'], streams);
     expect(koodi).toBe(0);
     const dump = JSON.parse(out.join(''));
     expect(dump.versio).toBe(1);
-    expect(dump.tyokalut).toHaveLength(15);
+    expect(dump.tyokalut).toHaveLength(16);
     for (const tyokalu of dump.tyokalut) expect(typeof tyokalu.komento).toBe('string');
     const tilitHaku = dump.tyokalut.find((t: { nimi: string }) => t.nimi === 'tilit_haku');
     expect(tilitHaku.komento).toBe('tilit');

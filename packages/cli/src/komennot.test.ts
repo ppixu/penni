@@ -55,6 +55,16 @@ describe('komennot', () => {
     expect(tulos.tositteet[0].otsikko).toBe('Puhelinlasku');
   });
 
+  it('puuttuvat-kuitit lists the draft purchase that has no receipt', async () => {
+    const { out, io: streams } = io();
+    const vali = ['--alkaen', '2026-03-01', '--loppuen', '2026-03-31'];
+    const koodi = await suorita(['--kirja', polku, 'puuttuvat-kuitit', ...vali, '--json'], streams);
+    expect(koodi).toBe(0);
+    expect(JSON.parse(out.join('')).tositteet).toMatchObject([
+      { otsikko: 'Puhelinlasku', summa: { sentit: 2550 }, tila: 'luonnos' },
+    ]);
+  });
+
   it('tosite <id> returns viennit with eur strings', async () => {
     const haku = io(); // find the finalized sale's id first
     await suorita(['--kirja', polku, 'tositteet', '--json'], haku.io);

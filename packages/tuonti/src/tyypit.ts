@@ -220,6 +220,26 @@ export interface SuodatinSilta {
   tallennaSuodatin(nakyma: string, arvo: unknown): Promise<void>;
 }
 
+/** Mitä Tekoäly-sivu tarvitsee yhteyskomentoon. */
+export interface TekoalyTiedot {
+  /** Komento, joka käynnistää Pennin komentorivin: binääri ja kehityksessä myös skripti. */
+  komento: string[];
+  /** Avoimen kirjan polku, myös sisäisen oletuskirjan. */
+  kirja: string;
+  /**
+   * Miksi yhteyttä ei voi antaa: `appstore` = hiekkalaatikossa ei ole komentoriviä, `sijainti` =
+   * sovellus ajetaan levykuvalta tai macOS:n väliaikaisesta paikasta, josta polku katoaa.
+   */
+  este: 'appstore' | 'sijainti' | null;
+}
+
+/** Oman tekoälyn yhdistäminen (MCP) työpöydällä. */
+export interface TekoalySilta {
+  tekoalyTiedot(): Promise<TekoalyTiedot>;
+  /** Kansiovalitsin; null, jos käyttäjä perui. */
+  valitseTekoalynKansio(): Promise<string | null>;
+}
+
 /** What the preview screen shows before the user commits to importing. */
 export interface KitsasYhteenveto {
   nimi: string;

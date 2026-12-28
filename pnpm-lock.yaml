@@ -26,6 +26,9 @@ importers:
       '@penni/charts':
         specifier: workspace:*
         version: link:../../packages/charts
+      '@penni/cli':
+        specifier: workspace:*
+        version: link:../../packages/cli
       '@penni/engine':
         specifier: workspace:*
         version: link:../../packages/engine
@@ -395,9 +398,15 @@ importers:
       '@penni/engine':
         specifier: workspace:*
         version: link:../engine
+      '@penni/euro':
+        specifier: workspace:*
+        version: link:../euro
       '@penni/luku':
         specifier: workspace:*
         version: link:../luku
+      '@penni/palkat':
+        specifier: workspace:*
+        version: link:../palkat
       '@penni/sahkoposti':
         specifier: workspace:*
         version: link:../sahkoposti
