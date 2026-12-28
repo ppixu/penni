@@ -34,7 +34,28 @@ function sarjoita<T>(tehtava: () => Promise<T>): Promise<T> {
   return tulos;
 }
 
-function oikeatRiippuvuudet(): KuitinLukuRiippuvuudet {
+/**
+ * Malli, jonka lataus ja tulkinta kulkevat sovelluksen yhteisen GPU-jonon kautta. Sarjoitus on
+ * yhdessä paikassa: se koskee sekä oikeaa että kontekstista annettua mallia. Jonossa peruttu
+ * tehtävä ei käynnisty.
+ */
+export function jonotettuMalli(m: Lukumalli, signal: AbortSignal): Lukumalli {
+  return {
+    saatavilla: () => m.saatavilla(),
+    lataa: (edistyi) =>
+      sarjoita(() => {
+        signal.throwIfAborted();
+        return m.lataa(edistyi);
+      }),
+    tulkitse: (kuva, kehote) =>
+      sarjoita(() => {
+        signal.throwIfAborted();
+        return m.tulkitse(kuva, kehote);
+      }),
+  };
+}
+
+export function oikeatRiippuvuudet(): KuitinLukuRiippuvuudet {
   return {
     ymparisto: annaMalliYmparisto,
     malli: () => lukumalliPaattelijasta(jaettuPaattelija(), annaMalliYmparisto().latausAsetukset),
@@ -70,27 +91,10 @@ export function useKuitinLuku() {
       ohjain.current = oma;
       const r = riippuvuudet.current;
       const ymparisto = r.ymparisto();
-      // Sarjoitus yhdessä paikassa: koskee sekä oikeaa että kontekstista annettua mallia.
-      const malli = (): Lukumalli => {
-        const m = r.malli();
-        return {
-          saatavilla: () => m.saatavilla(),
-          lataa: (edistyi) =>
-            sarjoita(() => {
-              oma.signal.throwIfAborted();
-              return m.lataa(edistyi);
-            }),
-          tulkitse: (kuva, kehote) =>
-            sarjoita(() => {
-              oma.signal.throwIfAborted();
-              return m.tulkitse(kuva, kehote);
-            }),
-        };
-      };
       void lueKuitti(liite.data, liite.tyyppi, {
         pdfTeksti: r.pdfTeksti,
         rasteroiPdf: r.rasteroiPdf,
-        malli,
+        malli: () => jonotettuMalli(r.malli(), oma.signal),
         signal: oma.signal,
         vaihe: (v) => {
           if (!oma.signal.aborted) setTila(v);

@@ -43,6 +43,7 @@ import { Link } from '@tanstack/react-router';
 import { useMemo, useRef, useState } from 'react';
 import { CsvSarakkeet } from './CsvSarakkeet.js';
 import { KasinKirjaus } from './KasinKirjaus.js';
+import { KuvienLuku } from './KuvienLuku.js';
 import { type OmaLiite, RiviPaneeli } from './RiviPaneeli.js';
 import { TiliotteenTallennus } from './TiliotteenTallennus.js';
 import { siivoaIpcVirhe } from './ipcVirhe.js';
@@ -56,6 +57,7 @@ import {
 } from './ryhmat.js';
 import { annaTasmaysSilta, onkoTasmaysSilta } from './silta.js';
 import { type KirjausTulos, useKirjaaRivit } from './useKirjaaRivit.js';
+import { useKuvakuitit } from './useKuvakuitit.js';
 
 const VAIHEEN_NIMI: Record<LukuEdistyminen['vaihe'], string> = {
   tiliote: 'Tiliote',
@@ -382,6 +384,18 @@ function TasmaysSisalto(): React.ReactElement {
     [rivit, saannot],
   );
 
+  const kuvat = useKuvakuitit({
+    tyolista: { rivit, kuitit: kuititIlmanTapahtumaa },
+    asetukset: saannot,
+    // Luonnosten luonti ja käsinkirjaus käyttävät riviä sellaisena kuin se oli alkaessaan.
+    tauko: kaynnissa || kasinAvain !== null,
+    onTaydennetty: (uusi) => {
+      setRivit(uusi.rivit);
+      setKuititIlmanTapahtumaa(uusi.kuitit);
+      avaaTilittomat(uusi.rivit.filter((r) => !rivit.includes(r)));
+    },
+  });
+
   const ryhmitellyt = useMemo(() => {
     const kartta = new Map<Ryhma, NaytettavaRivi[]>();
     for (const { ryhma } of RYHMAT) kartta.set(ryhma, []);
@@ -423,13 +437,7 @@ function TasmaysSisalto(): React.ReactElement {
     setRivit(tulos.rivit);
     setTulokset([]);
     setLuotuja(null);
-    // Valmiit ovat oletuksena kasassa, mutta tilin valintaa odottava rivi ei saa jäädä piiloon.
-    if (
-      tulos.rivit.some(
-        (r) => r.tila === 'valmis' && naytettavaRivi(r, saannot.menotiliSaannot).tili === undefined,
-      )
-    )
-      avaaRyhmat(['valmis']);
+    avaaTilittomat(tulos.rivit);
     setKuititIlmanTapahtumaa(tulos.kuititIlmanTapahtumaa);
     setKirjanpidonAlkusaldo(tulos.kirjanpidonAlkusaldo);
   }
@@ -454,6 +462,7 @@ function TasmaysSisalto(): React.ReactElement {
     setLuotuja(null);
     setValittuAvain(null);
     setOmatLiitteet({});
+    kuvat.peru();
     setLukemassa(true);
     try {
       const luettu = await annaTasmaysSilta().lueAineisto(
@@ -467,6 +476,7 @@ function TasmaysSisalto(): React.ReactElement {
       if (!ajantasainen()) return false;
       setAineisto(luettu);
       await paivitaTyolista(luettu, pankkitili, nro);
+      if (ajantasainen()) kuvat.aloita(luettu.lukematta);
       return ajantasainen();
     } catch (e) {
       if (ajantasainen()) setVirhe(virheteksti(e));
@@ -611,6 +621,16 @@ function TasmaysSisalto(): React.ReactElement {
 
   function avaaRyhmat(ryhmat: readonly Ryhma[]) {
     setAvoimet((edelliset) => new Set([...edelliset, ...ryhmat]));
+  }
+
+  /** Valmiit ovat oletuksena kasassa, mutta tilin valintaa odottava rivi ei saa jäädä piiloon. */
+  function avaaTilittomat(tarkistettavat: readonly TyolistaRivi[]) {
+    if (
+      tarkistettavat.some(
+        (r) => r.tila === 'valmis' && naytettavaRivi(r, saannot.menotiliSaannot).tili === undefined,
+      )
+    )
+      avaaRyhmat(['valmis']);
   }
 
   /**
@@ -869,6 +889,8 @@ function TasmaysSisalto(): React.ReactElement {
             <TiliotteenTallennus tiliote={aineisto.tiliote} pankkitili={pankkitili} />
           )}
 
+        {!sarakejako && <KuvienLuku tila={kuvat.tila} onJatka={kuvat.jatka} />}
+
         {rivit.length > 0 && !sarakejako && (
           <div className="flex flex-wrap gap-[6px] px-[22px] py-2">
             {RYHMAT.map((r) => (
@@ -1017,9 +1039,9 @@ function TasmaysSisalto(): React.ReactElement {
                 />
                 <TietoRyhma
                   otsikko="Lukematta jääneet kuitit"
-                  rivit={(aineisto?.lukematta ?? []).map(
-                    (l) => `${perusnimi(l.tiedosto)} — ${l.syy}`,
-                  )}
+                  rivit={kuvat
+                    .lukematta(aineisto?.lukematta ?? [])
+                    .map((l) => `${perusnimi(l.tiedosto)} — ${l.syy}`)}
                 />
               </>
             )}

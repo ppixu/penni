@@ -2,6 +2,11 @@ import { Button } from '@/components/ui/button';
 import { DEMO } from '@/demo/tila';
 import type { KuitinLukuTila } from './useKuitinLuku.js';
 
+/** Lukumallin latauksen lupa: sama kysymys tositteella ja tiliotteen tuonnissa. */
+export const LUPAKYSYMYS =
+  'Lue kuitit tällä koneella? Penni lataa lukumallin (n. 0,85 Gt) kerran. Kuitti ei lähde koneelta.';
+export const LUPANAPPI = 'Lataa ja lue';
+
 /** Kuitin luvun tila liitepaneelissa: lupakysymys, edistyminen tai syy, miksi lukua ei tehty. */
 export function KuitinLukuIlmoitus({
   tila,
@@ -15,13 +20,10 @@ export function KuitinLukuIlmoitus({
     case 'tarvitseeLuvan':
       return (
         <div className="flex flex-col gap-2 rounded-md border border-[var(--border)] p-3 text-[12.5px]">
-          <p>
-            Lue kuitit tällä koneella? Penni lataa lukumallin (n. 0,85 Gt) kerran. Kuitti ei lähde
-            koneelta.
-          </p>
+          <p>{LUPAKYSYMYS}</p>
           <div className="flex gap-2">
             <Button size="compact" type="button" onClick={() => onLupa(true)}>
-              Lataa ja lue
+              {LUPANAPPI}
             </Button>
             <Button size="compact" variant="sec" type="button" onClick={() => onLupa(false)}>
               Ei nyt
