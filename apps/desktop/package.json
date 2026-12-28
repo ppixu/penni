@@ -5,10 +5,10 @@
   "license": "AGPL-3.0-or-later",
   "private": true,
   "type": "module",
-  "main": "./dist/paa.js",
+  "main": "./dist/kaynnistys.js",
   "scripts": {
     "build": "tsc -p tsconfig.json && tsc -p tsconfig.preload.json",
-    "dev": "pnpm build && electron dist/paa.js",
+    "dev": "pnpm build && electron dist/kaynnistys.js",
     "dev:packaged": "pnpm run paketoi && open out/Penni-darwin-arm64/Penni.app",
     "paketoi": "node scripts/paketoi.mjs",
     "paketoi:julkaisu": "node scripts/paketoi.mjs --julkaisu",
@@ -19,6 +19,7 @@
   "dependencies": {
     "@penni/asiakas": "workspace:*",
     "@penni/charts": "workspace:*",
+    "@penni/cli": "workspace:*",
     "@penni/engine": "workspace:*",
     "@penni/kysy": "workspace:*",
     "@penni/luku": "workspace:*",
