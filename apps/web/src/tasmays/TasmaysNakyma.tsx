@@ -181,7 +181,7 @@ function Aloitus({
       </div>
       <p className="text-[13px] text-[var(--text-muted)]">
         Penni ehdottaa tilit ja tekee ostoista luonnokset. Kirjanpitoon ne menevät vasta, kun
-        hyväksyt ne.
+        kirjaat ne.
       </p>
     </div>
   );
