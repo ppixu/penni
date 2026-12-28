@@ -61,7 +61,7 @@ describe('demon sähköpostihaku', () => {
     const tyolista = within(await screen.findByLabelText('työlista'));
     for (const ruutu of tyolista.getAllByRole('checkbox', { name: /Lumo|Pysäköinti|Junamatkat/ }))
       if (!(ruutu as HTMLInputElement).checked) await user.click(ruutu);
-    await user.click(await screen.findByRole('button', { name: /^Luo luonnokset/ }));
+    await user.click(await screen.findByRole('button', { name: /^Vie tarkistettaviin/ }));
     await user.click(await screen.findByRole('link', { name: 'Tarkista ja kirjaa' }));
     await user.click(await screen.findByRole('button', { name: /^Kuitti puuttuu/ }));
     for (const [otsikko, tulos] of [
