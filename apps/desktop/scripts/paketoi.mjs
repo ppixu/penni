@@ -156,7 +156,7 @@ const [sovellus] = await packager({
   // silti kävellä koko riippuvuuspuun devDependencyt mukaan lukien ja kaatuisi, kun niitä ei löydy
   // asennettuna. Karsittavaa ei ole enää mitään, joten packagerin oma karsinta ohitetaan.
   prune: false,
-  appBundleId: mas ? BUNDLE_ID : 'fi.penni.desktop',
+  appBundleId: BUNDLE_ID,
   // .penni-tiedostot Pennin omiksi dokumenteiksi: Finderin tuplaklikkaus ja pudotus Dockin
   // kuvakkeelle avaavat kirjan (paa.ts:n open-file-käsittelijä).
   extendInfo: {

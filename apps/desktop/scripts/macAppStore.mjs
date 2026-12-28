@@ -1,6 +1,6 @@
 // Mac App Store -koonnin asetukset ja viimeistely (`pnpm paketoi:mas`, ks. macos/README.md).
 //
-// Tavallinen `pnpm paketoi` (suoraan ladattava darwin-koonti) ei käytä tätä tiedostoa lainkaan.
+// Tavallinen `pnpm paketoi` (suoraan ladattava darwin-koonti) käyttää tästä vain BUNDLE_ID:tä.
 // Puhtaat funktiot (lueMasAsetukset, masInfoLisaykset, oikeudetTiimille) testataan
 // src/macAppStore.test.ts:ssä; viimeisteleMas ajaa plutilin, codesignin ja productbuildin.
 
@@ -12,8 +12,7 @@ import { fileURLToPath } from 'node:url';
 
 const macosKansio = join(dirname(fileURLToPath(import.meta.url)), '..', 'macos');
 
-// MAS-koonnin tunniste vastaa domainia penni.pro. Suoraan ladattava koonti pitää toistaiseksi
-// vanhan fi.penni.desktopin (paketoi.mjs), joten molemmat voivat olla asennettuina rinnakkain.
+// Molempien koontien (suoraan ladattava ja App Store) tunniste, vastaa domainia penni.pro.
 export const BUNDLE_ID = 'pro.penni.desktop';
 export const OIKEUDET_PAA = join(macosKansio, 'entitlements.mas.plist');
 export const OIKEUDET_PERIYTYVA = join(macosKansio, 'entitlements.mas.inherit.plist');

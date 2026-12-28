@@ -82,7 +82,8 @@ tai `xcrun altool --upload-app`illa App Store Connectiin (ja sieltä TestFlighti
 
 ## Mitä `--mas` muuttaa
 
-- Bundle id `pro.penni.desktop` (suoraan ladattava koonti: `fi.penni.desktop`).
+Bundle id on molemmissa koonneissa `pro.penni.desktop`.
+
 - Electronin MAS-jakelu (`platform: 'mas'`): ei yksityisiä rajapintoja eikä Squirrel-päivittäjää.
 - `Info.plist`: `LSApplicationCategoryType = public.app-category.finance`,
   `ITSAppUsesNonExemptEncryption = false`, `ElectronTeamID`, ATS vain silmukkaosoitteelle,
