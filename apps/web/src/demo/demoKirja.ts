@@ -95,7 +95,7 @@ function kuitinRivit(k: KuittiSyote): string[] {
   return [
     k.myyja.nimi.toUpperCase(),
     k.myyja.osoite,
-    `Y-tunnus ${k.myyja.ytunnus}`,
+    ...(k.myyja.ytunnus ? [`Y-tunnus ${k.myyja.ytunnus}`] : []),
     '',
     k.otsikko ?? 'KUITTI',
     `Päiväys ${pvmFi(k.pvm)} klo ${k.klo}`,
@@ -280,11 +280,11 @@ const LUONNOKSET: [IsoDate, string, ToimittajaAvain, number, number, string, [st
 
 /** Tapahtumaluettelon rivit, joita kirjassa ei vielä ole (täsmäytettäviksi). */
 // biome-ignore format: taulukko luetaan riveittäin
-const KIRJAAMATTOMAT_KORTTIOSTOT: [IsoDate, string, ToimittajaAvain, [string, string][], boolean][] = [
-  // [pvm, klo, toimittaja, tuotteet, onko kuitti kansiossa]
-  ['2026-10-20', '09:14', 'lumo', [['Kuvalisenssi, 3 kuvaa', '29,00']], true],
-  ['2026-10-22', '15:03', 'pysakointi', [['Pysäköinti 2 h', '14,40']], true],
-  ['2026-10-27', '07:30', 'junat', [['Helsinki-Tampere', '46,90']], false],
+const KIRJAAMATTOMAT_KORTTIOSTOT: [IsoDate, string, ToimittajaAvain, number, [string, string][], boolean][] = [
+  // [pvm, klo, toimittaja, alv %, tuotteet, onko kuitti kansiossa]
+  ['2026-10-20', '09:14', 'lumo', 25.5, [['Kuvalisenssi, 3 kuvaa', '29,00']], true],
+  ['2026-10-22', '15:03', 'pysakointi', 25.5, [['Pysäköinti 2 h', '14,40']], true],
+  ['2026-10-27', '07:30', 'junat', 13.5, [['Helsinki-Tampere', '46,90']], false],
 ];
 
 // ---------------------------------------------------------------------------------------------
@@ -718,14 +718,14 @@ function rakennaTasmaysAineisto(kirjatut: Tilitapahtuma[], avausSaldo: Cents): D
   const kuitit: Kuittilahde[] = [];
 
   const lisat: Tilitapahtuma[] = [];
-  for (const [pvm, klo, toimittaja, tuotteet, kansiossa] of KIRJAAMATTOMAT_KORTTIOSTOT) {
+  for (const [pvm, klo, toimittaja, alv, tuotteet, kansiossa] of KIRJAAMATTOMAT_KORTTIOSTOT) {
     const myyja = TOIMITTAJAT[toimittaja];
     const rivit = tuotteet.map(([n, s]) => [n, snt(s)] as [string, Cents]);
     const brutto = rivit.reduce((a, [, s]) => a + s, 0) as Cents;
     lisat.push({ pvm, nimi: myyja.nimi, maara: -brutto as Cents });
     if (!kansiossa) continue;
     const tiedosto = `kuitti-${toimittaja}-${pvm}.pdf`;
-    const teksti = kuitinRivit({ myyja, pvm, klo, tuotteet: rivit, alv: 25.5 });
+    const teksti = kuitinRivit({ myyja, pvm, klo, tuotteet: rivit, alv });
     tiedostot.set(tiedosto, luoKuittiPdf(teksti));
     const luettu = poimiKuittiTekstista(teksti.join('\n'));
     const kuitti: Kuitti = luettu.ok ? luettu.kuitti : { valuutta: 'EUR', alv: [] };
@@ -793,6 +793,78 @@ export function esimerkkikuitti(): { nimi: string; data: Uint8Array } {
         alv: 25.5,
       }),
     ),
+  };
+}
+
+/** Keksitty sähköposti, josta oston kuitti "löytyy" Tarkistettavat-sivun haulla. */
+export interface DemoViesti {
+  lahettaja: string;
+  osoite: string;
+  aihe: string;
+  alv: number;
+  brutto: Cents;
+  liite: { nimi: string; data: Uint8Array };
+}
+
+const AIHEET: Partial<Record<ToimittajaAvain, string>> = {
+  junat: 'Kuitti matkastasi',
+  taksi: 'Kuitti matkastasi',
+  pysakointi: 'Kuitti pysäköinnistä',
+};
+
+/**
+ * Viesti ja kuitti ostolle: demon omat ostot päivän ja summan mukaan samoilla tuotteilla kuin
+ * muuallakin, vierailijan itse tekemät myyjän nimellä.
+ */
+export function demonSahkoposti(osto: { pvm: IsoDate; summa: Cents; myyja: string }): DemoViesti {
+  const brutto = Euro.abs(osto.summa);
+  const demonOstot = [
+    ...KULUT.map(([pvm, klo, avain, , alv, , tuotteet]) => ({ pvm, klo, avain, alv, tuotteet })),
+    ...KIRJAAMATTOMAT_KORTTIOSTOT.map(([pvm, klo, avain, alv, tuotteet]) => ({
+      pvm,
+      klo,
+      avain,
+      alv,
+      tuotteet,
+    })),
+  ].map((o) => ({ ...o, tuotteet: o.tuotteet.map(([n, s]): [string, Cents] => [n, snt(s)]) }));
+  const oma = demonOstot.find(
+    (o) => o.pvm === osto.pvm && o.tuotteet.reduce((a, [, s]) => a + s, 0) === brutto,
+  );
+  const nimi = normalisoiNimi(osto.myyja);
+  const avain =
+    oma?.avain ??
+    (Object.keys(TOIMITTAJAT) as ToimittajaAvain[]).find(
+      (a) => normalisoiNimi(TOIMITTAJAT[a].nimi) === nimi,
+    );
+  const myyja: Myyja = avain
+    ? TOIMITTAJAT[avain]
+    : { nimi: osto.myyja, ytunnus: '', osoite: 'Mannerheimintie 1, 00100 Helsinki' };
+  const alv = oma?.alv ?? demonOstot.find((o) => o.avain === avain)?.alv ?? 25.5;
+  const verkkotunnus = myyja.nimi
+    .toLowerCase()
+    .replace(/ (oy|ay)$/, '')
+    .replace(/ä/g, 'a')
+    .replace(/ö/g, 'o')
+    .replace(/[^a-z0-9]/g, '');
+  return {
+    lahettaja: myyja.nimi,
+    osoite: `kuitit@${verkkotunnus || 'myyja'}.example`,
+    aihe: (avain && AIHEET[avain]) ?? 'Kuitti ostoksestasi',
+    alv,
+    brutto,
+    liite: {
+      nimi: 'kuitti.pdf',
+      data: luoKuittiPdf(
+        kuitinRivit({
+          myyja,
+          pvm: osto.pvm,
+          klo: oma?.klo ?? '12:00',
+          tuotteet: oma?.tuotteet ?? [['Ostos', brutto]],
+          alv,
+        }),
+      ),
+    },
   };
 }
 

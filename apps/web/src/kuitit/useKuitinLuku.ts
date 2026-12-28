@@ -1,6 +1,6 @@
 import type { Kuitti } from '@penni/engine';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { type LukuVaihe, type Lukumalli, lueKuitti } from './lueKuitti.js';
+import { type LukuTulos, type LukuVaihe, type Lukumalli, lueKuitti } from './lueKuitti.js';
 import { type MalliYmparisto, annaMalliYmparisto } from './malliYmparisto.js';
 import { jaettuPaattelija, lukumalliPaattelijasta } from './paattely.js';
 
@@ -84,14 +84,15 @@ export function useKuitinLuku() {
     setTila({ vaihe: 'lepo' });
   }, []);
 
-  const lue = useCallback(
-    (liite: LuettavaLiite) => {
+  /** Kuten `lue`, mutta palauttaa myös tuloksen; hylätty luku on `peruttu`. */
+  const lueTulos = useCallback(
+    (liite: LuettavaLiite): Promise<LukuTulos> => {
       peru();
       const oma = new AbortController();
       ohjain.current = oma;
       const r = riippuvuudet.current;
       const ymparisto = r.ymparisto();
-      void lueKuitti(liite.data, liite.tyyppi, {
+      return lueKuitti(liite.data, liite.tyyppi, {
         pdfTeksti: r.pdfTeksti,
         rasteroiPdf: r.rasteroiPdf,
         malli: () => jonotettuMalli(r.malli(), oma.signal),
@@ -110,16 +111,18 @@ export function useKuitinLuku() {
           return kylla;
         },
       }).then((tulos) => {
-        if (oma.signal.aborted) return;
+        if (oma.signal.aborted) return { ok: false, syy: 'peruttu' };
         ohjain.current = null;
         if (tulos.ok) setTila({ vaihe: 'luettu', liiteId: liite.id, kuitti: tulos.kuitti });
         else if (tulos.syy === 'eiGpu' || tulos.syy === 'tyhja' || tulos.syy === 'virhe')
           setTila({ vaihe: 'eiLuettu', syy: tulos.syy });
         else setTila({ vaihe: 'lepo' });
+        return tulos;
       });
     },
     [peru],
   );
+  const lue = useCallback((liite: LuettavaLiite) => void lueTulos(liite), [lueTulos]);
 
   const vastaaLupaan = useCallback((kylla: boolean) => {
     const vastaa = lupaVastaus.current;
@@ -137,5 +140,5 @@ export function useKuitinLuku() {
     [],
   );
 
-  return { tila, lue, peru, vastaaLupaan, kuittaa };
+  return { tila, lue, lueTulos, peru, vastaaLupaan, kuittaa };
 }

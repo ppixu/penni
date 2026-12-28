@@ -93,7 +93,12 @@ export function TarkistettavatSivu({ lehti }: { lehti: TarkistusLehti }) {
           <p className="text-[13px] text-[var(--text-muted)]">Ladataan…</p>
         ) : lehti === 'kuitit' ? (
           kuitit.rivit.length > 0 ? (
-            <KuititLista rivit={kuitit.rivit} kumppanit={kumppanit} onViesti={setKuittiviesti} />
+            <KuititLista
+              rivit={kuitit.rivit}
+              kumppanit={kumppanit}
+              onViesti={setKuittiviesti}
+              onEriSumma={lista.merkitseEriSumma}
+            />
           ) : (
             <Tyhja>Kuitteja ei puutu.</Tyhja>
           )

@@ -279,6 +279,11 @@ describe('poimiKuittiTekstista', () => {
     expect(t.kuitti.alue).toBe('EU');
   });
 
+  it('lukee vuoden 2026 keskimmäisen kannan 13,5 %', () => {
+    const t = poimiKuittiTekstista('Junamatkat Oy\nAlv 13,5 % 5,58\nYhteensä EUR 46,90');
+    expect(t.ok && t.kuitti.alv).toEqual([{ kanta: 13.5, netto: 4132, vero: 558, brutto: 4690 }]);
+  });
+
   it('käsittelee 0 %:n käännetyn verovelvollisuuden (netto = brutto)', () => {
     const t = poimiKuittiTekstista('Pilvipalvelu, Ltd\nTax 0%\nTotal €20.00');
     expect(t.ok).toBe(true);

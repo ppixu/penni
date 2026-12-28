@@ -1,8 +1,9 @@
 import { useKpClient } from '@/app/KpClientProvider';
 import { useInit, useTilitNumeroittain } from '@/app/kysely';
 import { type ListattuTosite, muodostaValidointiKonteksti } from '@penni/engine';
+import type { Cents } from '@penni/euro';
 import { useMemo, useState } from 'react';
-import { type Arvio, arvioiLuonnos } from './arvio.js';
+import { type Arvio, type ArvioKonteksti, arvioiLuonnos, rivinSumma } from './arvio.js';
 import { lueListanTila, tallennaListanTila } from './listanTila.js';
 import { type KirjausAjo, useKirjaaValitut } from './useKirjaaValitut.js';
 
@@ -12,6 +13,18 @@ export interface KirjattavaRivi {
   arvio: Arvio;
   valittu: boolean;
   virhe: string | undefined;
+}
+
+/** Erisummaisella kuitilla täydennetty luonnos ei ole valmis, ellei sen summaa ole sittemmin korjattu. */
+function arvioiRivi(
+  t: ListattuTosite,
+  k: ArvioKonteksti,
+  eriSumma: ReadonlyMap<number, Cents>,
+): Arvio {
+  const arvio = arvioiLuonnos(t, k);
+  if (arvio.tila === 'estetty' || eriSumma.get(t.id) !== rivinSumma(t, k.tilit).summa) return arvio;
+  const syyt = arvio.tila === 'katso' ? arvio.syyt : [];
+  return { tila: 'katso', syyt: [...syyt, 'Kuitin summa ei täsmää'] };
 }
 
 /**
@@ -24,6 +37,7 @@ export function useKirjattavienValinta(luonnokset: readonly ListattuTosite[]) {
   const tilit = useTilitNumeroittain();
   const { kirjaa: kirjaaRivit, eteneminen } = useKirjaaValitut();
   const [valinnat, setValinnat] = useState(() => lueListanTila(client).valinnat);
+  const [eriSumma, setEriSumma] = useState(() => lueListanTila(client).eriSumma);
   const [tulos, setTulos] = useState<KirjausAjo | null>(null);
 
   const konteksti = useMemo(
@@ -39,9 +53,9 @@ export function useKirjattavienValinta(luonnokset: readonly ListattuTosite[]) {
   const arviot = useMemo(
     () =>
       konteksti
-        ? luonnokset.map((tosite) => ({ tosite, arvio: arvioiLuonnos(tosite, konteksti) }))
+        ? luonnokset.map((tosite) => ({ tosite, arvio: arvioiRivi(tosite, konteksti, eriSumma) }))
         : [],
-    [konteksti, luonnokset],
+    [konteksti, luonnokset, eriSumma],
   );
   const rivit = useMemo<KirjattavaRivi[]>(
     () =>
@@ -63,6 +77,17 @@ export function useKirjattavienValinta(luonnokset: readonly ListattuTosite[]) {
     tallennaListanTila(client, { valinnat: uudet });
   }
 
+  /** Kutsutaan vasta kuitin luvun jälkeen, joten pohjana on tuorein tila eikä piirretty. */
+  function merkitseEriSumma(t: ListattuTosite) {
+    const nyt = lueListanTila(client);
+    const summat = new Map(nyt.eriSumma).set(t.id, rivinSumma(t, tilit).summa);
+    const uudet = new Map(nyt.valinnat);
+    uudet.delete(t.id); // valinta tehtiin ennen kuittia
+    tallennaListanTila(client, { eriSumma: summat, valinnat: uudet });
+    setEriSumma(summat);
+    setValinnat(uudet);
+  }
+
   async function kirjaa() {
     if (valitut.length === 0 || eteneminen !== null) return;
     setTulos(null);
@@ -82,6 +107,7 @@ export function useKirjattavienValinta(luonnokset: readonly ListattuTosite[]) {
         valittavat.map((r) => r.tosite.id),
         valittu,
       ),
+    merkitseEriSumma,
     kirjaa,
     eteneminen,
     tulos,

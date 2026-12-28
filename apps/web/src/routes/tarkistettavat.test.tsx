@@ -1,3 +1,5 @@
+import { KuitinLukuKonteksti, type KuitinLukuRiippuvuudet } from '@/kuitit/useKuitinLuku';
+import { lueTavut } from '@/liitteet/LiitteidenLataus';
 import { asetaTasmaysSilta } from '@/tasmays/silta';
 import { kiinnitaPaiva } from '@/test/kiinnitaPaiva';
 import { renderRoute } from '@/test/renderRoute';
@@ -305,6 +307,16 @@ describe('Tarkistettavat: Kuitti puuttuu', () => {
     expect(kaikki.find((t) => t.otsikko?.startsWith('VERKKO'))?.liitteita).toBe(1);
   });
 
+  it('Gmail-haun jälkeen rivi neuvoo, miten löytynyt kuitti tuodaan', async () => {
+    const { user } = await avaa(kuitittomat, KUITIT);
+    await screen.findByRole('link', { name: /^VERKKOKAUPPA/ });
+    const haku = within(rivi('VERKKOKAUPPA')).getByRole('link', { name: /^Etsi sähköpostista/ });
+    haku.addEventListener('click', (e) => e.preventDefault()); // jsdom ei avaa ikkunoita
+    await user.click(haku);
+    expect(within(rivi('VERKKOKAUPPA')).getByText(/^Löytyikö\? Lataa PDF/)).toBeInTheDocument();
+    expect(within(rivi('Luonnososto')).queryByText(/^Löytyikö/)).not.toBeInTheDocument();
+  });
+
   it('lukitun kauden tositteelle ei voi lisätä kuittia', async () => {
     await avaa(async (c) => {
       await kuitittomat(c);
@@ -332,5 +344,235 @@ describe('Tarkistettavat: Kuitti puuttuu', () => {
     const { user, router } = await avaa(kuitittomat, '/tarkistettavat?nayta=roska');
     await user.click(await screen.findByRole('button', { name: 'Kuitti puuttuu (2)' }));
     expect(router.state.location.search).toEqual({ nayta: 'kuitit' });
+  });
+});
+
+describe('Tarkistettavat: puuttuva kuitti luetaan', () => {
+  const ALV_SEED = {
+    ...SEED,
+    tilit: [
+      ...SEED.tilit,
+      { numero: 7200, tyyppi: 'D', nimi: { fi: 'Matkat' }, alvlaji: 21, alvprosentti: 13.5 },
+      { numero: 7530, tyyppi: 'DH', nimi: { fi: 'Edustus' } },
+    ],
+    asetukset: { ...SEED.asetukset, AlvVelvollinen: 'true' },
+  };
+  /** Tekstikerros on tiedoston sisältö; malli puuttuu kuten selaimessa ilman näytönohjainta. */
+  const LUKU: KuitinLukuRiippuvuudet = {
+    pdfTeksti: async (pdf) => new TextDecoder().decode(await lueTavut(pdf as File)),
+    rasteroiPdf: async (pdf) => pdf,
+    malli: () => ({
+      saatavilla: async () => false,
+      lataa: async () => {},
+      tulkitse: async () => '',
+    }),
+    ymparisto: () => ({
+      latausAsetukset: { selainValimuisti: true },
+      onkoLupa: async () => false,
+      annaLupa: async () => {},
+    }),
+  };
+  const kuitti = (summa: string, alv = 'Alv 13,5 % 1,19', valuutta = 'EUR') =>
+    new File(
+      [`Junamatkat Pohjola Oy\nPäiväys 07.03.2026\n${alv}\nYhteensä ${valuutta} ${summa}`],
+      'kuitti.pdf',
+      { type: 'application/pdf' },
+    );
+  const kuva = () => new File(['x'], 'kuitti.jpg', { type: 'image/jpeg' });
+
+  /** Junamatka 10,00 € ilman kuittia; `tili` ja `tila` testin mukaan. */
+  async function avaaJuna(
+    lisat: Lisat = {},
+    luku = LUKU,
+    muuta: (c: KpClient) => Promise<unknown> = async () => {},
+  ) {
+    let id = 0;
+    const nakyma = await renderRoute('/tarkistettavat?nayta=kuitit', {
+      seed: ALV_SEED,
+      arrange: async (c) => {
+        id = (await lisaa(c, '2026-03-07', 'Juna', { kuitti: false, tili: 7200, ...lisat })).id;
+        await muuta(c);
+      },
+      wrapper: (lapset) => (
+        <KuitinLukuKonteksti.Provider value={luku}>{lapset}</KuitinLukuKonteksti.Provider>
+      ),
+    });
+    const kentta = await screen.findByLabelText('Lisää kuitti: Juna');
+    const { user, client } = nakyma;
+    return {
+      ...nakyma,
+      anna: (f: File) => user.upload(kentta, f),
+      viennit: async () =>
+        (await client.haeTosite(id))?.viennit.map((v) => [
+          v.tili,
+          v.debet,
+          v.kredit,
+          v.alvProsentti,
+        ]),
+      liitteita: async () => (await client.haeLiitteet(id)).length,
+    };
+  }
+  const ALUSSA = [
+    [7200, 1000, 0, 0],
+    [1910, 0, 1000, 0],
+  ];
+
+  it('täsmäävä kuitti täyttää luonnoksen alv:n, ja viennit täsmäävät', async () => {
+    const { anna, viennit, liitteita } = await avaaJuna();
+    await anna(kuitti('10,00'));
+    expect(
+      await screen.findByText('Kuitti lisätty: Juna. Alv 13,5 % täytetty.'),
+    ).toBeInTheDocument();
+    expect(await viennit()).toEqual([
+      [7200, 881, 0, 13.5],
+      [1763, 119, 0, 13.5],
+      [1910, 0, 1000, 0],
+    ]);
+    expect(await liitteita()).toBe(1);
+  });
+
+  it('eri summa kysytään, eikä Peruuta tallenna mitään', async () => {
+    const { user, anna, viennit, liitteita } = await avaaJuna();
+    await anna(kuitti('9,90'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Kuitin summa on 9,90 €, pankissa 10,00 €. Onko tämä oikea kuitti?',
+    );
+    expect(await liitteita()).toBe(0);
+    await user.click(screen.getByRole('button', { name: 'Peruuta' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(await liitteita()).toBe(0);
+    expect(await viennit()).toEqual(ALUSSA);
+  });
+
+  it('Lisää silti tallentaa kuitin ilman alv:tä, eikä luonnosta valita valmiiksi', async () => {
+    const { user, anna, viennit, liitteita } = await avaaJuna();
+    await anna(kuitti('9,90'));
+    await user.click(await screen.findByRole('button', { name: 'Lisää silti' }));
+    expect(
+      await screen.findByText('Kuitti lisätty: Juna. Alv:ta ei täytetty, tarkista se.'),
+    ).toBeInTheDocument();
+    expect(await liitteita()).toBe(1);
+    expect(await viennit()).toEqual(ALUSSA);
+    await user.click(screen.getByRole('button', { name: /^Kirjattavat/ }));
+    expect(await screen.findByText('Kuitin summa ei täsmää')).toBeInTheDocument();
+    expect(ruutu('Juna')).not.toBeChecked();
+  });
+
+  it('vieraan valuutan kuitin summaa ei verrata', async () => {
+    const { anna, liitteita } = await avaaJuna();
+    await anna(kuitti('11,50', 'Alv 0', 'USD'));
+    expect(
+      await screen.findByText('Kuitti lisätty: Juna. Alv:ta ei löytynyt kuitista, tarkista se.'),
+    ).toBeInTheDocument();
+    expect(await liitteita()).toBe(1);
+  });
+
+  it('kuva ilman lukumallia tallennetaan, ja alv pyydetään tarkistamaan', async () => {
+    const { anna, viennit, liitteita } = await avaaJuna();
+    await anna(kuva());
+    expect(
+      await screen.findByText('Kuitti lisätty: Juna. Alv:ta ei löytynyt kuitista, tarkista se.'),
+    ).toBeInTheDocument();
+    expect(await liitteita()).toBe(1);
+    expect(await viennit()).toEqual(ALUSSA);
+  });
+
+  it('alv:stä ei puhuta, kun yritys ei ole alv-velvollinen', async () => {
+    const { anna, viennit } = await avaaJuna({}, LUKU, (c) =>
+      c.paivitaAsetukset({ AlvVelvollinen: 'false' }),
+    );
+    await anna(kuitti('10,00'));
+    expect(await screen.findByText('Kuitti lisätty: Juna.')).toBeInTheDocument();
+    expect(await viennit()).toEqual(ALUSSA);
+  });
+
+  it('edustuskulusta ei vähennetä alv:tä', async () => {
+    const { anna, viennit } = await avaaJuna({ tili: 7530 });
+    await anna(kuitti('10,00'));
+    expect(await screen.findByText('Kuitti lisätty: Juna.')).toBeInTheDocument();
+    expect(await viennit()).toEqual([
+      [7530, 1000, 0, 0],
+      [1910, 0, 1000, 0],
+    ]);
+  });
+
+  it('kirjatun tositteen viennit säilyvät, ja puuttuva alv kerrotaan', async () => {
+    const { anna, viennit, liitteita } = await avaaJuna({ tila: TositeTila.KIRJANPIDOSSA });
+    await anna(kuitti('10,00'));
+    expect(
+      await screen.findByText(
+        'Kuitti lisätty: Juna. Kuitissa on alv 13,5 %, jota ei ole kirjattu. Avaa tosite ja tarkista.',
+      ),
+    ).toBeInTheDocument();
+    expect(await viennit()).toEqual(ALUSSA);
+    expect(await liitteita()).toBe(1);
+  });
+
+  it('käyttäjän valitsemaan alv:hen ei kosketa', async () => {
+    const { anna, viennit, client } = await avaaJuna();
+    const [t] = await client.listaaTositteet({ bucket: 'luonnos' });
+    if (!t) throw new Error('luonnos');
+    const { id, tunniste: _, liitteita: __, ...syote } = t;
+    const omat = t.viennit.map((v) => (v.tili === 7200 ? { ...v, alvKoodi: 21 } : v));
+    await client.paivitaTosite(id, { ...syote, viennit: omat });
+    await anna(kuitti('10,00'));
+    expect(await screen.findByText('Kuitti lisätty: Juna.')).toBeInTheDocument();
+    expect(await viennit()).toEqual(ALUSSA);
+  });
+
+  it('luku näkyy rivillä eikä estä muita rivejä', async () => {
+    let valmis = () => {};
+    const { user, anna, client } = await avaaJuna(
+      {},
+      {
+        ...LUKU,
+        // Vain ensimmäinen luku jää odottamaan.
+        pdfTeksti: (pdf) =>
+          new Promise((r) => {
+            const lue = () => r(LUKU.pdfTeksti(pdf));
+            if (valmis.name === 'lue') lue();
+            else valmis = lue;
+          }),
+      },
+      async (c) => {
+        await lisaa(c, '2026-03-05', 'Paperi', { kuitti: false });
+      },
+    );
+    await anna(kuitti('10,00'));
+    expect(await within(rivi('Juna')).findByText('Luetaan…')).toBeInTheDocument();
+    expect(screen.getByLabelText('Lisää kuitti: Juna')).toBeDisabled();
+    await user.upload(screen.getByLabelText('Lisää kuitti: Paperi'), kuitti('10,00'));
+    expect(
+      await screen.findByText('Kuitti lisätty: Paperi. Alv 13,5 % täytetty.'),
+    ).toBeInTheDocument();
+    const juna = (await client.listaaTositteet({ bucket: 'luonnos' })).find(
+      (t) => t.otsikko === 'Juna',
+    );
+    expect(juna?.liitteita).toBe(0);
+    valmis();
+    expect(
+      await screen.findByText('Kuitti lisätty: Juna. Alv 13,5 % täytetty.'),
+    ).toBeInTheDocument();
+  });
+
+  it('valokuva luetaan mallilla, kun käyttäjä antaa rivillä luvan', async () => {
+    const teksti = 'Junamatkat Pohjola Oy\nAlv 13,5 % 1,19\nYhteensä EUR 10,00';
+    const { user, anna, viennit } = await avaaJuna(
+      {},
+      {
+        ...LUKU,
+        malli: () => ({
+          saatavilla: async () => true,
+          lataa: async () => {},
+          tulkitse: async () => teksti,
+        }),
+      },
+    );
+    await anna(kuva());
+    await user.click(await within(rivi('Juna')).findByRole('button', { name: 'Lataa ja lue' }));
+    expect(
+      await screen.findByText('Kuitti lisätty: Juna. Alv 13,5 % täytetty.'),
+    ).toBeInTheDocument();
+    expect(await viennit()).toHaveLength(3);
   });
 });

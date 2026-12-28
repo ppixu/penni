@@ -1,4 +1,5 @@
 export * from './kuittiTosite.js';
+export * from './taydennaKuitinAlv.js';
 export * from './nimi.js';
 export * from './poimiTiliote.js';
 export * from './tasmaytaTiliote.js';
