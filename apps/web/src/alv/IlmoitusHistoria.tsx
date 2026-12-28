@@ -87,6 +87,7 @@ export function IlmoitusHistoria({
                         if (kausi) onValitse(kausi);
                       }}
                       onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget) return; // rivin linkit ja painikkeet
                         if ((e.key === 'Enter' || e.key === ' ') && kausi) {
                           e.preventDefault();
                           onValitse(kausi);

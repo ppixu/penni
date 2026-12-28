@@ -91,6 +91,7 @@ export function LahtevatTaulu({ rivit }: { rivit: LaskuluonnosRivi[] }) {
         key={r.tosite}
         onClick={avaa}
         onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return; // rivin linkit ja painikkeet
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             avaa();

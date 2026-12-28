@@ -621,6 +621,7 @@ function Selaus() {
                       key={row.id}
                       onClick={avaa}
                       onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget) return; // rivin linkit ja painikkeet
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
                           avaa();
