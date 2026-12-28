@@ -106,16 +106,13 @@ const TEKOALYT: { label: string; Ohje: (p: { yhteys: Yhteys }) => ReactNode }[] 
         <Vaiheet>
           <li>Avaa Clauden asetukset ja valitse Developer → Edit Config.</li>
           <li>
-            Avaa tiedosto <Koodi>claude_desktop_config.json</Koodi> TextEditissä, liitä tämä sen
-            sisällöksi ja tallenna.
+            Avaa tiedosto <Koodi>claude_desktop_config.json</Koodi> TextEditissä. Jos se on tyhjä,
+            liitä tämä sen sisällöksi. Jos siinä on jo asetuksia, älä korvaa niitä: lisää vain
+            penni-kohta <Koodi>mcpServers</Koodi>-osaan. Tallenna.
           </li>
           <li>Lopeta Claude (⌘Q) ja avaa se uudelleen.</li>
         </Vaiheet>
         <Kopioitava nimi="asetus" teksti={jsonAsetus(yhteys)} koodi />
-        <p className={PIENI}>
-          Jos tiedostossa on jo asetuksia, älä korvaa niitä: lisää vain penni-kohta{' '}
-          <Koodi>mcpServers</Koodi>-osaan.
-        </p>
       </>
     ),
   },

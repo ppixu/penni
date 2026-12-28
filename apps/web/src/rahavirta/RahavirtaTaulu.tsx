@@ -1,5 +1,5 @@
 import { useInit } from '@/app/kysely';
-import { LajiteltavaOtsikko } from '@/components/LajiteltavaOtsikko';
+import { LajiteltavaOtsikko, sarakeLuokka } from '@/components/LajiteltavaOtsikko';
 import { Button } from '@/components/ui/button';
 import { MuistutusDialog } from '@/laskutus/MuistutusDialog';
 import { SuoritusDialog } from '@/laskutus/SuoritusDialog';
@@ -123,6 +123,7 @@ export function RahavirtaTaulu({
       ? [
           {
             id: 'valinta',
+            meta: { puhelimella: false },
             header: () => <span className="sr-only">Valitse muistutettavaksi</span>,
             cell: ({ row }) => {
               const r = row.original;
@@ -153,10 +154,16 @@ export function RahavirtaTaulu({
         return tunniste ?? r.otsikko ?? '—';
       },
     },
-    { id: 'kumppani', header: 'Kumppani', accessorFn: (r) => r.kumppaniNimi ?? '—' },
+    {
+      id: 'kumppani',
+      header: 'Kumppani',
+      accessorFn: (r) => r.kumppaniNimi ?? '—',
+      meta: { puhelimella: false },
+    },
     {
       id: 'laji',
       header: 'Laji',
+      meta: { puhelimella: false },
       cell: ({ row }) => (
         <span className="inline-flex items-center gap-1.5">
           {row.original.muistutus ? 'Muistutus' : onkoLasku(row.original) ? 'Lasku' : 'Suora'}
@@ -177,13 +184,13 @@ export function RahavirtaTaulu({
       id: 'netto',
       header: 'Netto',
       accessorFn: (r) => muotoileEuro(r.netto),
-      meta: { oikealle: true },
+      meta: { oikealle: true, puhelimella: false },
     },
     {
       id: 'alv',
       header: 'ALV',
       accessorFn: (r) => muotoileEuro(r.alv),
-      meta: { oikealle: true },
+      meta: { oikealle: true, puhelimella: false },
     },
     {
       id: 'summa',
@@ -195,7 +202,7 @@ export function RahavirtaTaulu({
       id: 'erapvm',
       header: 'Eräpvm',
       accessorFn: (r) => (r.erapvm ? muotoilePvm(r.erapvm) : '—'),
-      meta: { oikealle: true },
+      meta: { oikealle: true, puhelimella: false },
     },
     {
       id: 'avoin',
@@ -234,6 +241,7 @@ export function RahavirtaTaulu({
     },
     {
       id: 'merkit',
+      meta: { puhelimella: false },
       header: () => <span className="sr-only">Kuitti ja alkuperä</span>,
       cell: ({ row }) => (
         <span className="inline-flex items-center gap-2">
@@ -323,7 +331,10 @@ export function RahavirtaTaulu({
                 const kentta = h.column.id;
                 if (!onRahavirtaLajittelukentta(kentta)) {
                   return (
-                    <th key={h.id} className="px-[10px] pb-[7px]">
+                    <th
+                      key={h.id}
+                      className={`px-[10px] pb-[7px] puhelin:px-[5px] ${sarakeLuokka(h.column.columnDef.meta)}`}
+                    >
                       {flexRender(h.column.columnDef.header, h.getContext())}
                     </th>
                   );
@@ -335,6 +346,7 @@ export function RahavirtaTaulu({
                     nouseva={lajittelu.suunta === 'nouseva'}
                     saavutettavaNimi={`Lajittele ${RAHAVIRTA_KENTAN_NIMI[kentta as RahavirtaLajittelukentta]} mukaan`}
                     oikealle={h.column.columnDef.meta?.oikealle}
+                    luokka={sarakeLuokka(h.column.columnDef.meta)}
                     onLajittele={() => onLajittelu(seuraavaRahavirtaLajittelu(lajittelu, kentta))}
                   >
                     {flexRender(h.column.columnDef.header, h.getContext())}
@@ -372,9 +384,9 @@ export function RahavirtaTaulu({
                 {row.getVisibleCells().map((cell) => (
                   <td
                     key={cell.id}
-                    className={`px-[10px] py-[9px] tabular-nums ${
+                    className={`px-[10px] py-[9px] tabular-nums puhelin:px-[5px] ${
                       cell.column.columnDef.meta?.oikealle ? 'text-right' : ''
-                    }`}
+                    } ${sarakeLuokka(cell.column.columnDef.meta)}`}
                   >
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </td>

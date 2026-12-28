@@ -105,9 +105,9 @@ describe('Tositeselaus', () => {
     // Aktiivisen napin uusi painallus palaa koko tilikauteen.
     await user.click(qNappi('Q2'));
     await screen.findByText('250,00 €');
-    await user.click(screen.getByRole('button', { name: 'Luonnokset' }));
+    await user.selectOptions(screen.getByLabelText('Tositteiden tila'), 'Luonnokset');
     await screen.findByText('Ei tositteita valituilla ehdoilla.');
-    await user.click(screen.getByRole('button', { name: 'Kirjanpidossa' }));
+    await user.selectOptions(screen.getByLabelText('Tositteiden tila'), 'Kirjanpidossa');
     await screen.findByText('250,00 €');
   });
 
@@ -558,7 +558,7 @@ describe('Tositeselaus', () => {
         },
       });
       await screen.findByText('Ei menoja. Luo ensimmäinen ostolasku.');
-      await user.click(screen.getByRole('button', { name: 'Luonnokset' }));
+      await user.selectOptions(screen.getByLabelText('Tositteiden tila'), 'Luonnokset');
       const rivi = (await screen.findByText('Kahvila')).closest('tr') as HTMLElement;
       expect(within(rivi).getByText('Luonnos')).toBeInTheDocument();
       await user.click(rivi);
@@ -616,17 +616,14 @@ describe('Tositeselaus', () => {
     it('palauttaa viimeksi valitut suodattimet, kun näkymä avataan uudelleen', async () => {
       const eka = await selaus();
       await screen.findByText('250,00 €');
-      await eka.user.click(screen.getByRole('button', { name: 'Luonnokset' }));
+      await eka.user.selectOptions(screen.getByLabelText('Tositteiden tila'), 'Luonnokset');
       await eka.user.click(qNappi('Q2'));
       await eka.user.click(screen.getByRole('button', { name: 'Menot' }));
       eka.unmount();
 
       await renderRoute('/tositteet', { seed: SEED });
       await screen.findByRole('group', { name: 'Aikaväli' });
-      expect(screen.getByRole('button', { name: 'Luonnokset' })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      );
+      expect(screen.getByLabelText('Tositteiden tila')).toHaveDisplayValue('Luonnokset');
       expect(screen.getByRole('button', { name: 'Menot' })).toHaveAttribute('aria-pressed', 'true');
       expect(qNappi('Q2')).toHaveAttribute('aria-pressed', 'true');
       // Väli lasketaan valinnasta vasta kun tilikaudet on haettu.
@@ -667,10 +664,7 @@ describe('Tositeselaus', () => {
       expect(painetutAikavalit().map((n) => n.textContent)).toEqual(['Tämä vuosi']);
       avaaPaivat();
       expect(screen.getByLabelText('Alkaen')).toHaveValue('2026-01-01');
-      expect(screen.getByRole('button', { name: 'Kirjanpidossa' })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      );
+      expect(screen.getByLabelText('Tositteiden tila')).toHaveDisplayValue('Kirjanpidossa');
     });
   });
 
@@ -813,7 +807,11 @@ describe('Tositeselaus — Tulot-näkymän Lähtevät-välilehti', () => {
       'aria-pressed',
       'true',
     );
-    await user.click(screen.getByRole('button', { name: 'Kirjatut' }));
+    await user.click(
+      within(screen.getByRole('group', { name: 'Maksutila' })).getByRole('button', {
+        name: 'Kaikki',
+      }),
+    );
     await screen.findByText('Ei tuloja. Luo ensimmäinen lasku.');
     expect(screen.queryByRole('row', { name: /Asiakas Oy/ })).not.toBeInTheDocument();
   });

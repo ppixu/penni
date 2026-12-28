@@ -1,5 +1,9 @@
 import type { ReactNode } from 'react';
 
+/** Sarakkeen otsikon ja solujen näkyvyys: `meta.puhelimella: false` piilottaa puhelimella. */
+export const sarakeLuokka = (meta: { puhelimella?: boolean } | undefined): string =>
+  meta?.puhelimella === false ? 'puhelin:hidden' : '';
+
 /**
  * Taulukon lajiteltava sarakeotsikko: koko otsikko on painike, aktiivinen sarake näyttää
  * suuntanuolen ja `aria-sort`-tilan. Yhteinen tositeluettelolle ja Tulot/Menot-listoille.
@@ -9,6 +13,7 @@ export function LajiteltavaOtsikko({
   nouseva,
   saavutettavaNimi,
   oikealle,
+  luokka = '',
   onLajittele,
   children,
 }: {
@@ -17,15 +22,16 @@ export function LajiteltavaOtsikko({
   /** Painikkeen nimi ruudunlukijalle, esim. "Lajittele summan mukaan". */
   saavutettavaNimi: string;
   oikealle?: boolean | undefined;
+  luokka?: string;
   onLajittele: () => void;
   children: ReactNode;
 }) {
   return (
     <th
       aria-sort={aktiivinen ? (nouseva ? 'ascending' : 'descending') : undefined}
-      className={`px-[10px] pb-[7px] text-[9px] font-semibold uppercase tracking-[0.6px] text-[var(--text-subtle)] ${
+      className={`px-[10px] pb-[7px] puhelin:px-[5px] text-[9px] font-semibold uppercase tracking-[0.6px] text-[var(--text-subtle)] ${
         oikealle ? 'text-right' : 'text-left'
-      }`}
+      } ${luokka}`}
     >
       <button
         type="button"

@@ -5,11 +5,22 @@ import { Button } from '@/components/ui/button';
 import { LaskuDokumentti } from '@/laskutus/LaskuDokumentti';
 import { LaskuLuonnos } from '@/laskutus/LaskuLuonnos';
 import { MuistutusNaytto } from '@/laskutus/MuistutusNaytto';
+import { SuoritusDialog } from '@/laskutus/SuoritusDialog';
 import { ToistoDialog } from '@/laskutus/ToistoDialog';
+import { laskuTila } from '@/laskutus/laskuTila';
 import { lataaLaskuPdf } from '@/laskutus/lataaLaskuPdf';
+import { paikallinenTanaan } from '@/lib/tanaan';
 import { HyvitaVahvistus } from '@/ostolaskut/HyvitaVahvistus';
 import { EdellinenSeuraava, useLaskuNaapurit } from '@/tositteet/EdellinenSeuraava.js';
-import { Maksutapa, TositeTyyppi, onLaskuluonnos } from '@penni/engine';
+import {
+  Maksutapa,
+  type MyyntilaskuRivi,
+  TositeTyyppi,
+  lataaKartta,
+  onLaskuluonnos,
+  tiliAsetuksesta,
+} from '@penni/engine';
+import { muotoileEuro, muotoilePvm } from '@penni/euro';
 import { laskuMalli } from '@penni/lasku-pdf';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
@@ -31,6 +42,17 @@ function LaskuReitti() {
   return <LaskuNaytto key={id} alkuHuomio={alkuHuomio} />;
 }
 
+/** Laskun maksutila otsikon alle: "Maksettu" tai avoin summa ja eräpäivä. */
+function maksunTila(r: MyyntilaskuRivi): string {
+  const tila = laskuTila(r, paikallinenTanaan());
+  if (tila === 'maksettu') return 'Maksettu';
+  const avoinna = `Avoinna ${muotoileEuro(r.avoin)}`;
+  if (!r.erapvm) return avoinna;
+  return tila === 'eraantynyt'
+    ? `${avoinna}, erääntyi ${muotoilePvm(r.erapvm)}`
+    : `${avoinna}, eräpäivä ${muotoilePvm(r.erapvm)}`;
+}
+
 function LaskuNaytto({ alkuHuomio }: { alkuHuomio: string | null }) {
   const { id } = Route.useParams();
   const navigate = useNavigate();
@@ -46,6 +68,7 @@ function LaskuNaytto({ alkuHuomio }: { alkuHuomio: string | null }) {
   );
   const [hyvitysAuki, setHyvitysAuki] = useState(false);
   const [toistoAuki, setToistoAuki] = useState(false);
+  const [maksuAuki, setMaksuAuki] = useState(false);
   const client = useKpClient();
   const { lisaa } = useLisaaLiite();
   const [pdfTyossa, setPdfTyossa] = useState(false);
@@ -118,6 +141,8 @@ function LaskuNaytto({ alkuHuomio }: { alkuHuomio: string | null }) {
   // Moottori tukee vain täyshyvitystä, joten vain koskematon lasku on hyvitettävissä —
   // tämä disabloi Hyvitän myös käteis-/korttikuiteilla, joilla avoin=0 ≠ summa.
   const myyntirivi = myyntirivit?.find((r) => r.tosite === tosite.id);
+  // Hyvityslaskulla ei ole omaa maksutilaa: erä kuuluu alkuperäiselle laskulle.
+  const lasku = tosite.tyyppi === TositeTyyppi.MYYNTILASKU ? myyntirivi : undefined;
   // Toiston pohjaan siirtyvät rivit (ennakon vähennysrivit jäävät pois): ilman niitä moottori
   // hylkää toiston (EIRIVEJA), esim. tuodulla Kitsas-laskulla, jonka rivejä ei tuotu.
   const toistettavat = (tosite.rivit ?? []).some((r) => r.ennakkoTosite == null);
@@ -125,6 +150,7 @@ function LaskuNaytto({ alkuHuomio }: { alkuHuomio: string | null }) {
     <>
       <TopBar
         otsikko={`${malli.otsikko} ${tosite.numero ?? ''}`.trim()}
+        alaotsikko={lasku && maksunTila(lasku)}
         toiminnot={
           <>
             <EdellinenSeuraava
@@ -134,6 +160,11 @@ function LaskuNaytto({ alkuHuomio }: { alkuHuomio: string | null }) {
                 void navigate({ to: '/myyntilaskut/$id', params: { id: String(seuraavaId) } })
               }
             />
+            {lasku && lasku.avoin !== 0 && (
+              <Button variant="sec" type="button" onClick={() => setMaksuAuki(true)}>
+                Kirjaa maksu
+              </Button>
+            )}
             {/* Toisto vaatii kirjatun myyntilaskun (spec §5.2); tämä näkymä näyttää vain kirjattuja,
                 luonnos avautuu lomakkeena ilman tätä nappia. Hyvityslaskua ei toisteta. */}
             {tosite.tyyppi === TositeTyyppi.MYYNTILASKU && (
@@ -192,6 +223,15 @@ function LaskuNaytto({ alkuHuomio }: { alkuHuomio: string | null }) {
             setToistoAuki(false);
             void navigate({ to: '/toistot' });
           }}
+        />
+      )}
+      {maksuAuki && lasku && (
+        <SuoritusDialog
+          lasku={lasku}
+          tilit={lataaKartta(init.tilit)}
+          oletusRahatili={tiliAsetuksesta(init.asetukset, 'LaskuMaksutili')}
+          onPeruuta={() => setMaksuAuki(false)}
+          onSuljeJaPaivita={() => setMaksuAuki(false)}
         />
       )}
       {hyvitysAuki && (
