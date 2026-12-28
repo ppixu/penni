@@ -1,6 +1,4 @@
-import { TulossaSivu } from '@/components/TulossaSivu';
+import { TekoalySivu } from '@/tekoaly/TekoalySivu';
 import { createFileRoute } from '@tanstack/react-router';
 
-export const Route = createFileRoute('/tekoaly')({
-  component: () => <TulossaSivu otsikko="Tekoäly" />,
-});
+export const Route = createFileRoute('/tekoaly')({ component: TekoalySivu });

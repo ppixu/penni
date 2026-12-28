@@ -1,6 +1,6 @@
 import type { KysySilta } from '@penni/kysy';
 import type { TasmaysSilta } from '@penni/luku';
-import type { MalliSilta, SuodatinSilta, TuontiSilta } from '@penni/tuonti';
+import type { MalliSilta, SuodatinSilta, TekoalySilta, TuontiSilta } from '@penni/tuonti';
 
 declare global {
   interface Window {
@@ -11,7 +11,8 @@ declare global {
           Partial<TasmaysSilta> &
           Partial<KysySilta> &
           Partial<MalliSilta> &
-          Partial<SuodatinSilta> & {
+          Partial<SuodatinSilta> &
+          Partial<TekoalySilta> & {
             /** True App Store -koonnissa (esilatauksen process.mas). */
             readonly appStore?: boolean;
           })
