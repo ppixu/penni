@@ -220,28 +220,32 @@ export function Sidebar({
         <NavigointiNapit />
       </div>
       <TilikausiValitsin />
-      {ryhmat.map((kohdat) => (
-        <div key={kohdat[0]?.to} className="mb-3 flex flex-col gap-[2px]">
-          {kohdat.map((kohta) => (
-            <NavLinkki
-              key={kohta.to}
-              kohta={kohta}
-              maara={kohta === TARKISTETTAVAT ? kirjattavia : 0}
-              onSiirry={onSulje}
-            />
-          ))}
-        </div>
-      ))}
-      <div className="mt-auto flex flex-col gap-[3px]">
-        {NAV_ALA.map((kohta) => (
-          <NavLinkki key={kohta.to} kohta={kohta} onSiirry={onSulje} />
+      {/* Matalassa ikkunassa vain linkit vierivät: kirjan vaihdon valikko on sivupalkkia leveämpi,
+          joten se ei saa jäädä vierivän alueen sisään. */}
+      <div className="-mx-[3px] flex min-h-0 flex-1 flex-col overflow-y-auto px-[3px] puhelin:flex-none puhelin:overflow-visible">
+        {ryhmat.map((kohdat) => (
+          <div key={kohdat[0]?.to} className="mb-3 flex flex-col gap-[2px]">
+            {kohdat.map((kohta) => (
+              <NavLinkki
+                key={kohta.to}
+                kohta={kohta}
+                maara={kohta === TARKISTETTAVAT ? kirjattavia : 0}
+                onSiirry={onSulje}
+              />
+            ))}
+          </div>
         ))}
-        <Erotin />
-        {/* Demossa ei luoda uutta kirjaa: muistissa oleva demokirja palautetaan latauksella. */}
-        {DEMO ? <DemoMerkki /> : <NavLinkki kohta={UUSI_KIRJANPITO} onSiirry={onSulje} />}
-        <Erotin />
-        <KirjanVaihto kirjanpito={kirjanpito} />
+        <div className="mt-auto flex flex-col gap-[3px]">
+          {NAV_ALA.map((kohta) => (
+            <NavLinkki key={kohta.to} kohta={kohta} onSiirry={onSulje} />
+          ))}
+          <Erotin />
+          {/* Demossa ei luoda uutta kirjaa: muistissa oleva demokirja palautetaan latauksella. */}
+          {DEMO ? <DemoMerkki /> : <NavLinkki kohta={UUSI_KIRJANPITO} onSiirry={onSulje} />}
+        </div>
       </div>
+      <Erotin />
+      <KirjanVaihto kirjanpito={kirjanpito} />
       {kayttaja && (
         <div className="mt-2 px-[5px] text-[10.5px] text-[var(--text-subtle)]">
           <div className="truncate">{kayttaja.kayttaja.nimi ?? kayttaja.kayttaja.email}</div>
