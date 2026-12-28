@@ -95,12 +95,12 @@ export function TarkistettavatSivu({ lehti }: { lehti: TarkistusLehti }) {
           kuitit.rivit.length > 0 ? (
             <KuititLista rivit={kuitit.rivit} kumppanit={kumppanit} onViesti={setKuittiviesti} />
           ) : (
-            <Tyhja>Kaikilla ostoilla on kuitti.</Tyhja>
+            <Tyhja>Kuitteja ei puutu.</Tyhja>
           )
         ) : kirjattavat.rivit.length > 0 ? (
           <KirjattavatLista lista={lista} kumppanit={kumppanit} />
         ) : (
-          <Tyhja>Kaikki on kirjattu.</Tyhja>
+          <Tyhja>Ei kirjattavia luonnoksia.</Tyhja>
         )}
       </section>
     </>

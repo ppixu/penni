@@ -122,6 +122,10 @@ export function UusiKirjanpitoVelho() {
               <input type="checkbox" checked={alv} onChange={(e) => setAlv(e.target.checked)} />
               Arvonlisäverovelvollinen
             </label>
+            <p className="-mt-3 ml-6 text-[12px] text-[var(--text-muted)]">
+              Rastita, jos yritys on arvonlisäverorekisterissä. Voit muuttaa tätä myöhemmin
+              asetuksissa.
+            </p>
             <div>
               <Button
                 type="button"

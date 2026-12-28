@@ -222,13 +222,13 @@ describe('Tarkistettavat: Kirjattavat', () => {
 
   it('tyhjä tila ohjaa tiliotteen tuontiin tai uuteen tositteeseen', async () => {
     const { unmount } = await avaa(async () => {});
-    expect(await screen.findByText('Kaikki on kirjattu.')).toBeInTheDocument();
+    expect(await screen.findByText('Ei kirjattavia luonnoksia.')).toBeInTheDocument();
     const sivu = () => within(screen.getByRole('region', { name: 'tarkistettavat' }));
     expect(sivu().getByRole('link', { name: 'Uusi tosite' })).toBeInTheDocument();
     unmount();
     asetaTasmaysSilta({} as never);
     await avaa(async () => {});
-    await screen.findByText('Kaikki on kirjattu.');
+    await screen.findByText('Ei kirjattavia luonnoksia.');
     expect(sivu().getByRole('link', { name: 'Tuo tiliote' })).toBeInTheDocument();
   });
 
@@ -300,7 +300,7 @@ describe('Tarkistettavat: Kuitti puuttuu', () => {
     fireEvent.drop(rivi('VERKKOKAUPPA'), {
       dataTransfer: { files: [tiedosto()], types: ['Files'] },
     });
-    expect(await screen.findByText('Kaikilla ostoilla on kuitti.')).toBeInTheDocument();
+    expect(await screen.findByText('Kuitteja ei puutu.')).toBeInTheDocument();
     const kaikki = await client.listaaTositteet({ bucket: 'kirjanpidossa' });
     expect(kaikki.find((t) => t.otsikko?.startsWith('VERKKO'))?.liitteita).toBe(1);
   });
