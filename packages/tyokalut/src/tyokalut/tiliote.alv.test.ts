@@ -170,6 +170,26 @@ describe('tiliote: rivin alv', () => {
     expect(tulos.rivit[0].huomautus).toContain('ei ole alv-velvollinen');
   });
 
+  it('alv-valinta ennen alv-velvollisuuden alkua jää riville virheeksi, ei katoa', async () => {
+    const { tulos } = await aja(uusiKirja({ AlvAlkaa: '2026-10-20' }), [
+      { nro: 1, tili: 7300, alvProsentti: 25.5 },
+      { nro: 2, tili: 7300, alvProsentti: 13.5 },
+    ]);
+    expect(tulos.rivit[0]).toMatchObject({ luonnos: null });
+    expect(tulos.rivit[0].virhe).toContain('ei ole alv-velvollinen');
+    expect(tulos.rivit[1]).toMatchObject({ virhe: null, luonnos: expect.any(Number) });
+  });
+
+  it('lukittu kausi: kuitti liitetään kerran, ja alv:n puuttumisesta huomautetaan', async () => {
+    const client = uusiKirja();
+    await aja(client, [{ nro: 1, tili: 7300 }], []);
+    await client.paivitaAsetukset({ TilitPaatetty: '2026-10-05' });
+    const { tulos } = await aja(client, [{ nro: 1 }, { nro: 2, tili: 7300 }]);
+    expect(tulos.rivit[0]).toMatchObject({ kuittiLiitetty: true, virhe: null });
+    expect(tulos.rivit[0].huomautus).toContain('alv:tä ei voitu täyttää');
+    expect(tulos.rivit[1].luonnos).toEqual(expect.any(Number)); // muut rivit jatkuvat
+  });
+
   it('esikatselu näyttää oletustilin ja alv:n, joilla luonnos tehtäisiin', async () => {
     const client = uusiKirja();
     const { tulos } = await aja(client);

@@ -66,6 +66,16 @@ describe('taydennaKuitinAlv', () => {
     expect(saldo(uudet ?? [])).toBe(0);
   });
 
+  it('dollarikuitin alennusprosentti ei ole alv', () => {
+    const dollarit = kuitti({
+      valuutta: 'USD',
+      bruttoSumma: snt(5200),
+      veloitettuEur: snt(4690),
+      alv: [{ kanta: 10, brutto: snt(5200) }],
+    });
+    expect(taydennaKuitinAlv(osto(), dollarit, CHART)).toBeNull();
+  });
+
   it('käännetty alv kirjataan molemmille puolille', () => {
     const uudet = taydennaKuitinAlv(
       osto(),

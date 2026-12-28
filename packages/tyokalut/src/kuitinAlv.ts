@@ -68,7 +68,9 @@ export async function taydennaLuonnoksenAlv(
   if (kuitti.valuutta === 'EUR' && kuitti.bruttoSumma !== undefined && !summaTasmaa(kuitti, summa))
     return ei('Kuitin summa ei ole sama kuin tositteen: varmista, että kuitti on oikea.');
 
-  const kannat = [...new Set(kuitti.alv.map((e) => e.kanta))].filter((k) => k > 0);
+  // Muun valuutan kuitissa ei ole Suomen alv:tä (`luoTositeMatchista`).
+  const erat = kuitti.valuutta === 'EUR' ? kuitti.alv : [];
+  const kannat = [...new Set(erat.map((e) => e.kanta))].filter((k) => k > 0);
   if (
     (kannat.length === 0 && !kuitti.kaanteinenAlv) ||
     !onkoAlvVelvollinen(init.asetukset, tosite.pvm) ||
@@ -83,12 +85,19 @@ export async function taydennaLuonnoksenAlv(
     return ei(
       `Kuitissa on alv${kuitilla}, jota ei ole kirjattu. Kirjattua tositetta ei muutettu: kerro käyttäjälle.`,
     );
-  const viennit = tosite.rivit?.length ? null : taydennaKuitinAlv(tosite.viennit, kuitti, chart);
-  if (!viennit)
-    return ei(
-      `Kuitissa on alv${kuitilla}, mutta sitä ei voitu täyttää. Korjaa luonnoksen viennit.`,
-    );
-  const { id: _id, tunniste: _tunniste, ...syote } = tosite;
-  await client.paivitaTosite(id, { ...syote, viennit });
+  // Kuitti on jo tallessa, joten virhe (lukittu kausi, puuttuva alv-tili) on huomautus: muuten
+  // kutsuja yrittäisi uudelleen ja liittäisi saman kuitin toistamiseen.
+  try {
+    const viennit = tosite.rivit?.length ? null : taydennaKuitinAlv(tosite.viennit, kuitti, chart);
+    if (!viennit)
+      return ei(
+        `Kuitissa on alv${kuitilla}, mutta sitä ei voitu täyttää. Korjaa luonnoksen viennit.`,
+      );
+    const { id: _id, tunniste: _tunniste, ...syote } = tosite;
+    await client.paivitaTosite(id, { ...syote, viennit });
+  } catch (virhe) {
+    const syy = virhe instanceof Error ? virhe.message : String(virhe);
+    return ei(`Kuitti on liitetty, mutta alv:tä ei voitu täyttää: ${syy}`);
+  }
   return { taytetty: kannat, huomautus: null };
 }

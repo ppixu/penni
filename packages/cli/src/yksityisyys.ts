@@ -56,6 +56,18 @@ const YRITYSMUOTO =
 
 const KIRJAIMET: Record<string, string> = { ä: '[äa]', ö: '[öo]', å: '[åa]' };
 
+/**
+ * Nimen osa taivutettuna: "Meikäläiselle", "Virtasen", "Lindqvistille". Astevaihtelu (Matti:
+ * Matille) jää tunnistamatta. Yksinään sukunimen -n ja -a jäävät pois: "Salon Autohuolto" ei ole
+ * työntekijä Salo.
+ */
+function taivutettuna(osa: string, yksin: boolean): string {
+  const ulkopaikka = 'll[eaä]|lt[aä]';
+  if (/.nen$/.test(osa)) return `${osa.slice(0, -3)}(?:nen|s(?:en|t[aä]|e(?:${ulkopaikka})))`;
+  const paate = yksin ? ulkopaikka : `${ulkopaikka}|n|t?[aä]`;
+  return `${osa}(?:[aeiouyäö]?(?:${paate}))?`;
+}
+
 /** Nimen kirjoitustavat hakulausekkeena: "Matti Meikäläinen", "MEIKALAINEN, MATTI"… */
 function nimenMuodot(nimi: string): string[] {
   const osat = nimi
@@ -68,7 +80,10 @@ function nimenMuodot(nimi: string): string[] {
   const [eka, vika] = [osat[0] as string, osat[osat.length - 1] as string];
   const muodot = osat.length > 2 ? [...kierrot, [eka, vika], [vika, eka]] : kierrot;
   return muodot.map((m) =>
-    m.map((o) => o.replace(/[äöå]/g, (k) => KIRJAIMET[k] as string)).join('[^\\p{L}\\p{N}]+'),
+    m
+      .map((o) => o.replace(/[äöå]/g, (k) => KIRJAIMET[k] as string))
+      .map((o) => taivutettuna(o, osat.length === 1))
+      .join('[^\\p{L}\\p{N}]+'),
   );
 }
 

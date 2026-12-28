@@ -55,6 +55,9 @@ export function puuttuvaSisalto({
   return 'vienti';
 }
 
+const vaatiiViennin = (tyyppi: number): boolean =>
+  tyyppi !== TositeTyyppi.MUISTIO && tyyppi !== TositeTyyppi.TILIOTE;
+
 /** Sama TositeSyote kuin tallennuspolulla, tarkastettavaksi annetulla tilalla. */
 function tarkastettava(
   tila: TositeEditoriTila,
@@ -87,6 +90,7 @@ export function voiTallentaaKirjattuna(
   tila: TositeEditoriTila,
   chart: readonly Tili[],
   ctx: ValidationContext,
+  oliVienteja = true,
 ): TallennusArvio {
   const tosite = tarkastettava(tila, 'kirjattu', chart);
   if (!tosite) return { voi: false, syy: MUODOSTUS_EI_ONNISTU };
@@ -104,6 +108,10 @@ export function voiTallentaaKirjattuna(
   if (tila.rows.some((r) => r.tili === undefined && (r.debetSnt !== 0 || r.kreditSnt !== 0)))
     return { voi: false, syy: 'rivillä on summa ilman tiliä' };
   const muu = [...estavat][0];
+  // Kirjatun tositteen vientien tyhjentäminen veisi sen summat raporteilta. Tuotu tosite voi olla
+  // alun perin viennitön, ja muistion ja tiliotteen sisältö voi olla liitteessä.
+  if (muu === undefined && oliVienteja && tosite.viennit.length === 0 && vaatiiViennin(tila.tyyppi))
+    return { voi: false, syy: 'summa puuttuu' };
   return muu === undefined ? { voi: true } : { voi: false, syy: SYYT[muu] };
 }
 

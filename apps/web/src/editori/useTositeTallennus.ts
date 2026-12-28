@@ -156,7 +156,7 @@ export function useTositeTallennus(chart: readonly Tili[], muokattava?: StoredTo
     if (!ctx) return null;
     const kirjattu = onKirjanpidossa(tallennettu.current?.tila ?? TositeTila.LUONNOS);
     const arvio = kirjattu
-      ? voiTallentaaKirjattuna(tila, chart, ctx)
+      ? voiTallentaaKirjattuna(tila, chart, ctx, !!tallennettu.current?.viennit.length)
       : voiTallentaaLuonnoksena(tila, chart, ctx);
     return arvio.voi ? null : arvio.syy;
   }

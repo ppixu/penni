@@ -245,8 +245,6 @@ function alvHuomautus(
     return edustus ? 'Kuitin alv:tä ei vähennetä edustuskulusta.' : null;
   }
   if (alv.alvProsentti === 0) return null;
-  if (!kirja.alvVelvollinen(pvm))
-    return 'Yritys ei ole alv-velvollinen tänä päivänä: tarkista, kuuluuko riville alv.';
   if (edustus && !veroTyyppi(alv.alvKoodi)?.kaanteinen)
     return 'Edustuskulun alv:tä ei saa vähentää (AVL 114 §): tarkista annettu alv.';
   if (valinta?.alvKoodi !== undefined || !tili) return null;
@@ -287,6 +285,12 @@ function rivinTosite(
   const { chart, asetukset } = kirja;
   const alv = valinta && valinnanAlv(valinta, rivi.tapahtuma.maara);
   const ehdotettu = rivinTili(rivi, asetukset.menotiliSaannot ?? []);
+  // Moottori jättää alv:n pois alv-velvottomalta: valintaa ei saa ohittaa hiljaa.
+  if (alv && alv.alvKoodi !== AlvKoodi.EIALV && !kirja.alvVelvollinen(rivi.tapahtuma.pvm))
+    throw new TyokaluVirhe(
+      'SYOTE',
+      'Yritys ei ole alv-velvollinen tänä päivänä, joten riville ei voi kirjata alv:tä. Anna alvProsentti 0.',
+    );
   const valittu = valinta?.tili ?? (alv ? ehdotettu?.tili : undefined);
   if (alv && valittu === undefined)
     throw new TyokaluVirhe('SYOTE', 'Rivillä ei ole ehdotettua tiliä; anna myös tili.');

@@ -42,6 +42,14 @@ function lomake({
 }
 
 describe('voiTallentaaKirjattuna', () => {
+  it('kirjattua tositetta ei voi tyhjentää, mutta viennittömänä tuotua voi muokata', () => {
+    const tyhja = { ...lomake(), rows: [] };
+    expect(voiTallentaaKirjattuna(tyhja, CHART, CTX)).toEqual({ voi: false, syy: 'summa puuttuu' });
+    expect(voiTallentaaKirjattuna(tyhja, CHART, CTX, false)).toEqual({ voi: true });
+    const muistio = { ...tyhja, tyyppi: TositeTyyppi.MUISTIO };
+    expect(voiTallentaaKirjattuna(muistio, CHART, CTX)).toEqual({ voi: true });
+  });
+
   it('täsmäävä tosite avoimella kaudella kelpaa', () => {
     expect(voiTallentaaKirjattuna(lomake(), CHART, CTX)).toEqual({ voi: true });
   });

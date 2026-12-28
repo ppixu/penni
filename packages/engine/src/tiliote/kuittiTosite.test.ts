@@ -129,6 +129,26 @@ describe('luoTositeMatchista', () => {
     expect(t.viennit.find((v) => v.tili === 4000)?.alvKoodi).toBe(25);
   });
 
+  it.each([
+    ['ei alv:tä', {}, [0]],
+    ['käännetty alv', { kaanteinenAlv: true, alue: 'MUU' as const }, [29]],
+  ])('dollarikuitin prosentti ei ole Suomen alv: %s', (_nimi, osa, koodit) => {
+    const t = luoTositeMatchista(
+      { pvm: '2026-10-03', nimi: 'ANYSPHERE', maara: e('-17.86') },
+      kuitti({
+        valuutta: 'USD',
+        bruttoSumma: e('20.00'),
+        veloitettuEur: e('17.86'),
+        alv: [{ kanta: 10, brutto: e('20.00') }], // "Discount 10% off"
+        ...osa,
+      }),
+      CHART,
+    );
+    const osto = t.viennit.filter((v) => v.tili === 4000);
+    expect(osto.map((v) => v.alvKoodi)).toEqual(koodit);
+    expect(osto[0]?.debet).toBe(e('17.86'));
+  });
+
   it('valuuttaero: kirjaa pankin euromäärän, ei kuitin vierasvaluuttaista summaa', () => {
     // Kuitti 25,00 USD, mutta pankki veloitti 23,47 EUR (nimitäsmäys). Pankki ratkaisee summan.
     const tapahtuma: Tilitapahtuma = {

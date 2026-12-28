@@ -411,6 +411,46 @@ describe('MCP:n yksityisyyssuoja', () => {
     expect(nyt?.viennit.map((v) => v.alvKoodi)).toEqual([0, 0]);
   });
 
+  it.each(['Kululasku Matti Meikäläiselle', 'Meikäläisen Matin matkat', 'MEIKALAISELTA MATTI'])(
+    'taivutettu nimi piilotetaan: %s',
+    async (otsikko) => {
+      await kirjassa((c) =>
+        c.luoTosite({
+          pvm: PVM,
+          tyyppi: TositeTyyppi.MENO,
+          sarja: '',
+          otsikko,
+          tila: 100,
+          viennit: [vienti(4010, 77777), vienti(1930, -77777)],
+        }),
+      );
+      const { kutsu } = await kutsuja();
+      for (const nimi of ['tositteet_haku', 'puuttuvat_kuitit']) {
+        const { teksti } = await kutsu(nimi, {});
+        expect(teksti).not.toMatch(/meik[äa]l[äa]i/i);
+      }
+    },
+  );
+
+  it('sukunimeä muistuttava yritys ei ole työntekijä', async () => {
+    await kirjassa(async (c) => {
+      await c.paivitaAsetukset({
+        PalkatTyontekijat: JSON.stringify([{ id: 'a', nimi: 'Anna Salo', hetu: '010190-999X' }]),
+      });
+    });
+    writeFileSync(
+      join(kansio, 'salo.pdf'),
+      luoTestiPdf([
+        ...TILIOTE.slice(0, 5),
+        '10.02 10.02 SALON AUTOHUOLTO -10,00 4.990,00',
+        '28.02.2026 Saldo 4.990,00',
+      ]),
+    );
+    const { kutsu } = await kutsuja();
+    const { tulos } = await kutsu('tiliote', { polku: 'salo.pdf' });
+    expect(tulos.rivit[0].nimi).toMatch(/salon autohuolto/i);
+  });
+
   it('--palkat näyttää kaiken', async () => {
     const { client, kutsu } = await kutsuja({ palkat: true });
     const { tulos } = await kutsu('tosite', { id: id.palkka });
