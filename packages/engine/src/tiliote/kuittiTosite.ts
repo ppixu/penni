@@ -225,7 +225,11 @@ export function luoTositeMatchista(
     };
   };
 
-  const erat = kuitti.alv
+  // Edustuskulu (tyyppi DH, puoliksi vähennyskelpoinen): alv:tä ei saa vähentää (AVL 114 §), joten
+  // kuitin erittelystä huolimatta koko summa on kulua. Käänteinen vero (rev) suoritetaan silti.
+  const eiVahennysta =
+    meno && !rev && chart.some((t) => t.numero === baseTili && t.tyyppiKoodi === 'DH');
+  const erat = (eiVahennysta ? [] : kuitti.alv)
     .map((e) => ({ kanta: e.kanta, brutto: eranBrutto(e) }))
     .filter((x): x is { kanta: number; brutto: Cents } => x.brutto !== undefined);
   // Pankin veloitus on tosite (oikea rahaliike). Jos kuitin summat täsmäävät pankkiin,

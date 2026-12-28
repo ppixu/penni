@@ -39,6 +39,8 @@ export const DEMO_SYOTE: KirjanpitoSyote = {
 const PANKKI = 1930;
 const VEROVELKA = 2920;
 const PALVELUMAKSU = 8030;
+/** Edustuskulut: arvonlisäveroa ei saa vähentää (AVL 114 §), joten kuitti kirjataan verollisena. */
+const EDUSTUS = 7530;
 const KORTTI = '**** 4417';
 
 /** Täsmäytysdemon aineisto: tapahtumaluettelo ja "kuittikansio", jota kirjassa ei vielä ole. */
@@ -207,7 +209,7 @@ const MENOTILIT: Partial<Record<ToimittajaAvain, number>> = {
   datakauppa: 7330,
   junat: 7200,
   taksi: 7200,
-  ravintola: 7290,
+  ravintola: EDUSTUS,
   paperi: 8060,
   oppi: 7710,
   musta: 7500,
@@ -250,9 +252,9 @@ const MYYNTILASKUT: [IsoDate, keyof typeof ASIAKKAAT, [string, number, number][]
 /** Satunnaiset kortti-/tilisiirtokulut kuitteineen: [pvm, klo, toimittaja, tili, alv %, otsikko, tuotteet]. */
 // biome-ignore format: taulukko luetaan riveittäin
 const KULUT: [IsoDate, string, ToimittajaAvain, number, number, string, [string, string][]][] = [
-  ['2026-01-20', '14:12', 'datakauppa', 7330, 25.5, 'Näytönohjain ja telakka', [['Telakka USB-C', '149,00'], ['HDMI-kaapeli 2 m', '19,90']]],
+  ['2026-01-20', '14:12', 'datakauppa', 7330, 25.5, 'Telakka ja näyttökaapeli', [['Telakka USB-C', '149,00'], ['HDMI-kaapeli 2 m', '19,90']]],
   ['2026-02-11', '07:41', 'junat', 7200, 13.5, 'Junaliput Tampere, asiakastapaaminen', [['Helsinki-Tampere-Helsinki', '68,40']]],
-  ['2026-02-11', '12:41', 'ravintola', 7290, 13.5, 'Lounas asiakkaan kanssa', [['Lounas', '12,45'], ['Lounas', '12,45']]],
+  ['2026-02-11', '12:41', 'ravintola', EDUSTUS, 13.5, 'Lounas asiakkaan kanssa', [['Lounas', '12,45'], ['Lounas', '12,45']]],
   ['2026-03-18', '10:05', 'paperi', 8060, 25.5, 'Toimistotarvikkeet', [['Muistikirjat 5 kpl', '34,50'], ['Tussit', '18,90'], ['Tulostinpaperi', '33,00']]],
   ['2026-04-07', '09:00', 'oppi', 7710, 25.5, 'Saavutettavuuskoulutus', [['Kurssi: WCAG 2.2 käytännössä', '450,00']]],
   ['2026-05-14', '15:30', 'musta', 7500, 25.5, 'Käyntikortit ja esitteet', [['Käyntikortit 500 kpl', '89,00'], ['Esite A5 250 kpl', '231,00']]],
@@ -260,7 +262,7 @@ const KULUT: [IsoDate, string, ToimittajaAvain, number, number, string, [string,
   ['2026-06-18', '11:20', 'paperi', 8060, 25.5, 'Toimistotarvikkeet', [['Tulostinmuste', '64,90'], ['Kirjekuoret', '21,50']]],
   ['2026-08-21', '16:48', 'datakauppa', 7330, 25.5, 'Näyttö', [['Näyttö 27" 4K', '349,00']]],
   ['2026-09-09', '06:55', 'junat', 7200, 13.5, 'Junaliput Turku, asiakastapaaminen', [['Helsinki-Turku-Helsinki', '52,20']]],
-  ['2026-09-09', '12:15', 'ravintola', 7290, 13.5, 'Lounas asiakkaan kanssa', [['Päivän lounas', '15,75'], ['Päivän lounas', '15,75']]],
+  ['2026-09-09', '12:15', 'ravintola', EDUSTUS, 13.5, 'Lounas asiakkaan kanssa', [['Päivän lounas', '15,75'], ['Päivän lounas', '15,75']]],
   ['2026-09-24', '17:02', 'sivu', 8070, 13.5, 'Alan kirjallisuus', [['Muotoilun käsikirja', '45,90']]],
   ['2026-10-08', '13:37', 'datakauppa', 7330, 25.5, 'Verkkokamera ja mikrofoni', [['Verkkokamera 4K', '179,00'], ['Mikrofoni', '100,00']]],
 ];
@@ -268,7 +270,7 @@ const KULUT: [IsoDate, string, ToimittajaAvain, number, number, string, [string,
 /** Kuittilaatikon luonnokset (luettu valmiiksi, odottavat kirjausta). */
 // biome-ignore format: taulukko luetaan riveittäin
 const LUONNOKSET: [IsoDate, string, ToimittajaAvain, number, number, string, [string, string][]][] = [
-  ['2026-10-28', '12:41', 'ravintola', 7290, 13.5, 'Lounas, Ravintola Pieni Penni', [['Lounas', '12,45'], ['Lounas', '12,45']]],
+  ['2026-10-28', '12:41', 'ravintola', EDUSTUS, 13.5, 'Asiakaslounas, Ravintola Pieni Penni', [['Lounas', '12,45'], ['Lounas', '12,45']]],
   ['2026-10-29', '10:12', 'datakauppa', 7330, 25.5, 'Näppäimistö ja kaapeli, Datakauppa', [['Näppäimistö', '129,00'], ['USB-C-kaapeli', '19,90'], ['Toimitus', '40,10']]],
   ['2026-10-30', '18:22', 'taksi', 7200, 13.5, 'Taksi, Taksi Sininen', [['Taksimatka', '28,60']]],
 ];
@@ -283,6 +285,11 @@ const KIRJAAMATTOMAT_KORTTIOSTOT: [IsoDate, string, ToimittajaAvain, [string, st
 ];
 
 // ---------------------------------------------------------------------------------------------
+
+/** Kuitin alv-kanta, jolla ostosta vähennetään alv; edustuksesta ei vähennetä. */
+function vahennettava(tili: number, alv: number): number {
+  return tili === EDUSTUS ? 0 : alv;
+}
 
 function paivaa(iso: IsoDate, n: number): IsoDate {
   const d = new Date(`${iso}T00:00:00Z`);
@@ -640,7 +647,7 @@ export async function rakennaDemokirja(client: KpClient): Promise<DemoAineisto> 
         sarja: '',
         otsikko,
         ...(kumppani !== undefined ? { kumppani } : {}),
-        viennit: menonViennit(pvm, tili, alv, brutto, otsikko),
+        viennit: menonViennit(pvm, tili, vahennettava(tili, alv), brutto, otsikko),
       });
       await liita(
         t.id,
@@ -687,7 +694,7 @@ export async function rakennaDemokirja(client: KpClient): Promise<DemoAineisto> 
       sarja: '',
       otsikko,
       ...(kumppani !== undefined ? { kumppani } : {}),
-      viennit: menonViennit(pvm, tili, alv, brutto, otsikko),
+      viennit: menonViennit(pvm, tili, vahennettava(tili, alv), brutto, otsikko),
     });
     await liita(
       t.id,

@@ -16,6 +16,7 @@ const CHART: Tili[] = lataaKartta([
   { numero: 3000, tyyppi: 'CL', nimi: { fi: 'Myynti' } },
   { numero: 4000, tyyppi: 'D', nimi: { fi: 'Ostot' } },
   { numero: 7570, tyyppi: 'D', nimi: { fi: 'Atk-kulut' } },
+  { numero: 7530, tyyppi: 'DH', nimi: { fi: 'Edustuskulut' } },
 ]);
 
 const e = (s: string): Cents => Euro.fromString(s);
@@ -44,6 +45,28 @@ describe('luoTositeMatchista', () => {
     expect(t.viennit.find((v) => v.tili === 4000)?.debet).toBe(e('796.02'));
     expect(t.viennit.find((v) => v.tili === 1763)?.debet).toBe(e('202.98'));
     expect(t.viennit.find((v) => v.tili === 1910)?.kredit).toBe(e('999.00'));
+  });
+
+  it('edustuskulu: kuitin alv jää kuluun, vähennystä ei tehdä (AVL 114 §)', () => {
+    const tapahtuma: Tilitapahtuma = {
+      pvm: '2026-10-28',
+      nimi: 'RAVINTOLA PIENI PENNI',
+      maara: e('-24.90'),
+    };
+    const k = kuitti({
+      myyja: 'Ravintola Pieni Penni',
+      bruttoSumma: e('24.90'),
+      alv: [{ kanta: 13.5, netto: e('21.94'), vero: e('2.96'), brutto: e('24.90') }],
+    });
+    const t = luoTositeMatchista(tapahtuma, k, CHART, {
+      menotiliSaannot: [{ hae: 'ravintola pieni penni', tili: 7530 }],
+    });
+    expect(t.viennit).toHaveLength(2);
+    expect(t.viennit.find((v) => v.tili === 7530)).toMatchObject({
+      debet: e('24.90'),
+      alvKoodi: AlvKoodi.EIALV,
+      alvProsentti: 0,
+    });
   });
 
   it('kotimaan myyntitulo (0 %): brutto myyntitilille, brutto pankkiin', () => {
