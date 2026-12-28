@@ -58,7 +58,7 @@ describe('TositeEditori — live täsmää (sketch 3)', () => {
   it('tyhjä lomake ei näytä Täsmää, vaan neutraalin palkin', async () => {
     await render0();
     const bar = screen.getByRole('status');
-    expect(bar).toHaveTextContent('Ei vielä summia');
+    expect(bar).toHaveTextContent('Lisää tili ja summa, niin voit kirjata.');
     expect(bar).not.toHaveTextContent(/Täsmää/);
   });
 
@@ -210,6 +210,7 @@ describe('TositeEditori — ulkoinen täyttö (kuitti)', () => {
       <TositeEditori
         chart={CHART}
         alkupaiva="2026-06-01"
+        initial={{ paiva: '2026-06-01', rows: valmiit() }}
         taytto={taytetty('Kahvila')}
         onTallenna={async () => ({ id: 1 })}
       />,
@@ -226,6 +227,7 @@ describe('TositeEditori — ulkoinen täyttö (kuitti)', () => {
       <TositeEditori
         chart={CHART}
         alkupaiva="2026-06-01"
+        initial={{ paiva: '2026-06-01', rows: valmiit() }}
         taytto={t}
         onTallenna={async () => ({ id: 1 })}
       />,
@@ -276,6 +278,9 @@ const rivi = (tili: number | undefined, debet: number, kredit: number): VientiRi
     alvProsentti: 0,
     bruttoSyotto: true,
   });
+
+/** Kirjauskelpoiset menorivit. */
+const valmiit = () => [rivi(7800, 1000, 0), rivi(1900, 0, 1000)];
 
 /** Täyttö, joka korvaa rivit menorivillä ja pankkirivillä (rivimäärä kasvaa). */
 const riviTaytto = vi.fn((nyk: TositeEditoriTila) => ({
@@ -392,6 +397,7 @@ describe('TositeEditori — ulkoinen täyttö kesken käyttäjän kirjoituksen',
   it('Tallenna ja uusi: säilytetystä päivästä tulee seuraavan täytön oletuspäivä', async () => {
     const laske = vi.fn(() => null);
     const { user, kaynnista } = await renderTaytolla(laske, {
+      initial: { paiva: '2026-06-01', rows: valmiit() },
       onTallenna: async () => ({ id: 1 }),
     });
     fireEvent.change(screen.getByLabelText('Päivä'), { target: { value: '2026-06-15' } });
@@ -447,6 +453,7 @@ describe('TositeEditori — automaattisen tallennuksen kytkennät', () => {
       <TositeEditori
         chart={CHART}
         alkupaiva="2026-06-01"
+        initial={{ paiva: '2026-06-01', rows: valmiit() }}
         tallennaTeksti="Kirjaa"
         vahvistus="Kirjattu"
         onTallenna={async () => ({ id: 1, tunniste: 1, sarja: '', tyyppi: 100 })}
@@ -464,6 +471,7 @@ describe('TositeEditori — automaattisen tallennuksen kytkennät', () => {
       <TositeEditori
         chart={CHART}
         alkupaiva="2026-06-01"
+        initial={{ paiva: '2026-06-01', rows: valmiit() }}
         onMuutos={onMuutos}
         onNollattu={onNollattu}
         onTallenna={async () => ({ id: 1 })}
@@ -821,5 +829,134 @@ describe('TositeEditori — tilisolu', () => {
     await user.click(screen.getByRole('radio', { name: 'Tulo' }));
     await user.click(screen.getByRole('combobox', { name: 'Tili, rivi 1' }));
     expect(ensimmainen()).toHaveTextContent('3000');
+  });
+});
+
+describe('TositeEditori — tyhjää tositetta ei voi kirjata', () => {
+  async function renderoi(props: Partial<ComponentProps<typeof TositeEditori>> = {}) {
+    const onTallenna = vi.fn(async (_tila: TositeEditoriTila) => ({ id: 1 }));
+    const tulos = await renderReitittimessa(
+      <TositeEditori
+        chart={CHART}
+        alkupaiva="2026-06-01"
+        tallennaTeksti="Kirjaa"
+        onTallenna={onTallenna}
+        {...props}
+      />,
+    );
+    return { ...tulos, onTallenna };
+  }
+  const kirjaa = () => screen.getByRole('button', { name: 'Kirjaa' });
+  const kirjaaJaUusi = () => screen.getByRole('button', { name: 'Kirjaa ja uusi' });
+
+  it('painikkeet odottavat ja syy näkyy; myöskään ⌘S, ⌘Enter ja Enter eivät kirjaa', async () => {
+    const { user, onTallenna } = await renderoi();
+    for (const nappi of [kirjaa(), kirjaaJaUusi()]) {
+      expect(nappi).toBeDisabled();
+      expect(nappi).toHaveAccessibleDescription('Lisää tili ja summa, niin voit kirjata.');
+    }
+    await user.type(screen.getByRole('textbox', { name: 'Selite' }), 'Kynät');
+    await user.keyboard('{Control>}s{/Control}{Control>}{Enter}{/Control}{Enter}');
+    expect(kirjaa()).toBeDisabled();
+    expect(onTallenna).not.toHaveBeenCalled();
+  });
+
+  it('pelkkä tili ilman summaa ei riitä', async () => {
+    const { user } = await renderoi();
+    await valitseTili(user, 1, '7800');
+    expect(kirjaa()).toBeDisabled();
+  });
+
+  it('muistio kelpaa ilman vientejä, kun siinä on selite', async () => {
+    const { user, onTallenna } = await renderoi();
+    await user.click(screen.getByRole('radio', { name: 'Muistio' }));
+    expect(kirjaa()).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Lisää selite, liite tai summa, niin voit kirjata.',
+    );
+    await user.type(screen.getByRole('textbox', { name: 'Selite' }), 'Hallituksen päätös');
+    await user.click(kirjaa());
+    expect(onTallenna).toHaveBeenCalledTimes(1);
+  });
+
+  it('muistio kelpaa pelkän liitteen kanssa, meno ei', async () => {
+    const { user } = await renderoi({ liitteita: 1 });
+    expect(kirjaa()).toBeDisabled();
+    await user.click(screen.getByRole('radio', { name: 'Muistio' }));
+    expect(kirjaa()).toBeEnabled();
+  });
+
+  it('tiliote kelpaa ilman vientejä vasta tiliotteen tiedoilla', async () => {
+    const { user } = await renderoi();
+    await user.click(screen.getByRole('radio', { name: 'Tiliote' }));
+    expect(kirjaa()).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Tiliotteen kausi alkaen'), {
+      target: { value: '2026-06-01' },
+    });
+    expect(kirjaa()).toBeEnabled();
+  });
+
+  it('itse tallentuva kirjattu tosite ei neuvo kirjaamaan', async () => {
+    await renderReitittimessa(<TositeEditori chart={CHART} alkupaiva="2026-06-01" />);
+    expect(screen.getByRole('status')).toHaveTextContent('Ei vielä summia');
+  });
+});
+
+describe('TositeEditori — Tab summasta', () => {
+  async function kirjoitaSumma(tyyppi: 'Meno' | 'Tulo', pankkitili?: number) {
+    const tulos = await renderReitittimessa(
+      <TositeEditori
+        chart={CHART}
+        alkupaiva="2026-06-01"
+        tallennaTeksti="Kirjaa"
+        onTallenna={async () => undefined}
+        pankkitili={pankkitili}
+      />,
+    );
+    const { user } = tulos;
+    if (tyyppi === 'Tulo') await user.click(screen.getByRole('radio', { name: 'Tulo' }));
+    await valitseTili(user, 1, tyyppi === 'Tulo' ? '3000' : '7800');
+    await user.keyboard('25,10');
+    await user.tab();
+    return tulos;
+  }
+
+  it('Meno: Tab siirtyy seuraavaan soluun, palkki neuvoo ja Lisää rivi toimii kuin Enter', async () => {
+    const { user } = await kirjoitaSumma('Meno', 1900);
+    // Tab ei lisää riviä eikä siirrä fokusta muualle kuin seuraavaan soluun.
+    expect(screen.getByRole('textbox', { name: 'Kredit, rivi 1' })).toHaveFocus();
+    expect(screen.getAllByRole('combobox', { name: /Tili, rivi/ })).toHaveLength(1);
+    const palkki = screen.getByRole('status');
+    expect(palkki).toHaveTextContent('Valitse vielä, miltä tililtä maksoit.');
+    expect(palkki).toHaveTextContent(/Erotus.*25,10/);
+
+    // Selaimessa painike on seuraava pysähdys alv-solun jälkeen; jsdom poikkeaa suljetun alv-listan
+    // vaihtoehdoissa, joten fokus asetetaan tässä suoraan.
+    act(() => screen.getByRole('button', { name: 'Lisää rivi' }).focus());
+    await user.keyboard('{Enter}');
+    // Sama tulos kuin Enterillä summasta.
+    expect(screen.getByRole('combobox', { name: 'Tili, rivi 2' })).toHaveValue('1900 Pankkitili');
+    expect(screen.getByRole('combobox', { name: 'Tili, rivi 2' })).toHaveFocus();
+    expect(screen.getByRole('textbox', { name: 'Kredit, rivi 2' })).toHaveValue('25,10');
+    expect(palkki).toHaveTextContent('✓ Täsmää');
+    expect(palkki).not.toHaveTextContent('Valitse');
+    expect(screen.getByRole('button', { name: 'Kirjaa' })).toBeEnabled();
+  });
+
+  it('Tulo: palkki kysyy, mille tilille raha tuli', async () => {
+    await kirjoitaSumma('Tulo', 1900);
+    expect(screen.getByRole('status')).toHaveTextContent('Valitse vielä, mille tilille raha tuli.');
+  });
+
+  it('ilman oletuspankkitiliä neuvo pysyy, kunnes lisätyn rivin tili on valittu', async () => {
+    const { user } = await kirjoitaSumma('Meno');
+    await user.click(screen.getByRole('button', { name: 'Lisää rivi' }));
+    const palkki = screen.getByRole('status');
+    expect(palkki).toHaveTextContent('✓ Täsmää');
+    expect(palkki).toHaveTextContent('Valitse vielä, miltä tililtä maksoit.');
+    expect(screen.queryByRole('button', { name: 'Lisää rivi' })).not.toBeInTheDocument();
+    await valitseTili(user, 2, '1900');
+    expect(palkki).not.toHaveTextContent('Valitse');
+    expect(screen.getByRole('button', { name: 'Kirjaa' })).toBeEnabled();
   });
 });

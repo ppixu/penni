@@ -96,7 +96,7 @@ The centerpiece and the daily driver. A keyboard-first double-entry grid; **fast
 
 **The fast path (target: a simple expense in ~5 keystrokes + amounts):**
 1. `N` (or `+ Uusi tosite`) opens the editor with **Päivä pre-filled to today**, cursor in the first `Tili` cell.
-2. Type an account number or name → autocomplete → `Enter` accepts.
+2. Type an account number or name → autocomplete → `Enter` accepts. Matches are ranked: exact number, accounts already used, then expense accounts for Meno and income accounts for Tulo.
 3. `Tab` to amount → type it. **VAT auto-fills from the account's default rate** (resolved by date, per the architecture spec's rate-by-date rule).
 4. `Enter` adds the next row, **pre-suggesting the balancing line** (e.g. the default pankki/vastatili for the remaining amount) so a two-line voucher needs almost no typing.
 5. `⌘S` saves; `Tallenna ja uusi` reopens a blank voucher for stack entry.
@@ -107,6 +107,8 @@ The centerpiece and the daily driver. A keyboard-first double-entry grid; **fast
 - `block` (e.g. `EITASMAA`, `PVMLUKITTU`) → balance bar/field turns `--danger`; `Tallenna` disabled with the reason inline. Finalize is blocked.
 - `warn` (only `EITASMAAPVM`) → `--warning` hint; save still allowed.
 - `confirm` (era/account, VAT-exempt) → a small confirm step before finalize, never a silent pass.
+- An empty voucher can't be booked: the buttons wait and the balance bar says why. A Muistio may be booked without entries when it has a title or an attachment, a Tiliote when it has the statement's details.
+- When a Meno/Tulo lacks its other side, the bar says what to choose next and offers `Lisää rivi` (same as `Enter`). `Tab` never adds rows; the button is the next stop after the row's last cell.
 - The live `✓ Täsmää` is the always-visible expression of the debet=kredit invariant.
 
 **Numbering:** the draft shows "Luonnos · ei numeroa ennen tallennusta"; the sequential `tunniste` is assigned on finalize (per `(tilikausi, sarja)`), shown after save — reflecting that numbering is a property of the finalized record.

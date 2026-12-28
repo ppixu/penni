@@ -368,6 +368,7 @@ function UusiTositeLomake({
             tallennettuTeksti="Tallennettu luonnoksena"
           />
         }
+        liitteita={liitteet?.length}
         sivupaneeli={
           <LiitePaneeli
             liitteet={liitteet ?? []}

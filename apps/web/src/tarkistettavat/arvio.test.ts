@@ -70,6 +70,17 @@ describe('arvioiLuonnos', () => {
     });
   });
 
+  it('muistio ilman summia: selite tai liite riittää, mutta käyttäjä valitsee sen itse', () => {
+    const muistio = { tyyppi: TositeTyyppi.MUISTIO, viennit: [], liitteita: 0 };
+    const katso = { tila: 'katso', syyt: ['Muistio ilman summia'] };
+    expect(arvioi(muistio)).toEqual(katso);
+    expect(arvioi({ ...muistio, otsikko: '', liitteita: 1 })).toEqual(katso);
+    expect(arvioi({ ...muistio, otsikko: ' ' })).toEqual({
+      tila: 'estetty',
+      syy: 'Selite puuttuu',
+    });
+  });
+
   it('täsmäämätön, lukittu ja alv-ilmoitettu estävät', () => {
     expect(arvioi({ viennit: [v(7800, 1000), v(1910, -900)] })).toEqual({
       tila: 'estetty',

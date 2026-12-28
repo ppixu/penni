@@ -1,10 +1,11 @@
 import { TiliValintaKonteksti } from '@/tilikartta/TiliValinta';
-import { lataaKartta } from '@penni/engine';
+import { TositeTyyppi, lataaKartta } from '@penni/engine';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { TiliValitsin } from './TiliValitsin.js';
+import { tilienEtusija } from './tilienEtusija.js';
 
 const CHART = lataaKartta([
   { numero: 7800, tyyppi: 'D', nimi: { fi: 'Toimistotarvikkeet' } },
@@ -228,6 +229,83 @@ describe('TiliValitsin', () => {
     expect(screen.getByPlaceholderText('Hae tili…')).toBeInTheDocument();
   });
 
+  describe('haun järjestys', () => {
+    const KARTTA = lataaKartta([
+      { numero: 1120, tyyppi: 'APM', nimi: { fi: 'Toimisto- ja asuinrakennukset' } },
+      { numero: 3000, tyyppi: 'CL', nimi: { fi: 'Toimistopalvelujen myynti' } },
+      { numero: 8000, tyyppi: 'D', nimi: { fi: 'Kirjanpito- ja tilitoimistopalvelut' } },
+      { numero: 8060, tyyppi: 'D', nimi: { fi: 'Toimistotarvikkeet' } },
+      { numero: 81120, tyyppi: 'D', nimi: { fi: 'Muut kulut' } },
+    ]);
+    async function hae(haku: string, tyyppi: number, kaytetyt: number[] = []) {
+      const user = userEvent.setup();
+      const onValitse = vi.fn();
+      const kaytto = new Map(kaytetyt.map((n) => [n, { viimeksi: '2026-09-01', maara: 1 }]));
+      render(
+        <TiliValintaKonteksti.Provider value={{ suosikit: new Set(), kaytto }}>
+          <TiliValitsin
+            tilit={KARTTA}
+            ariaLabel="Tili"
+            onValitse={onValitse}
+            etusija={tilienEtusija(tyyppi, false)}
+          />
+        </TiliValintaKonteksti.Provider>,
+      );
+      await user.click(screen.getByRole('combobox', { name: 'Tili' }));
+      await user.keyboard(haku);
+      const numerot = screen
+        .getAllByRole('option')
+        .map((o) => Number.parseInt(o.textContent ?? ''));
+      await user.keyboard('{Enter}');
+      return { numerot, valittu: onValitse.mock.calls[0]?.[0] };
+    }
+
+    it('Meno: Enter valitsee kulutilin, ja muutkin osumat näkyvät', async () => {
+      expect(await hae('toimisto', TositeTyyppi.MENO)).toEqual({
+        numerot: [8060, 8000, 1120, 3000],
+        valittu: 8060,
+      });
+    });
+
+    it('Tulo: Enter valitsee tulotilin', async () => {
+      expect((await hae('toimisto', TositeTyyppi.TULO)).valittu).toBe(3000);
+    });
+
+    it('tarkka tilinumero voittaa etusijan ja käytetyt tilit', async () => {
+      expect(await hae('1120', TositeTyyppi.MENO, [81120])).toEqual({
+        numerot: [1120, 81120],
+        valittu: 1120,
+      });
+    });
+
+    it('aiemmin käytetty tili tulee ennen käyttämätöntä kulutiliä', async () => {
+      expect((await hae('toimisto', TositeTyyppi.MENO, [8000])).numerot[0]).toBe(8000);
+    });
+
+    it('haun muuttuessa ja tyhjentyessä järjestys ja korostus seuraavat', async () => {
+      const user = userEvent.setup();
+      render(
+        <TiliValitsin
+          tilit={KARTTA}
+          ariaLabel="Tili"
+          onValitse={vi.fn()}
+          etusija={tilienEtusija(TositeTyyppi.MENO, false)}
+        />,
+      );
+      const tilit = () =>
+        screen.getAllByRole('option').map((o) => Number.parseInt(o.textContent ?? ''));
+      const korostettu = () => screen.getByRole('option', { selected: true }).textContent;
+      await user.click(screen.getByRole('combobox', { name: 'Tili' }));
+      await user.keyboard('toimisto');
+      expect(korostettu()).toContain('8060');
+      await user.keyboard('p');
+      expect(tilit()).toEqual([8000, 3000]);
+      expect(korostettu()).toContain('8000');
+      await user.keyboard('{Backspace>9/}');
+      expect(tilit()).toEqual([1120, 3000, 8000, 8060, 81120]);
+    });
+  });
+
   describe('välilehdet: suosikit, viimeksi käytetyt, kaikki', () => {
     const KARTTA = lataaKartta([
       { numero: 7800, tyyppi: 'D', nimi: { fi: 'Toimistotarvikkeet' } },
@@ -276,7 +354,7 @@ describe('TiliValitsin', () => {
       expect(onValitse).toHaveBeenCalledWith(4000);
     });
 
-    it('etusija järjestää suosikit ja viimeksi käytetyt, ei kaikkia eikä hakua', async () => {
+    it('etusija järjestää suosikit, viimeksi käytetyt ja haun, ei kaikkia', async () => {
       const user = userEvent.setup();
       const kaikki = {
         suosikit: new Set([1900, 4000, 7800]),
@@ -302,7 +380,7 @@ describe('TiliValitsin', () => {
       await user.click(screen.getByRole('tab', { name: 'Kaikki' }));
       expect(tilit()).toEqual(['1900Pankkitili', '4000Ostot', '7800Toimistotarvikkeet']);
       await user.keyboard('00');
-      // Kirjoitettu haku: kartan järjestys, kuten ilman etusijaa.
+      // Haku: käytetyt ensin, kummassakin joukossa etusija.
       expect(tilit()).toEqual(['7800Toimistotarvikkeet', '1900Pankkitili', '4000Ostot']);
     });
 

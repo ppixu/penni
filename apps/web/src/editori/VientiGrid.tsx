@@ -27,7 +27,7 @@ export function VientiGrid({
   fokus,
   onkoAlvVelvollinen,
   tyyppi,
-  pankkitili,
+  onLisaaTasaava,
   kohdennukset: ladatut,
 }: {
   rows: readonly VientiRivi[];
@@ -39,8 +39,8 @@ export function VientiGrid({
   onkoAlvVelvollinen?: ((pvm: IsoDate) => boolean) | undefined;
   /** Tositteen tyyppi (TositeTyyppi): Tulo-tositteen ensimmäinen rivi kirjataan kreditiin. */
   tyyppi?: number | undefined;
-  /** Kirjanpidon pankkitili Meno/Tulo-tositteen tasaavalle riville. */
-  pankkitili?: number | undefined;
+  /** Enter rivin solussa: lisää tasaava rivi ja siirrä fokus sen tilisoluun. */
+  onLisaaTasaava: () => void;
   /** Kirjanpidon kohdennukset: Kohdennus-sarake näkyy, kun niitä on ainakin yksi tai jollakin
    *  rivillä on kohdennus tai merkkauksia (esim. tuotu tuntematon id, "Tuntematon (n)").
    *  undefined = ei (vielä) ladattu: rivien kohdennuksia ei näytetä, jottei tunnettu kohdennus
@@ -57,12 +57,6 @@ export function VientiGrid({
     : ['Tili', 'Selite', 'Debet', 'Kredit', 'ALV'];
   /** Ensimmäinen summasarake (Debet), josta oikealle tasataan. */
   const summienAlku = kohdennusSarake ? 3 : 2;
-
-  function lisaaTasaava() {
-    dispatch({ type: 'addBalancingRow', ...(pankkitili !== undefined ? { pankkitili } : {}) });
-    // The new row's avain isn't known here, so focus to the new last row's Tili is requested
-    // from the screen (TositeEditori) via a post-commit effect on tila.rows.length.
-  }
 
   return (
     <table className="w-full border-collapse text-[12.5px]">
@@ -107,7 +101,7 @@ export function VientiGrid({
             // ⌘Enter on lomakkeen kirjaus, ei uusi rivi.
             if (e.key === 'Enter' && !e.defaultPrevented && !e.metaKey && !e.ctrlKey) {
               e.preventDefault();
-              lisaaTasaava();
+              onLisaaTasaava();
             }
           };
           return (
