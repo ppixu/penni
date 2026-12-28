@@ -82,7 +82,7 @@ export function TiliotteenTallennus({
   }
 
   return (
-    <div className="flex items-center gap-3 border-b border-[var(--border)] px-[22px] py-2 text-[12.5px]">
+    <div className="ml-auto flex items-center gap-3 puhelin:ml-0">
       {olemassa ? (
         <span className="text-[var(--text-muted)]">
           Tiliote on tallennettu tositteeksi{' '}

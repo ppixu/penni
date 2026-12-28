@@ -78,7 +78,7 @@ function virheteksti(e: unknown): string {
 }
 
 /** Ryhmät joita ei voi piilottaa: nimitäsmäys ja puuttuva kuitti vaativat aina huomion. */
-const AINA_AUKI: ReadonlySet<Ryhma> = new Set(['nimitasmays', 'kuittiPuuttuu']);
+const AINA_AUKI: ReadonlySet<Ryhma> = new Set(['nimitasmays', 'kuittiPuuttuu', 'valmis']);
 
 const RYHMAN_OTSIKKO_LUOKKA =
   'text-[11px] font-semibold uppercase tracking-[0.5px] text-[var(--text-subtle)]';
@@ -215,6 +215,7 @@ function TilioteYhteenveto({
   kirjanpidonAlkusaldo,
   pankki,
   onVaihdaSarakkeet,
+  tallennus,
 }: {
   tiliote: TasmaysAineisto['tiliote'];
   kirjanpidonAlkusaldo: Cents | undefined;
@@ -222,6 +223,8 @@ function TilioteYhteenveto({
   pankki?: string | undefined;
   /** CSV:lle: avaa sarakejaon uudelleen. */
   onVaihdaSarakkeet?: (() => void) | undefined;
+  /** Tiliotteen tallennus tositteeksi, rivin lopussa. */
+  tallennus: React.ReactNode;
 }): React.ReactElement | null {
   const { kausi, alkusaldo, loppusaldo, tapahtumat, lahde } = tiliote;
   if (!kausi && alkusaldo === undefined && !lahde) return null;
@@ -236,7 +239,7 @@ function TilioteYhteenveto({
   return (
     <section
       aria-label="tiliotteen saldot"
-      className="flex flex-wrap items-baseline gap-x-5 gap-y-1 border-b border-[var(--border)] px-[22px] py-2 text-[12.5px]"
+      className="flex flex-wrap items-center gap-x-5 gap-y-1 border-b border-[var(--border)] px-[22px] py-2 text-[12.5px]"
     >
       <span className="text-[var(--text-muted)]">{kuvaus.join(' · ')}</span>
       {onVaihdaSarakkeet && (
@@ -267,6 +270,7 @@ function TilioteYhteenveto({
           )}
         </>
       )}
+      {tallennus}
     </section>
   );
 }
@@ -418,13 +422,6 @@ function TasmaysSisalto(): React.ReactElement {
     setRivit(tulos.rivit);
     setTulokset([]);
     setLuotuja(null);
-    // Valmiit ovat oletuksena kasassa, mutta tilin valintaa odottava rivi ei saa jäädä piiloon.
-    if (
-      tulos.rivit.some(
-        (r) => r.tila === 'valmis' && naytettavaRivi(r, saannot.menotiliSaannot).tili === undefined,
-      )
-    )
-      avaaRyhmat(['valmis']);
     setKuititIlmanTapahtumaa(tulos.kuititIlmanTapahtumaa);
     setKirjanpidonAlkusaldo(tulos.kirjanpidonAlkusaldo);
   }
@@ -853,30 +850,17 @@ function TasmaysSisalto(): React.ReactElement {
             kirjanpidonAlkusaldo={kirjanpidonAlkusaldo}
             pankki={luettuCsv?.esikatselu.pankki}
             onVaihdaSarakkeet={avaaSarakejako}
+            // Vain tiedoston ilmoittama kausi: tapahtumista päätelty kausi (CSV, camt.054) ei saa
+            // tehdä Tiliote-tositetta, joka myöhemmin peittäisi oikean kuukausitiliotteen.
+            tallennus={
+              aineisto.tiliote.kausi &&
+              !aineisto.tiliote.kausiPaatelty &&
+              pankkitili !== undefined && (
+                <TiliotteenTallennus tiliote={aineisto.tiliote} pankkitili={pankkitili} />
+              )
+            }
           />
         )}
-        {/* Vain tiedoston ilmoittama kausi: tapahtumista päätelty kausi (CSV, camt.054) ei
-            saa tehdä Tiliote-tositetta, joka myöhemmin peittäisi oikean kuukausitiliotteen. */}
-        {aineisto?.tiliote.kausi &&
-          !aineisto.tiliote.kausiPaatelty &&
-          !sarakejako &&
-          pankkitili !== undefined && (
-            <TiliotteenTallennus tiliote={aineisto.tiliote} pankkitili={pankkitili} />
-          )}
-
-        {rivit.length > 0 && !sarakejako && (
-          <div className="flex flex-wrap gap-[6px] px-[22px] py-2">
-            {RYHMAT.map((r) => (
-              <span
-                key={r.ryhma}
-                className="rounded-full bg-[var(--track)] px-2 py-[2px] text-[11px] text-[var(--text-muted)]"
-              >
-                {r.otsikko}: {(ryhmitellyt.get(r.ryhma) ?? []).length}
-              </span>
-            ))}
-          </div>
-        )}
-
         <div className="flex flex-1 overflow-hidden puhelin:flex-col puhelin:overflow-auto">
           <section
             aria-label="työlista"
@@ -915,6 +899,7 @@ function TasmaysSisalto(): React.ReactElement {
               rivit.length > 0 &&
               RYHMAT.map(({ ryhma, otsikko }) => {
                 const ryhmanRivit = ryhmitellyt.get(ryhma) ?? [];
+                if (ryhmanRivit.length === 0) return null;
                 const pakkoAuki = AINA_AUKI.has(ryhma);
                 const auki = pakkoAuki || avoimet.has(ryhma);
                 return (
@@ -923,7 +908,7 @@ function TasmaysSisalto(): React.ReactElement {
                       <h3 className={RYHMAN_OTSIKKO_LUOKKA}>
                         {otsikko} ({ryhmanRivit.length})
                       </h3>
-                      {!pakkoAuki && ryhmanRivit.length > 0 && (
+                      {!pakkoAuki && (
                         <button
                           type="button"
                           onClick={() => togglaaRyhma(ryhma)}
@@ -1022,10 +1007,11 @@ function TasmaysSisalto(): React.ReactElement {
 
           <section
             aria-label="rivin tiedot"
-            hidden={alussa}
+            // Paneeli vie tilaa vasta, kun riviä tutkitaan.
+            hidden={!valittuRivi || sarakejako !== null}
             className="w-[320px] shrink-0 overflow-auto border-l border-[var(--border)] px-[18px] py-4 puhelin:w-full puhelin:overflow-visible puhelin:border-t puhelin:border-l-0 puhelin:px-[22px]"
           >
-            {valittuRivi && !sarakejako ? (
+            {valittuRivi && !sarakejako && (
               <RiviPaneeli
                 key={valittuRivi.avain}
                 rivi={valittuRivi}
@@ -1043,8 +1029,6 @@ function TasmaysSisalto(): React.ReactElement {
                 onPoistaLiite={(id) => poistaOmaLiite(valittuRivi.avain, id)}
                 onKirjaaKasin={() => setKasinAvain(valittuRivi.avain)}
               />
-            ) : (
-              <p className="text-[13px] text-[var(--text-muted)]">Valitse rivi listalta.</p>
             )}
           </section>
         </div>
