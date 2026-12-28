@@ -1,8 +1,9 @@
 import { OLETUS_SYOTE } from '@/client/luoSiemen';
 import { renderRoute } from '@/test/renderRoute';
 import { valitseTilikausi } from '@/test/valitseTilikausi';
+import { TositeTila, TositeTyyppi } from '@penni/engine';
 import { Euro } from '@penni/euro';
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const demo = vi.hoisted(() => ({ DEMO: false }));
@@ -177,7 +178,7 @@ describe('Kojelauta', () => {
     expect(screen.queryByRole('link', { name: 'Tuo Kitsas-kirjanpito' })).not.toBeInTheDocument();
   });
 
-  it('näyttää Kitsas-tuonnin painikkeen kun työpöytäsilta on olemassa', async () => {
+  it('tarjoaa Kitsas-tuontia työpöydällä vain tyhjään kirjaan', async () => {
     window.penni = {
       valitseJaLue: async () => null,
       tuo: async () => null,
@@ -186,6 +187,23 @@ describe('Kojelauta', () => {
     await renderRoute('/', { seed: SEED });
     const linkki = await screen.findByRole('link', { name: 'Tuo Kitsas-kirjanpito' });
     expect(linkki).toHaveAttribute('href', '/tuonti');
+    cleanup();
+
+    await renderRoute('/', {
+      seed: SEED,
+      arrange: async (c) => {
+        await c.luoTosite({
+          tyyppi: TositeTyyppi.MUISTIO,
+          tila: TositeTila.LUONNOS,
+          pvm: '2026-03-01',
+          sarja: '',
+          otsikko: 'Alkanut kirjanpito',
+          viennit: [],
+        });
+      },
+    });
+    await screen.findByText('Yksi luonnos odottaa kirjausta');
+    expect(screen.queryByRole('link', { name: 'Tuo Kitsas-kirjanpito' })).not.toBeInTheDocument();
   });
 
   it('näyttää tulot ja kulut Sankeyna ja suurimmat erät renkaina', async () => {
@@ -382,5 +400,50 @@ describe('Tervetuloa-näkymä', () => {
     expect((await screen.findAllByText(OLETUS_SYOTE.nimi)).length).toBeGreaterThan(0);
     expect(await screen.findByLabelText('kojelauta')).toBeInTheDocument();
     expect(screen.queryByText('Tervetuloa Penniin')).not.toBeInTheDocument();
+  });
+});
+
+describe('Kojelauta — tarkistettavat', () => {
+  it('luonnokset ja puuttuvat kuitit linkittävät omiin näkymiinsä', async () => {
+    const pvm = '2026-03-01';
+    const vienti = (tili: number, debet: number) => ({
+      tili,
+      debet: Euro.fromCents(debet),
+      kredit: Euro.fromCents(1000 - debet),
+      pvm,
+      alvKoodi: 0,
+      alvProsentti: 0,
+    });
+    await renderRoute('/', {
+      seed: {
+        tilit: [
+          { numero: 1910, tyyppi: 'ARP', nimi: { fi: 'Pankkitili' } },
+          { numero: 7800, tyyppi: 'D', nimi: { fi: 'Tarvikkeet' } },
+        ],
+        tilikaudet: [{ alkaa: '2026-01-01', loppuu: '2026-12-31' }],
+        asetukset: { Nimi: 'Demo Oy', AlvVelvollinen: 'false' },
+      },
+      arrange: async (c) => {
+        for (const tila of [50, 100])
+          await c.luoTosite({
+            pvm,
+            tyyppi: 100,
+            tila,
+            sarja: '',
+            otsikko: 'Osto',
+            viennit: [vienti(7800, 1000), vienti(1910, 0)],
+          });
+      },
+    });
+    const huomiot = within(await screen.findByRole('list', { name: 'huomiot' }));
+    expect(await huomiot.findByText('2 kuittia puuttuu')).toBeInTheDocument();
+    expect(huomiot.getByRole('link', { name: 'Näytä luonnokset' })).toHaveAttribute(
+      'href',
+      '/tarkistettavat',
+    );
+    expect(huomiot.getByRole('link', { name: 'Etsi kuitit' })).toHaveAttribute(
+      'href',
+      '/tarkistettavat?nayta=kuitit',
+    );
   });
 });

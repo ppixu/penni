@@ -25,8 +25,22 @@ export function useTositeNaapurit(
   // yhtä aikaa näkyvissä, joten järjestys ei muutu tämän sivun ollessa auki.
   const jarjestys = listalta ? lueListanJarjestys() : null;
   const listalla = tosite != null && jarjestys !== null && jarjestys.idt.includes(tosite.id);
-  const bucket = listalla ? jarjestys.bucket : tositteenBucket(tosite?.tila ?? 100);
-  const { data: lista } = useTositteet({ bucket }, tosite != null);
+  const ryhma = listalla ? jarjestys.bucket : tositteenBucket(tosite?.tila ?? 100);
+  const kaikki = ryhma === 'kaikki';
+  const { data: ryhmanLista } = useTositteet(
+    { bucket: kaikki ? 'kirjanpidossa' : ryhma },
+    tosite != null,
+  );
+  const { data: luonnokset } = useTositteet({ bucket: 'luonnos' }, tosite != null && kaikki);
+  const lista = useMemo(
+    () =>
+      !kaikki
+        ? ryhmanLista
+        : ryhmanLista && luonnokset
+          ? [...ryhmanLista, ...luonnokset]
+          : undefined,
+    [kaikki, ryhmanLista, luonnokset],
+  );
   const numeroittain = useNaapurit(listalla ? undefined : lista, tosite?.id, init?.tilikaudet);
   const listanMukaan = useMemo(() => {
     if (!listalla || !lista || tosite == null) return EI_NAAPUREITA;

@@ -1,5 +1,4 @@
 import { renderRoute } from '@/test/renderRoute';
-import { lueTositeSuodattimet } from '@/tositteet/suodattimet';
 import type {
   CsvEsikatselu,
   CsvSarakkeet as CsvSarakejako,
@@ -229,8 +228,7 @@ describe('TasmaysNakyma', () => {
       screen.getByText(/1 luonnos luotu\. Se näkyy raporteissa vasta kirjattuna\./),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: 'Näytä luonnokset' }));
-    expect(router.state.location.pathname).toBe('/tositteet');
-    expect(lueTositeSuodattimet().bucket).toBe('luonnos');
+    expect(router.state.location.pathname).toBe('/tarkistettavat');
   });
 
   it('näyttää LukuVirhe-viestin ilman Electronin IPC-etuliitettä', async () => {

@@ -57,6 +57,29 @@ async function tiedostonLiitteet(
 }
 
 /**
+ * Lukee valitut tai pudotetut tiedostot ja antaa ne yksi kerrallaan tallennettavaksi. Yhden virhe
+ * ei estä muita. Palauttaa virheviestin tai null.
+ */
+export async function lataaTiedostot(
+  tiedostot: readonly File[],
+  onLataa: (l: LadattavaLiite) => Promise<void>,
+): Promise<string | null> {
+  const virheet: string[] = [];
+  for (const tiedosto of tiedostot) {
+    const kirjaaVirhe = (viesti: string) =>
+      virheet.push(tiedostot.length > 1 ? `${tiedosto.name}: ${viesti}` : viesti);
+    try {
+      const { liitteet, ongelma } = await tiedostonLiitteet(tiedosto);
+      for (const liite of liitteet) await onLataa(liite);
+      if (ongelma !== null) kirjaaVirhe(ongelma);
+    } catch {
+      kirjaaVirhe('Liitteen tallennus epäonnistui.');
+    }
+  }
+  return virheet.length > 0 ? virheet.join(' ') : null;
+}
+
+/**
  * Tositteen liitteiden lisäys pudotusalueena (yhteinen Pudotusalue-komponentti). Lista
  * liitteistä avaus- ja poistopainikkeineen on Liitelistassa — liitteet näytetään kerran.
  */
@@ -72,19 +95,7 @@ export function LiitteidenLataus({
 
   async function valitut(tiedostot: File[]) {
     setVirhe(null);
-    const virheet: string[] = [];
-    for (const tiedosto of tiedostot) {
-      const kirjaaVirhe = (viesti: string) =>
-        virheet.push(tiedostot.length > 1 ? `${tiedosto.name}: ${viesti}` : viesti);
-      try {
-        const { liitteet, ongelma } = await tiedostonLiitteet(tiedosto);
-        for (const liite of liitteet) await onLataa(liite);
-        if (ongelma !== null) kirjaaVirhe(ongelma);
-      } catch {
-        kirjaaVirhe('Liitteen tallennus epäonnistui.');
-      }
-    }
-    if (virheet.length > 0) setVirhe(virheet.join(' '));
+    setVirhe(await lataaTiedostot(tiedostot, onLataa));
   }
 
   return (

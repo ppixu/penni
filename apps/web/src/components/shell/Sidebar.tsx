@@ -109,9 +109,12 @@ const AKTIIVINEN = cn(
 
 function NavLinkki({
   kohta: { to, label, icon: Icon, paitsi, myos },
+  maara = 0,
   onSiirry,
 }: {
   kohta: NavKohta;
+  /** Kirjattavien määrä kohdan perässä; nollaa ei näytetä. */
+  maara?: number;
   onSiirry: () => void;
 }) {
   const polku = useRouterState({ select: (s) => s.location.pathname });
@@ -138,11 +141,17 @@ function NavLinkki({
         <>
           <Icon
             className={cn(
-              'h-4 w-4',
+              'h-4 w-4 shrink-0',
               isActive || mukana ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]',
             )}
           />
           {label}
+          {maara > 0 ? (
+            <span className="ml-auto rounded-full bg-[var(--accent-soft)] px-[6px] text-[11px] font-semibold tabular-nums text-[var(--accent)]">
+              {maara}
+              <span className="sr-only"> {maara === 1 ? 'kirjattava' : 'kirjattavaa'}</span>
+            </span>
+          ) : null}
         </>
       )}
     </Link>
@@ -152,6 +161,7 @@ function NavLinkki({
 export function Sidebar({
   kirjanpito,
   palkat,
+  kirjattavia = 0,
   auki,
   onSulje,
   sulkunappi,
@@ -159,6 +169,8 @@ export function Sidebar({
   kirjanpito: string;
   /** Palkanmaksu on käytössä: näytetään Palkat-kohta. */
   palkat: boolean;
+  /** Kirjausta odottavien luonnosten määrä valitulla tilikaudella (Tarkistettavat). */
+  kirjattavia?: number;
   /** Puhelimen levyisellä näytöllä: palkki on avattu sisällön päälle. */
   auki: boolean;
   onSulje: () => void;
@@ -176,7 +188,7 @@ export function Sidebar({
     <nav
       id="paavalikko"
       className={cn(
-        'print:hidden flex w-[158px] shrink-0 flex-col gap-[3px] border-r border-[var(--border)] bg-[var(--bg-subtle)] px-[11px] py-4',
+        'print:hidden flex w-[178px] shrink-0 flex-col gap-[3px] border-r border-[var(--border)] bg-[var(--bg-subtle)] px-[11px] py-4',
         'puhelin:fixed puhelin:inset-y-0 puhelin:left-0 puhelin:z-40 puhelin:w-[280px] puhelin:overflow-y-auto puhelin:shadow-[var(--shadow-pop)]',
         !auki && 'puhelin:hidden',
       )}
@@ -211,7 +223,12 @@ export function Sidebar({
       {ryhmat.map((kohdat) => (
         <div key={kohdat[0]?.to} className="mb-3 flex flex-col gap-[2px]">
           {kohdat.map((kohta) => (
-            <NavLinkki key={kohta.to} kohta={kohta} onSiirry={onSulje} />
+            <NavLinkki
+              key={kohta.to}
+              kohta={kohta}
+              maara={kohta === TARKISTETTAVAT ? kirjattavia : 0}
+              onSiirry={onSulje}
+            />
           ))}
         </div>
       ))}

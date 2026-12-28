@@ -62,8 +62,8 @@ export function tyypinVaihtoSyote(vanha: StoredTosite, tyyppi: number): TositeSy
 }
 
 /** Tallennuksen jälkeen vanhentuneet kyselyt (kojelauta, selaimet, raportit, kohdennusten
- *  käyttömäärät ja kohdennus-/budjettiraportit, tosite itse). */
-export function mitatoiTallennuksenKyselyt(qc: QueryClient, tositeId: number): void {
+ *  käyttömäärät ja kohdennus-/budjettiraportit, tositteet itse). */
+export function mitatoiTallennuksenKyselyt(qc: QueryClient, ...tositeIdt: number[]): void {
   for (const avain of [
     'tositteet',
     'saldot',
@@ -77,7 +77,7 @@ export function mitatoiTallennuksenKyselyt(qc: QueryClient, tositeId: number): v
   ]) {
     void qc.invalidateQueries({ queryKey: [avain] });
   }
-  void qc.invalidateQueries({ queryKey: ['tosite', tositeId] });
+  for (const id of tositeIdt) void qc.invalidateQueries({ queryKey: ['tosite', id] });
 }
 
 /**

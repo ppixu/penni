@@ -12,8 +12,8 @@ import type { TositeEditoriTila } from './types.js';
 
 export type TallennusArvio = { voi: true } | { voi: false; syy: string };
 
-/** Syyt tilariville ("Ei tallennettu — <syy>"). */
-const SYYT: Record<VirheKoodi, string> = {
+/** Syyt tilariville ("Ei tallennettu — <syy>") ja tarkistettavien listalle. */
+export const SYYT: Record<VirheKoodi, string> = {
   PVMPUUTTUU: 'päivä puuttuu',
   EIAVOINTAKUTTA: 'päivälle ei ole avointa tilikautta',
   PVMLUKITTU: 'päivä osuu lukittuun kauteen',

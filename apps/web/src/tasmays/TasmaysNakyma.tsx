@@ -6,11 +6,6 @@ import { Button } from '@/components/ui/button';
 import { TiliValitsin } from '@/editori/TiliValitsin';
 import type { LadattavaLiite } from '@/liitteet/LiitteidenLataus';
 import {
-  OLETUSSUODATTIMET,
-  lueTositeSuodattimet,
-  tallennaTositeSuodattimet,
-} from '@/tositteet/suodattimet';
-import {
   CSV_SARAKKEET_ASETUS,
   type CsvEsikatselu,
   type CsvSarakkeet as CsvSarakejako,
@@ -1063,15 +1058,7 @@ function TasmaysSisalto(): React.ReactElement {
                 ? '1 luonnos luotu. Se näkyy raporteissa vasta kirjattuna.'
                 : `${luotuja} luonnosta luotu. Ne näkyvät raporteissa vasta kirjattuina.`}{' '}
               <Link
-                to="/tositteet"
-                // Luonnokset-välilehti ilman muita rajauksia, jotta juuri luodut näkyvät.
-                onClick={() =>
-                  tallennaTositeSuodattimet({
-                    ...lueTositeSuodattimet(),
-                    ...OLETUSSUODATTIMET,
-                    bucket: 'luonnos',
-                  })
-                }
+                to="/tarkistettavat"
                 className="font-medium text-[var(--accent)] hover:underline"
               >
                 Näytä luonnokset

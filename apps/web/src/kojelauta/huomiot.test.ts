@@ -13,6 +13,7 @@ function syote(muutos: Partial<HuomioSyote> = {}): HuomioSyote {
     kausiKk: 3,
     alvIlmoitettuAsti: undefined,
     luonnoksia: 0,
+    puuttuviaKuitteja: 0,
     vastaavaa: 100,
     vastattavaa: 100,
     ...muutos,
@@ -54,6 +55,22 @@ describe('kojelaudanHuomiot', () => {
   it('luonnokset näkyvät määränä', () => {
     expect(kojelaudanHuomiot(syote({ luonnoksia: 3 }))[0]?.otsikko).toBe(
       '3 luonnosta odottaa kirjausta',
+    );
+  });
+
+  it('luonnokset ja puuttuvat kuitit vievät tarkistettaviin omille välilehdilleen', () => {
+    const h = kojelaudanHuomiot(syote({ luonnoksia: 1, puuttuviaKuitteja: 4 }));
+    expect(h.map((x) => [x.avain, x.taso, x.linkki])).toEqual([
+      ['luonnokset', 'vinkki', { to: '/tarkistettavat', label: 'Näytä luonnokset' }],
+      [
+        'kuitit',
+        'vinkki',
+        { to: '/tarkistettavat', search: { nayta: 'kuitit' }, label: 'Etsi kuitit' },
+      ],
+    ]);
+    expect(h[1]?.otsikko).toBe('4 kuittia puuttuu');
+    expect(kojelaudanHuomiot(syote({ puuttuviaKuitteja: 1 }))[0]?.otsikko).toBe(
+      'Yksi kuitti puuttuu',
     );
   });
 

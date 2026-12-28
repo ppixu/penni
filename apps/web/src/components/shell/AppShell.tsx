@@ -10,11 +10,14 @@ const LEVEA = '(min-width: 48rem)';
 export function AppShell({
   kirjanpito,
   palkat = false,
+  kirjattavia = 0,
   children,
 }: {
   kirjanpito: string;
   /** Palkanmaksu on käytössä: sivupalkissa näkyy Palkat. */
   palkat?: boolean;
+  /** Kirjausta odottavien luonnosten määrä sivupalkkiin. */
+  kirjattavia?: number;
   children: ReactNode;
 }) {
   const [auki, setAuki] = useState(false);
@@ -62,6 +65,7 @@ export function AppShell({
         <Sidebar
           kirjanpito={kirjanpito}
           palkat={palkat}
+          kirjattavia={kirjattavia}
           auki={auki}
           onSulje={sulje}
           sulkunappi={sulkunappi}

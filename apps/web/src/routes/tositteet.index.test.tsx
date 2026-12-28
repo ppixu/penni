@@ -515,7 +515,7 @@ describe('Tositeselaus', () => {
     });
 
     it('näyttää kuittikuvakkeen ja alkuperälipun ilman näkyvää tekstiä', async () => {
-      await renderRoute('/tositteet', {
+      const { user } = await renderRoute('/tositteet', {
         seed: SEED_RAHAVIRTA,
         arrange: async (c) => {
           const kuitillinen = await c.luoTosite(meno('2026-03-02', 4_000, 'Kuitillinen', 21));
@@ -527,6 +527,7 @@ describe('Tositeselaus', () => {
             data: new Uint8Array([1]),
           });
           await c.luoTosite(meno('2026-03-03', 2_000, 'Kuititon', 25));
+          await c.luoTosite(myynti('2026-03-04', 9_000, 'Myynti ilman liitettä'));
         },
       });
       const kuitillinen = (await screen.findByText('Kuitillinen')).closest('tr') as HTMLElement;
@@ -539,6 +540,13 @@ describe('Tositeselaus', () => {
         'Ei kuittia',
       );
       expect(within(kuititon).getByRole('img', { name: 'EU' })).toBeInTheDocument();
+      // Myynnille ei tule kuittia: puuttuva liite ei ole puute.
+      const myyntirivi = screen.getByText('Myynti ilman liitettä').closest('tr') as HTMLElement;
+      expect(within(myyntirivi).queryByRole('img', { name: 'Ei kuittia' })).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Menot' }));
+      await screen.findByRole('columnheader', { name: /Eräpvm/ });
+      expect(screen.getAllByRole('img', { name: 'Ei kuittia' })).toHaveLength(1);
       expect(within(kuititon).queryByText('Ei kuittia')).not.toBeInTheDocument();
     });
 

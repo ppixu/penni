@@ -3,9 +3,18 @@ import { FileX, Paperclip } from 'lucide-react';
 
 /**
  * Kuittimerkki listariville: paperiliitin kun tositteella on liite, varoitusvärinen
- * "ei kuittia" -kuvake kun ei ole. Pelkkä kuvake — teksti vain saavutettavana nimenä/tooltipina.
+ * "ei kuittia" -kuvake kun ostolta puuttuu kuitti (engine odottaaKuittia). Muuten ei mitään:
+ * myynnille, palkalle tai pankin maksulle ei tule kuittia, eikä siitä varoiteta.
+ * Pelkkä kuvake — teksti vain saavutettavana nimenä/tooltipina.
  */
-export function LiiteMerkki({ liitteita }: { liitteita: number }) {
+export function LiiteMerkki({
+  liitteita,
+  odottaaKuittia,
+}: {
+  liitteita: number;
+  odottaaKuittia: boolean;
+}) {
+  if (liitteita === 0 && !odottaaKuittia) return null;
   const nimi =
     liitteita === 0 ? 'Ei kuittia' : liitteita === 1 ? '1 liite' : `${liitteita} liitettä`;
   return (

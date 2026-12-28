@@ -9,7 +9,7 @@ export interface Huomio {
   taso: HuomionTaso;
   otsikko: string;
   teksti: string;
-  linkki: { to: string; label: string };
+  linkki: { to: string; label: string; search?: { nayta: 'kuitit' } };
 }
 
 export interface HuomioSyote {
@@ -22,6 +22,8 @@ export interface HuomioSyote {
   alvIlmoitettuAsti: string | undefined;
   /** Valitun kauden luonnosten määrä (Kitsas: "Tiliöinti on kesken N tositteessa"). */
   luonnoksia: number;
+  /** Valitun kauden ostot ilman kuittia; lukitun kauden kirjatut eivät ole mukana. */
+  puuttuviaKuitteja: number;
   /** Taseen puolet valitun kauden lopussa (luokka 1 ja luokka 2, kuten Kitsas). */
   vastaavaa: number;
   vastattavaa: number;
@@ -90,7 +92,21 @@ export function kojelaudanHuomiot(s: HuomioSyote): Huomio[] {
           ? 'Yksi luonnos odottaa kirjausta'
           : `${s.luonnoksia} luonnosta odottaa kirjausta`,
       teksti: 'Luonnos tulee kirjanpitoon ja raportteihin vasta, kun se kirjataan.',
-      linkki: { to: '/tositteet', label: 'Näytä luonnokset' },
+      linkki: { to: '/tarkistettavat', label: 'Näytä luonnokset' },
+    });
+  }
+
+  // Pennin oma huomio: Kitsaksessa tätä ei ole.
+  if (s.puuttuviaKuitteja > 0) {
+    tulos.push({
+      avain: 'kuitit',
+      taso: 'vinkki',
+      otsikko:
+        s.puuttuviaKuitteja === 1
+          ? 'Yksi kuitti puuttuu'
+          : `${s.puuttuviaKuitteja} kuittia puuttuu`,
+      teksti: 'Moni niistä löytyy sähköpostista. Penni tekee haun valmiiksi.',
+      linkki: { to: '/tarkistettavat', search: { nayta: 'kuitit' }, label: 'Etsi kuitit' },
     });
   }
 

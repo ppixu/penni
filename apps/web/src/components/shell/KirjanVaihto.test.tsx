@@ -22,6 +22,11 @@ afterEach(() => {
   window.penni = undefined;
 });
 
+// Komponentti testataan ilman reititintä; linkistä riittää osoite.
+vi.mock('@tanstack/react-router', () => ({
+  Link: ({ to, ...muut }: { to: string } & React.ComponentProps<'a'>) => <a href={to} {...muut} />,
+}));
+
 describe('KirjanVaihto', () => {
   it('selaimessa näyttää vain yrityksen ilman vaihtajaa', () => {
     render(<KirjanVaihto kirjanpito="Oy" />);
@@ -77,6 +82,16 @@ describe('KirjanVaihto', () => {
     render(<KirjanVaihto kirjanpito="Oy" />);
     await userEvent.click(await screen.findByRole('button', { expanded: false }));
     expect(screen.queryByRole('button', { name: 'Muokkaa' })).not.toBeInTheDocument();
+  });
+
+  it('valikosta pääsee Kitsas-tuontiin', async () => {
+    asennaSilta();
+    render(<KirjanVaihto kirjanpito="Oy" />);
+    await userEvent.click(await screen.findByRole('button', { expanded: false }));
+    expect(screen.getByRole('menuitem', { name: 'Tuo Kitsas-kirjanpito…' })).toHaveAttribute(
+      'href',
+      '/tuonti',
+    );
   });
 
   it('Esc sulkee valikon', async () => {
