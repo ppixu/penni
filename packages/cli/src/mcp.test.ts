@@ -64,6 +64,7 @@ describe('penni mcp', () => {
         'luonnos_muokkaus',
         'luonnos_poisto',
         'perustiedot',
+        'puuttuvat_kuitit',
         'raportti',
         'saldot',
         'tilikaudet',
