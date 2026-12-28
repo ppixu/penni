@@ -1,7 +1,10 @@
 import type { Kuitti } from './kuitti.js';
 
-/** Sallitut kotimaan ALV-kannat (%). Pehmeä signaali, ei estävä. */
-export const SALLITUT_KANNAT: readonly number[] = [25.5, 24, 14, 10, 0];
+/**
+ * Sallitut kotimaan ALV-kannat (%), myös vanhat (24, 14): lasku voi olla edelliseltä vuodelta.
+ * Pehmeä signaali, ei estävä.
+ */
+export const SALLITUT_KANNAT: readonly number[] = [25.5, 24, 14, 13.5, 10, 0];
 
 /** Sallittu senttipyöristysvara täsmäytyksessä. */
 const TOLERANSSI_SNT = 2;
