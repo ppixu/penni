@@ -68,6 +68,9 @@ export const voiMuistuttaa = (r: RahavirtaRivi, tanaan: string): boolean =>
   r.erapvm !== undefined &&
   r.erapvm < tanaan;
 
+/** Puhelimella rivi pinotaan: selite ja summa, alla päivä ja avoin, viimeisenä toiminnot. */
+const PUHELIN_RIVI = 'puhelin:grid puhelin:grid-cols-[minmax(0,1fr)_auto]';
+
 const onLuonnos = (r: RahavirtaRivi): boolean =>
   r.tila >= TositeTila.LUONNOS && r.tila < TositeTila.KIRJANPIDOSSA;
 
@@ -142,7 +145,12 @@ export function RahavirtaTaulu({
           } satisfies ColumnDef<RahavirtaRivi>,
         ]
       : []),
-    { id: 'pvm', header: 'Pvm', accessorFn: (r) => muotoilePvm(r.pvm) },
+    {
+      id: 'pvm',
+      header: 'Pvm',
+      accessorFn: (r) => muotoilePvm(r.pvm),
+      meta: { puhelinLuokka: 'puhelin:col-start-1 puhelin:row-start-2 puhelin:pt-0' },
+    },
     {
       id: 'otsikko',
       header: 'Selite',
@@ -153,6 +161,7 @@ export function RahavirtaTaulu({
         if (tunniste && r.otsikko) return `${tunniste} · ${r.otsikko}`;
         return tunniste ?? r.otsikko ?? '—';
       },
+      meta: { puhelinLuokka: 'puhelin:col-start-1 puhelin:row-start-1 puhelin:break-words' },
     },
     {
       id: 'kumppani',
@@ -196,7 +205,7 @@ export function RahavirtaTaulu({
       id: 'summa',
       header: 'Summa',
       accessorFn: (r) => muotoileEuro(r.summa),
-      meta: { oikealle: true },
+      meta: { oikealle: true, puhelinLuokka: 'puhelin:col-start-2 puhelin:row-start-1' },
     },
     {
       id: 'erapvm',
@@ -207,7 +216,10 @@ export function RahavirtaTaulu({
     {
       id: 'avoin',
       header: 'Avoin',
-      meta: { oikealle: true },
+      meta: {
+        oikealle: true,
+        puhelinLuokka: 'puhelin:col-start-2 puhelin:row-start-2 puhelin:pt-0',
+      },
       cell: ({ row }) => {
         const r = row.original;
         // Muistutusrivillä ei ole omaa tilaa: yhteinen erä kuuluu alkuperäisen laskun riville.
@@ -256,38 +268,42 @@ export function RahavirtaTaulu({
     {
       id: 'maksu',
       header: '',
+      meta: {
+        puhelinLuokka: 'puhelin:col-span-2 puhelin:row-start-3 puhelin:pt-0 puhelin:empty:hidden',
+      },
       // Napit saavat rivittyä, jotta taulukko mahtuu 1280 pikselin ikkunaan.
-      cell: ({ row }) => (
-        <span className="flex flex-wrap items-center gap-1.5">
-          {voiMuistuttaa(row.original, tanaan) && (
-            <Button
-              variant="sec"
-              size="compact"
-              type="button"
-              aria-label={`Muistuta laskusta ${row.original.numero ?? row.original.tosite}`}
-              onClick={(e) => {
-                e.stopPropagation(); // ei rivinavigointia
-                setMuistutettavat([row.original]);
-              }}
-            >
-              Muistuta
-            </Button>
-          )}
-          {row.original.avoin !== 0 && (
-            <Button
-              variant="sec"
-              size="compact"
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation(); // ei rivinavigointia
-                setMaksuRivi(row.original);
-              }}
-            >
-              Kirjaa maksu
-            </Button>
-          )}
-        </span>
-      ),
+      cell: ({ row }) =>
+        !voiMuistuttaa(row.original, tanaan) && row.original.avoin === 0 ? null : (
+          <span className="flex flex-wrap items-center gap-1.5">
+            {voiMuistuttaa(row.original, tanaan) && (
+              <Button
+                variant="sec"
+                size="compact"
+                type="button"
+                aria-label={`Muistuta laskusta ${row.original.numero ?? row.original.tosite}`}
+                onClick={(e) => {
+                  e.stopPropagation(); // ei rivinavigointia
+                  setMuistutettavat([row.original]);
+                }}
+              >
+                Muistuta
+              </Button>
+            )}
+            {row.original.avoin !== 0 && (
+              <Button
+                variant="sec"
+                size="compact"
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation(); // ei rivinavigointia
+                  setMaksuRivi(row.original);
+                }}
+              >
+                Kirjaa maksu
+              </Button>
+            )}
+          </span>
+        ),
     },
   ];
 
@@ -323,10 +339,10 @@ export function RahavirtaTaulu({
           </span>
         </div>
       )}
-      <table className="w-full border-collapse text-[12.5px]">
-        <thead>
+      <table className="w-full border-collapse text-[12.5px] puhelin:block">
+        <thead className="puhelin:block">
           {table.getHeaderGroups().map((hg) => (
-            <tr key={hg.id}>
+            <tr key={hg.id} className={PUHELIN_RIVI}>
               {hg.headers.map((h) => {
                 const kentta = h.column.id;
                 if (!onRahavirtaLajittelukentta(kentta)) {
@@ -356,7 +372,7 @@ export function RahavirtaTaulu({
             </tr>
           ))}
         </thead>
-        <tbody>
+        <tbody className="puhelin:block">
           {table.getRowModel().rows.map((row) => {
             const r = row.original;
             // Tositteeksi avattu rivi selataan listan järjestyksessä (ks. listanJarjestys.ts).
@@ -379,7 +395,7 @@ export function RahavirtaTaulu({
                   }
                 }}
                 tabIndex={0}
-                className="cursor-pointer border-t border-[var(--border)] hover:bg-[var(--bg-subtle)]"
+                className={`cursor-pointer border-t border-[var(--border)] hover:bg-[var(--bg-subtle)] ${PUHELIN_RIVI}`}
               >
                 {row.getVisibleCells().map((cell) => (
                   <td

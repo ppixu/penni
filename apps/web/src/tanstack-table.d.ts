@@ -6,5 +6,7 @@ declare module '@tanstack/react-table' {
     oikealle?: boolean;
     /** false = sarake piilotetaan puhelimella. */
     puhelimella?: boolean;
+    /** Solun ja otsikon paikka puhelimen pinotussa rivissä (`puhelin:`-luokat). */
+    puhelinLuokka?: string;
   }
 }

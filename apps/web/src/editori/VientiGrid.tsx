@@ -17,6 +17,17 @@ import { tilienEtusija } from './tilienEtusija.js';
 import type { EditoriAction, VientiRivi } from './types.js';
 import type { useGridFocus } from './useGridFocus.js';
 
+/** Puhelimella rivi pinotaan: tili ja selite, alla summat ja alv (kohdennus omalla rivillään). */
+const PUHELIN_RIVI = 'puhelin:grid puhelin:grid-cols-6';
+const PUHELIN_SOLU = {
+  Tili: 'puhelin:col-span-3',
+  Selite: 'puhelin:col-span-3',
+  Kohdennus: 'puhelin:col-span-6',
+  Debet: 'puhelin:col-span-2',
+  Kredit: 'puhelin:col-span-2',
+  ALV: 'puhelin:col-span-2',
+} as const;
+
 type Fokus = ReturnType<typeof useGridFocus>;
 
 export function VientiGrid({
@@ -52,15 +63,15 @@ export function VientiGrid({
     kohdennukset.length > 0 ||
     (ladatut !== undefined &&
       rows.some((r) => (r.kohdennus ?? 0) !== 0 || (r.merkkaukset?.length ?? 0) > 0));
-  const otsikot = kohdennusSarake
+  const otsikot: (keyof typeof PUHELIN_SOLU)[] = kohdennusSarake
     ? ['Tili', 'Selite', 'Kohdennus', 'Debet', 'Kredit', 'ALV']
     : ['Tili', 'Selite', 'Debet', 'Kredit', 'ALV'];
   /** Ensimmäinen summasarake (Debet), josta oikealle tasataan. */
   const summienAlku = kohdennusSarake ? 3 : 2;
 
   return (
-    <table className="w-full border-collapse text-[12.5px]">
-      <colgroup>
+    <table className="w-full border-collapse text-[12.5px] puhelin:block">
+      <colgroup className="puhelin:hidden">
         <col className={kohdennusSarake ? 'w-[28%]' : 'w-[36%]'} />
         <col />
         {kohdennusSarake ? <col className="w-[22%]" /> : null}
@@ -68,22 +79,22 @@ export function VientiGrid({
         <col className="w-[110px]" />
         <col className="w-[64px]" />
       </colgroup>
-      <thead>
-        <tr>
+      <thead className="puhelin:block">
+        <tr className={PUHELIN_RIVI}>
           {otsikot.map((h, i) => (
             <th
               key={h}
               scope="col"
-              className={`px-[10px] pb-[7px] text-[9px] font-semibold uppercase tracking-[0.6px] text-[var(--text-subtle)] ${
+              className={`px-[10px] pb-[7px] puhelin:px-[5px] text-[9px] font-semibold uppercase tracking-[0.6px] text-[var(--text-subtle)] ${
                 i >= summienAlku ? 'text-right' : 'text-left'
-              }`}
+              } ${PUHELIN_SOLU[h]}`}
             >
               {h}
             </th>
           ))}
         </tr>
       </thead>
-      <tbody>
+      <tbody className="puhelin:block">
         {rows.map((r, i) => {
           const nro = i + 1;
           const setDebet = (snt: Cents) => dispatch({ type: 'setDebet', avain: r.avain, snt });
@@ -105,8 +116,8 @@ export function VientiGrid({
             }
           };
           return (
-            <tr key={r.avain} className="border-t border-[var(--border)]">
-              <td className="px-[10px] py-[7px]">
+            <tr key={r.avain} className={`border-t border-[var(--border)] ${PUHELIN_RIVI}`}>
+              <td className={`px-[10px] py-[7px] puhelin:px-[5px] ${PUHELIN_SOLU.Tili}`}>
                 <TiliValitsin
                   tilit={chart}
                   arvo={r.tili}
@@ -139,7 +150,7 @@ export function VientiGrid({
                   onAcceptDone={() => fokus.pyyda(r.avain, summaSolu)}
                 />
               </td>
-              <td className="px-[10px] py-[7px]">
+              <td className={`px-[10px] py-[7px] puhelin:px-[5px] ${PUHELIN_SOLU.Selite}`}>
                 <input
                   type="text"
                   aria-label={`Selite, rivi ${nro}`}
@@ -153,7 +164,10 @@ export function VientiGrid({
                 />
               </td>
               {kohdennusSarake ? (
-                <td className="px-[10px] py-[7px]" onKeyDown={onRiviEnter}>
+                <td
+                  className={`px-[10px] py-[7px] puhelin:px-[5px] ${PUHELIN_SOLU.Kohdennus}`}
+                  onKeyDown={onRiviEnter}
+                >
                   {kohdennusSoluKaytossa(tili) ? (
                     <KohdennusValitsin
                       kohdennukset={kohdennukset}
@@ -178,7 +192,10 @@ export function VientiGrid({
                   )}
                 </td>
               ) : null}
-              <td className="px-[10px] py-[7px] text-right" onKeyDown={onRiviEnter}>
+              <td
+                className={`px-[10px] py-[7px] puhelin:px-[5px] text-right ${PUHELIN_SOLU.Debet}`}
+                onKeyDown={onRiviEnter}
+              >
                 <EuroInput
                   aria-label={`Debet, rivi ${nro}`}
                   arvo={r.debetSnt}
@@ -186,7 +203,10 @@ export function VientiGrid({
                   inputRef={fokus.setRef(r.avain, 'debet')}
                 />
               </td>
-              <td className="px-[10px] py-[7px] text-right" onKeyDown={onRiviEnter}>
+              <td
+                className={`px-[10px] py-[7px] puhelin:px-[5px] text-right ${PUHELIN_SOLU.Debet}`}
+                onKeyDown={onRiviEnter}
+              >
                 <EuroInput
                   aria-label={`Kredit, rivi ${nro}`}
                   arvo={r.kreditSnt}
@@ -194,7 +214,10 @@ export function VientiGrid({
                   inputRef={fokus.setRef(r.avain, 'kredit')}
                 />
               </td>
-              <td className="px-[10px] py-[7px] text-right" onKeyDown={onRiviEnter}>
+              <td
+                className={`px-[10px] py-[7px] puhelin:px-[5px] text-right ${PUHELIN_SOLU.Debet}`}
+                onKeyDown={onRiviEnter}
+              >
                 <AlvValitsin
                   rivi={nro}
                   alvKoodi={r.alvKoodi}

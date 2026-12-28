@@ -27,6 +27,13 @@ const EHDOTUKSIA = 8;
 const OTSIKKO_LUOKKA =
   'px-[10px] pb-[7px] text-[9px] font-semibold uppercase tracking-[0.6px] text-[var(--text-subtle)]';
 
+/**
+ * Puhelimella rivi pinotaan: selite ja poisto ylärivillä (kohdennus ja tili omillaan), alla
+ * kpl, à-hinta, alv ja yhteensä. Kiinteät leveydet pitävät otsikot sarakkeidensa kohdalla.
+ */
+const PUHELIN_RIVI =
+  'puhelin:grid puhelin:grid-cols-[48px_78px_minmax(0,1fr)_100px] puhelin:items-center';
+
 /** Kpl-tekstin normalisointi: suomalainen desimaalipilkku pisteeksi ennen Number()-jäsennystä. */
 function jasennaKpl(teksti: string): number {
   return Number(teksti.trim().replace(',', '.'));
@@ -332,27 +339,37 @@ export function LaskuriviTaulukko({
   const kohdennusSarake = kohdennukset.length > 0;
   return (
     <div className="puhelin:[&_td]:px-[3px] puhelin:[&_th]:px-[3px]">
-      <table className="w-full border-collapse text-[12.5px]">
-        <thead>
-          <tr>
-            <th className={`${OTSIKKO_LUOKKA} text-left puhelin:w-full`}>Selite</th>
+      <table className="w-full border-collapse text-[12.5px] puhelin:block">
+        <thead className="puhelin:block">
+          <tr className={PUHELIN_RIVI}>
+            <th className={`${OTSIKKO_LUOKKA} text-left puhelin:col-span-4`}>Selite</th>
             {kohdennusSarake ? (
-              <th className={`${OTSIKKO_LUOKKA} w-[190px] text-left`}>Kohdennus</th>
+              <th
+                className={`${OTSIKKO_LUOKKA} w-[190px] text-left puhelin:col-span-4 puhelin:w-auto`}
+              >
+                Kohdennus
+              </th>
             ) : null}
-            {ennakkolasku && <th className={`${OTSIKKO_LUOKKA} w-[130px] text-left`}>Tili</th>}
-            <th className={`${OTSIKKO_LUOKKA} w-[70px] text-right`}>Kpl</th>
-            <th className={`${OTSIKKO_LUOKKA} w-[110px] text-right`}>À-hinta</th>
-            <th className={`${OTSIKKO_LUOKKA} w-[160px] text-right`}>ALV</th>
-            <th className={`${OTSIKKO_LUOKKA} w-[110px] text-right`}>Yhteensä</th>
-            <th className="w-[44px]" />
+            {ennakkolasku && (
+              <th
+                className={`${OTSIKKO_LUOKKA} w-[130px] text-left puhelin:col-span-4 puhelin:w-auto`}
+              >
+                Tili
+              </th>
+            )}
+            <th className={`${OTSIKKO_LUOKKA} w-[70px] text-right puhelin:w-auto`}>Kpl</th>
+            <th className={`${OTSIKKO_LUOKKA} w-[110px] text-right puhelin:w-auto`}>À-hinta</th>
+            <th className={`${OTSIKKO_LUOKKA} w-[160px] text-right puhelin:w-auto`}>ALV</th>
+            <th className={`${OTSIKKO_LUOKKA} w-[110px] text-right puhelin:w-auto`}>Yhteensä</th>
+            <th className="w-[44px] puhelin:hidden" />
           </tr>
         </thead>
-        <tbody>
+        <tbody className="puhelin:block">
           {rivit.map((rivi, indeksi) => {
             const vahennys = onEnnakonVahennys(rivi);
             return (
-              <tr key={rivi.avain} className="border-t border-[var(--border)]">
-                <td className="px-[10px] py-[6px]">
+              <tr key={rivi.avain} className={`border-t border-[var(--border)] ${PUHELIN_RIVI}`}>
+                <td className="px-[10px] py-[6px] puhelin:col-span-3 puhelin:row-start-1">
                   <SeliteSolu
                     rivi={rivi}
                     indeksi={indeksi}
@@ -364,7 +381,7 @@ export function LaskuriviTaulukko({
                   />
                 </td>
                 {kohdennusSarake ? (
-                  <td className="relative px-[10px] py-[6px]">
+                  <td className="relative px-[10px] py-[6px] puhelin:col-span-4">
                     {vahennys ? null : (
                       <KohdennusValitsin
                         kohdennukset={kohdennukset}
@@ -391,7 +408,9 @@ export function LaskuriviTaulukko({
                   </td>
                 ) : null}
                 {ennakkolasku && (
-                  <td className="px-[10px] py-[6px] text-[var(--text-muted)]">Saadut ennakot</td>
+                  <td className="px-[10px] py-[6px] text-[var(--text-muted)] puhelin:col-span-4">
+                    Saadut ennakot
+                  </td>
                 )}
                 <td className="px-[10px] py-[6px] text-right">
                   {vahennys ? (
@@ -454,7 +473,7 @@ export function LaskuriviTaulukko({
                 <td className="px-[10px] py-[6px] text-right tabular-nums">
                   {muotoileEuro(bruttoYhteensa(riviTositeRiviksi(rivi)))}
                 </td>
-                <td className="px-[10px] py-[6px] text-right">
+                <td className="px-[10px] py-[6px] text-right puhelin:col-start-4 puhelin:row-start-1">
                   <Button
                     variant="ghost"
                     size="compact"
