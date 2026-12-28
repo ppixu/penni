@@ -554,7 +554,7 @@ export const tiliote = maaritaTyokalu({
             await liitaKuitti(tulos, tulos.tosite);
             if (tulos.kuittiLiitetty && rivi.kirjattuLuonnos)
               tulos.huomautus = (
-                await taydennaLuonnoksenAlv(client, tulos.tosite, rivi.kuitti?.kuitti)
+                await taydennaLuonnoksenAlv(client, tulos.tosite, rivi.kuitti?.kuitti, env)
               ).huomautus;
           } else if (valinta)
             tulos.virhe = rivi.kirjattuLuonnos

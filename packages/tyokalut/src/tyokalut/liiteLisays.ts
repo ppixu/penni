@@ -116,6 +116,7 @@ export const liiteLisays = maaritaTyokalu({
       client,
       syote.tosite,
       syote.kuitti as Kuitti | undefined,
+      env,
     );
     return {
       id: meta.id,

@@ -11,7 +11,7 @@ import {
 } from '@penni/engine';
 import { z } from 'zod/v4';
 import { prosenttina } from './alvValinta.js';
-import { pvmSchema } from './tyokalu.js';
+import { type TyokaluEnv, pvmSchema } from './tyokalu.js';
 
 const sentit = z.number().int();
 
@@ -53,10 +53,11 @@ export async function taydennaLuonnoksenAlv(
   client: KpClient,
   id: number,
   kuitti: Kuitti | undefined,
+  env: TyokaluEnv,
 ): Promise<AlvTaydennys> {
   const ei = (huomautus: string | null = null): AlvTaydennys => ({ taytetty: [], huomautus });
   const tosite = kuitti && (await client.haeTosite(id));
-  if (!tosite) return ei();
+  if (!tosite || env.onPiilotettu?.(tosite)) return ei();
   const init = await client.haeInit();
   const chart = lataaKartta(init.tilit);
   const tilit = new Map(chart.map((t) => [t.numero, t]));

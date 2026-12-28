@@ -391,6 +391,26 @@ describe('MCP:n yksityisyyssuoja', () => {
     }
   });
 
+  it('palkkaluonnokseen liitetty kuitti ei muuta vientejä eikä paljasta, täsmääkö summa', async () => {
+    const { kutsu } = await kutsuja();
+    const euroina = (snt: number) =>
+      `${Math.floor(snt / 100)},${String(snt % 100).padStart(2, '0')}`;
+    const liita = async (nimi: string, summa: string) => {
+      writeFileSync(
+        join(kansio, nimi),
+        luoTestiPdf(['Kauppa Oy', 'Päiväys 10.02.2026', 'Alv 25,5 %', `Yhteensä ${summa} EUR`]),
+      );
+      const { tulos } = await kutsu('liite_lisays', { tosite: id.kasinPalkka, polku: nimi });
+      expect(tulos.id).toBeGreaterThan(0);
+      return { alvTaytetty: tulos.alvTaytetty, huomautus: tulos.huomautus };
+    };
+    const tyhja = { alvTaytetty: [], huomautus: null };
+    expect(await liita('vaara.pdf', '1,00')).toEqual(tyhja);
+    expect(await liita('oikea.pdf', euroina(PALKKA + 1))).toEqual(tyhja);
+    const nyt = await kirjassa((c) => c.haeTosite(id.kasinPalkka as number));
+    expect(nyt?.viennit.map((v) => v.alvKoodi)).toEqual([0, 0]);
+  });
+
   it('--palkat näyttää kaiken', async () => {
     const { client, kutsu } = await kutsuja({ palkat: true });
     const { tulos } = await kutsu('tosite', { id: id.palkka });

@@ -1,10 +1,16 @@
 import type { KpClient } from '@penni/asiakas';
+import type { StoredTosite } from '@penni/engine';
 import { type Cents, muotoileEuro } from '@penni/euro';
 import { z } from 'zod/v4';
 
 /** Per-call environment. Attribution (lahde) rides on the client instance, not here. */
 export interface TyokaluEnv {
   aika: string; // ISO datetime, injected by the caller (CLI/loop) — registry is clock-free
+  /**
+   * Tosite, jonka tiedot kutsuja on piilottanut agentilta (palkat). Liitteen saa lisätä, mutta
+   * työkalu ei muuta vientejä eikä kerro, täsmääkö kuitti: summan voisi muuten arvata kokeilemalla.
+   */
+  onPiilotettu?: (tosite: StoredTosite) => boolean;
 }
 
 /** Tool-level rejection, distinct from ResourceError (engine) and zod's own errors. */

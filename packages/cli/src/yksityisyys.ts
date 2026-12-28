@@ -363,6 +363,7 @@ async function peitaTiliote(client: KpClient, tulos: Olio, s: Salaisuudet): Prom
         viite: null,
         kuitti: kuitti && { ...kuitti, nimi: PALKKA_PIILOSSA },
         ehdotus: ehdotus && { ...ehdotus, otsikko: PALKKA_PIILOSSA },
+        huomautus: null,
       };
     }),
   );
@@ -416,7 +417,7 @@ export async function suoritaSuojattuna(
   let tulos: unknown;
   if (tyokalu.kirjoittava) {
     await tarkistaKirjoitus(tyokalu, client, syote, s);
-    tulos = await tyokalu.suorita(client, syote, env);
+    tulos = await tyokalu.suorita(client, syote, { ...env, onPiilotettu: (t) => s.onPalkkaa(t) });
     if (tyokalu.nimi === 'tiliote') tulos = await peitaTiliote(client, tulos as Olio, s);
     // Muokkaus palauttaa luonnoksen vanhan otsikon.
     const { otsikko } = tulos as Olio;
