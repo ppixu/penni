@@ -1,6 +1,6 @@
 import { renderRoute } from '@/test/renderRoute';
-import { screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const SEED = { asetukset: { Nimi: 'Demo Oy' } };
 const PENNI = '/Applications/Penni.app/Contents/MacOS/Penni';
@@ -49,9 +49,16 @@ describe('Tekoäly-sivu', () => {
   });
 
   it('selaimessa näytetään esimerkkipolut ja kerrotaan, että yhteys toimii Macissa', async () => {
-    await renderRoute('/tekoaly', { seed: SEED });
+    const { user } = await renderRoute('/tekoaly', { seed: SEED });
     const sivu = await screen.findByLabelText('tekoäly');
-    expect(await within(sivu).findByText(/"\/Users\/oma\/Documents\/Yritys\.penni"/)).toBeVisible();
+    expect(
+      await within(sivu).findByRole('button', { name: 'Lisää Claude Desktopiin' }),
+    ).toBeDisabled();
+    expect(sivu).toHaveTextContent('Nappi toimii Pennin Mac-sovelluksessa.');
+    const esimerkki = within(sivu).getByText(/"\/Users\/oma\/Documents\/Yritys\.penni"/);
+    expect(esimerkki).not.toBeVisible();
+    await user.click(within(sivu).getByText('Lisää käsin'));
+    expect(esimerkki).toBeVisible();
     expect(sivu).toHaveTextContent('Yhteys toimii Pennin Mac-sovelluksessa');
     expect(within(sivu).queryByRole('button', { name: /kansio/i })).not.toBeInTheDocument();
   });
@@ -65,5 +72,97 @@ describe('Tekoäly-sivu', () => {
     const sivu = await screen.findByLabelText('tekoäly');
     expect(await within(sivu).findByText(new RegExp(teksti))).toBeInTheDocument();
     expect(within(sivu).queryByRole('radiogroup')).not.toBeInTheDocument();
+  });
+});
+
+describe('Lisää Claude Desktopiin', () => {
+  const ONNISTUI = 'Lisätty. Lopeta Claude (⌘Q) ja avaa se uudelleen.';
+
+  async function avaa(yhdistaClaude?: () => Promise<string>) {
+    asetaSilta(null, '/Users/a/Kuitit');
+    Object.assign(window.penni ?? {}, yhdistaClaude && { yhdistaClaude });
+    const { user } = await renderRoute('/tekoaly', { seed: SEED });
+    const sivu = within(await screen.findByLabelText('tekoäly'));
+    await sivu.findByText('2. Yhdistä');
+    const nappi = () => sivu.queryByRole('button', { name: 'Lisää Claude Desktopiin' });
+    const ohje = () => sivu.getByText(/Developer → Edit Config/);
+    return { user, sivu, nappi, ohje };
+  }
+
+  it('lähettää vain valinnat, ja muutettu valinta poistaa onnistumisviestin', async () => {
+    const yhdista = vi.fn(async () => 'lisatty');
+    const { user, sivu, nappi, ohje } = await avaa(yhdista);
+    expect(ohje()).not.toBeVisible();
+    await user.click(nappi() as HTMLElement);
+    expect(await sivu.findByText(ONNISTUI)).toBeVisible();
+    expect(yhdista).toHaveBeenLastCalledWith({ kansio: null, vainLuku: false, palkat: false });
+    expect(nappi()).toBeNull();
+
+    await user.click(sivu.getByRole('button', { name: 'Valitse kansio' }));
+    await waitFor(() => expect(nappi()).toBeEnabled());
+    expect(sivu.queryByText(ONNISTUI)).toBeNull();
+    await user.click(nappi() as HTMLElement);
+    expect(await sivu.findByText(ONNISTUI)).toBeVisible();
+    expect(yhdista).toHaveBeenLastCalledWith({
+      kansio: '/Users/a/Kuitit',
+      vainLuku: false,
+      palkat: false,
+    });
+
+    for (const valinta of ['Näytä palkat ja yksityishenkilöt', 'Vain luku']) {
+      await user.click(sivu.getByLabelText(valinta));
+      expect(sivu.queryByText(ONNISTUI)).toBeNull();
+      await user.click(nappi() as HTMLElement);
+      expect(await sivu.findByText(ONNISTUI)).toBeVisible();
+    }
+  });
+
+  it('nappi on pois käytöstä, kun vahvistus on auki; peruutus ei näytä viestiä', async () => {
+    let vastaa: (tulos: string) => void = () => {};
+    const { user, sivu, nappi } = await avaa(
+      () =>
+        new Promise((r) => {
+          vastaa = r;
+        }),
+    );
+    await user.click(nappi() as HTMLElement);
+    expect(nappi()).toBeDisabled();
+    vastaa('peruttu');
+    await waitFor(() => expect(nappi()).toBeEnabled());
+    expect(sivu.queryByText(ONNISTUI)).toBeNull();
+  });
+
+  it('eiClaudea neuvoo asentamaan Clauden, eikä avaa ohjetta', async () => {
+    const { user, sivu, nappi, ohje } = await avaa(async () => 'eiClaudea');
+    await user.click(nappi() as HTMLElement);
+    expect(await sivu.findByText(/^Claude Desktopia ei löytynyt\. Asenna se/)).toBeVisible();
+    expect(nappi()).toBeEnabled();
+    expect(ohje()).not.toBeVisible();
+  });
+
+  it('lukukelvoton avaa käsin lisäämisen ohjeen', async () => {
+    const { user, sivu, nappi, ohje } = await avaa(async () => 'lukukelvoton');
+    await user.click(nappi() as HTMLElement);
+    expect(await sivu.findByText(/Penni ei muuttanut sitä/)).toBeVisible();
+    expect(ohje()).toBeVisible();
+  });
+
+  it('virhe näytetään ilman IPC-etuliitettä', async () => {
+    const { user, sivu, nappi, ohje } = await avaa(async () => {
+      throw new Error(
+        "Error invoking remote method 'tekoaly:yhdistaClaude': Error: Valitse kuittikansio uudelleen.",
+      );
+    });
+    await user.click(nappi() as HTMLElement);
+    expect(
+      await sivu.findByText('Lisääminen ei onnistunut. Valitse kuittikansio uudelleen.'),
+    ).toBeVisible();
+    expect(ohje()).toBeVisible();
+  });
+
+  it('vanha työpöytäversio: ohje näkyy suoraan ilman nappia', async () => {
+    const { nappi, ohje } = await avaa();
+    expect(nappi()).toBeNull();
+    expect(ohje()).toBeVisible();
   });
 });

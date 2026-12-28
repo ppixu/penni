@@ -2,6 +2,8 @@ import { TopBar } from '@/components/shell/TopBar';
 import { Button } from '@/components/ui/button';
 import { SegmentedControl } from '@/editori/SegmentedControl';
 import { useKopiointi } from '@/lib/useKopiointi';
+import { siivoaIpcVirhe } from '@/tasmays/ipcVirhe';
+import type { ClaudeTulos } from '@penni/tuonti';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
@@ -98,23 +100,106 @@ function Paatteessa({
   );
 }
 
+function ClaudeKasin({ yhteys }: { yhteys: Yhteys }) {
+  return (
+    <>
+      <Vaiheet>
+        <li>Avaa Clauden asetukset ja valitse Developer → Edit Config.</li>
+        <li>
+          Avaa tiedosto <Koodi>claude_desktop_config.json</Koodi> TextEditissä. Jos se on tyhjä,
+          liitä tämä sen sisällöksi. Jos siinä on jo asetuksia, älä korvaa niitä: lisää vain
+          penni-kohta <Koodi>mcpServers</Koodi>-osaan. Tallenna.
+        </li>
+        <li>Lopeta Claude (⌘Q) ja avaa se uudelleen.</li>
+      </Vaiheet>
+      <Kopioitava nimi="asetus" teksti={jsonAsetus(yhteys)} koodi />
+    </>
+  );
+}
+
+const CLAUDE_VIESTIT: Record<ClaudeTulos, string> = {
+  lisatty: 'Lisätty. Lopeta Claude (⌘Q) ja avaa se uudelleen.',
+  peruttu: '',
+  eiClaudea:
+    'Claude Desktopia ei löytynyt. Asenna se ja avaa se kerran, ja yritä sitten uudelleen.',
+  lukukelvoton:
+    'Clauden asetustiedostoa ei voitu lukea, joten Penni ei muuttanut sitä. Lisää Penni käsin alla olevan ohjeen mukaan.',
+};
+
+/** Claude Desktopin yhdistäminen napista; ohje käsin lisäämiseen jää varalle. */
+function ClaudeDesktop({ yhteys }: { yhteys: Yhteys }) {
+  const silta = window.penni;
+  const tyopoyta = silta?.tekoalyTiedot !== undefined;
+  const [kesken, setKesken] = useState(false);
+  const [vastaus, setVastaus] = useState<{
+    asetus: string;
+    tulos: ClaudeTulos | 'virhe';
+    viesti: string;
+  } | null>(null);
+
+  // Vanhassa työpöytäversiossa ei ole lisäystä.
+  if (tyopoyta && !silta?.yhdistaClaude) return <ClaudeKasin yhteys={yhteys} />;
+
+  // Vastaus koskee vain asetusta, jolla se saatiin: muutettu valinta vaatii uuden lisäyksen.
+  const asetus = jsonAsetus(yhteys);
+  const nyt = vastaus?.asetus === asetus ? vastaus : null;
+  const { kansio, vainLuku, palkat } = yhteys;
+
+  const lisaa = async () => {
+    setKesken(true);
+    setVastaus(null);
+    try {
+      const tulos = await silta?.yhdistaClaude?.({ kansio, vainLuku, palkat });
+      if (tulos) setVastaus({ asetus, tulos, viesti: CLAUDE_VIESTIT[tulos] });
+    } catch (e) {
+      const syy = siivoaIpcVirhe(e instanceof Error ? e.message : String(e));
+      setVastaus({ asetus, tulos: 'virhe', viesti: `Lisääminen ei onnistunut. ${syy}` });
+    } finally {
+      setKesken(false);
+    }
+  };
+
+  return (
+    <>
+      <div className="flex flex-col items-start gap-2">
+        {nyt?.tulos !== 'lisatty' && (
+          <Button
+            type="button"
+            disabled={!tyopoyta || kesken}
+            aria-describedby={tyopoyta ? undefined : 'claude-vain-mac'}
+            onClick={() => void lisaa()}
+          >
+            Lisää Claude Desktopiin
+          </Button>
+        )}
+        {!tyopoyta && (
+          <p id="claude-vain-mac" className={PIENI}>
+            Nappi toimii Pennin Mac-sovelluksessa.
+          </p>
+        )}
+        <p
+          aria-live="polite"
+          className={nyt?.tulos === 'lisatty' ? `${TEKSTI} font-medium` : TEKSTI}
+        >
+          {nyt?.viesti}
+        </p>
+      </div>
+      <details open={nyt?.tulos === 'lukukelvoton' || nyt?.tulos === 'virhe'}>
+        <summary className={`${PIENI} cursor-pointer hover:text-[var(--text)]`}>
+          Lisää käsin
+        </summary>
+        <div className="mt-3 flex flex-col gap-3">
+          <ClaudeKasin yhteys={yhteys} />
+        </div>
+      </details>
+    </>
+  );
+}
+
 const TEKOALYT: { label: string; Ohje: (p: { yhteys: Yhteys }) => ReactNode }[] = [
   {
     label: 'Claude Desktop',
-    Ohje: ({ yhteys }) => (
-      <>
-        <Vaiheet>
-          <li>Avaa Clauden asetukset ja valitse Developer → Edit Config.</li>
-          <li>
-            Avaa tiedosto <Koodi>claude_desktop_config.json</Koodi> TextEditissä. Jos se on tyhjä,
-            liitä tämä sen sisällöksi. Jos siinä on jo asetuksia, älä korvaa niitä: lisää vain
-            penni-kohta <Koodi>mcpServers</Koodi>-osaan. Tallenna.
-          </li>
-          <li>Lopeta Claude (⌘Q) ja avaa se uudelleen.</li>
-        </Vaiheet>
-        <Kopioitava nimi="asetus" teksti={jsonAsetus(yhteys)} koodi />
-      </>
-    ),
+    Ohje: ClaudeDesktop,
   },
   {
     label: 'Claude Code',

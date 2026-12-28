@@ -1,16 +1,7 @@
 import type { TekoalyTiedot } from '@penni/tuonti';
+import { type Yhteys, mcpMerkinta, palvelimenKomento } from '@penni/tuonti/tekoaly';
 
-/** Tekoälylle annettavan yhteyden asetukset. */
-export interface Yhteys {
-  /** Binääri ja sen kiinteät argumentit (ks. TekoalyTiedot). */
-  komento: readonly string[];
-  kirja: string;
-  /** Kansio, josta tekoäly saa lukea tiliotteita ja kuitteja. */
-  kansio: string | null;
-  vainLuku: boolean;
-  /** Näytä palkat ja yksityishenkilöt. */
-  palkat: boolean;
-}
+export { type Yhteys, palvelimenKomento };
 
 /** Selaimessa ja demossa näytettävät polut. */
 export const ESIMERKKI: TekoalyTiedot = {
@@ -19,20 +10,6 @@ export const ESIMERKKI: TekoalyTiedot = {
   este: null,
 };
 export const ESIMERKKIKANSIO = '/Users/oma/Documents/Kuitit';
-
-/** MCP-palvelimen käynnistys argumentteina, ilman kuoren lainausmerkkejä. */
-export function palvelimenKomento(y: Yhteys): string[] {
-  return [
-    ...y.komento,
-    'mcp',
-    '--kirja',
-    y.kirja,
-    // Vain luku -tilassa palvelin ei avaa tiedostoja, joten kansiota ei tarvita.
-    ...(y.kansio !== null && !y.vainLuku ? ['--kansio', y.kansio] : []),
-    ...(y.vainLuku ? ['--vain-luku'] : []),
-    ...(y.palkat ? ['--palkat'] : []),
-  ];
-}
 
 /** Argumentti sh-, bash- ja zsh-kuorelle: heittomerkkien sisällä vain ' on erikoismerkki. */
 export function kuorelle(argumentti: string): string {
@@ -55,8 +32,7 @@ export function codexKomento(y: Yhteys): string {
 
 /** Claude Desktopin claude_desktop_config.json; sama muoto käy useimpiin muihinkin ohjelmiin. */
 export function jsonAsetus(y: Yhteys): string {
-  const [command, ...args] = palvelimenKomento(y);
-  return JSON.stringify({ mcpServers: { penni: { command, args } } }, null, 2);
+  return JSON.stringify({ mcpServers: { penni: mcpMerkinta(y) } }, null, 2);
 }
 
 /** Polun viimeinen osa näytettäväksi. */
