@@ -2,7 +2,7 @@ import { annaKirjatSilta, onkoKirjatSilta, tiedostonimi } from '@/kirjat/silta';
 import { cn } from '@/lib/utils';
 import type { KirjaTiedot } from '@penni/tuonti';
 import { Link } from '@tanstack/react-router';
-import { Check, ChevronsUpDown, Download, FolderOpen, X } from 'lucide-react';
+import { Check, ChevronsUpDown, Download, FilePlus2, FolderOpen, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 /**
@@ -175,6 +175,15 @@ export function KirjanVaihto({ kirjanpito }: { kirjanpito: string }) {
             <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
             Avaa muu kirjanpito…
           </button>
+          <Link
+            to="/uusikirjanpito"
+            role="menuitem"
+            onClick={() => setAuki(false)}
+            className="flex w-full items-center gap-2 rounded-[6px] px-2 py-[6px] text-left hover:bg-[var(--track)]"
+          >
+            <FilePlus2 className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" />
+            Uusi kirjanpito…
+          </Link>
           <Link
             to="/tuonti"
             role="menuitem"

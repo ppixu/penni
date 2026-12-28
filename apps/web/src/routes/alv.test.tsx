@@ -392,15 +392,15 @@ describe('ALV-sivu — EU-myynti ja maksuperusteinen', () => {
 });
 
 describe('ALV-sivu — navigaatio', () => {
-  it('ALV-kohta näkyy sivupalkissa Raportit- ja Tilikartta-kohtien välissä', async () => {
+  it('ALV-kohta näkyy sivupalkissa Raportit- ja Asetukset-kohtien välissä', async () => {
     await renderRoute('/alv', { seed: SEED });
     await screen.findByLabelText('alv-sivu');
     const linkit = screen.getAllByRole('link').map((l) => l.textContent);
     const raportit = linkit.findIndex((t) => t?.includes('Raportit'));
     const alv = linkit.findIndex((t) => t?.includes('ALV'));
-    const tilikartta = linkit.findIndex((t) => t?.includes('Tilikartta'));
+    const asetukset = linkit.findIndex((t) => t?.includes('Asetukset'));
     expect(alv).toBeGreaterThan(raportit);
-    expect(tilikartta).toBeGreaterThan(alv);
+    expect(asetukset).toBeGreaterThan(alv);
   });
 });
 

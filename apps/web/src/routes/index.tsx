@@ -6,10 +6,10 @@ import { KpiKortti } from '@/components/KpiKortti';
 import { TositeSumma } from '@/components/TositeSumma';
 import { TositeTyyppiIkoni } from '@/components/TositeTyyppiIkoni';
 import { TopBar } from '@/components/shell/TopBar';
-import { Button } from '@/components/ui/button';
 import { Tervetuloa } from '@/kirjanpito/Tervetuloa';
 import { useKayttamatonKirja } from '@/kirjanpito/useKayttamatonKirja';
 import { Aloitus } from '@/kojelauta/Aloitus';
+import { Paatoiminnot } from '@/kojelauta/Paatoiminnot';
 import { RengasKaavio } from '@/kojelauta/RengasKaavio';
 import { TuloslaskelmaKortti } from '@/kojelauta/TuloslaskelmaKortti';
 import { TulosvirtaKaavio } from '@/kojelauta/TulosvirtaKaavio';
@@ -27,10 +27,6 @@ import { ArrowRight, Lightbulb, OctagonAlert, TriangleAlert } from 'lucide-react
 import { useMemo } from 'react';
 
 export const Route = createFileRoute('/')({ component: Etusivu });
-
-// /tositteet/uusi arrives in 0E-2b; a string-typed target (as Sidebar does for its nav) keeps
-// the typed router from rejecting the not-yet-generated path.
-const UUSI_TOSITE: string = '/tositteet/uusi';
 
 const OTSIKKO =
   'mb-2 text-[9.5px] font-semibold uppercase tracking-[0.6px] text-[var(--text-subtle)]';
@@ -189,13 +185,6 @@ function Kojelauta() {
             ? `${init.asetukset.Nimi ?? ''} · Tilikausi ${muotoilePvm(kausi.alkaa)}–${muotoilePvm(kausi.loppuu)}`
             : init?.asetukset.Nimi
         }
-        toiminnot={
-          tyhjaKirja ? undefined : (
-            <Button asChild>
-              <Link to={UUSI_TOSITE}>+ Uusi tosite</Link>
-            </Button>
-          )
-        }
       />
       {tyhjaKirja ? (
         <section aria-label="kojelauta" className="flex-1 overflow-auto px-[22px] py-5">
@@ -203,6 +192,7 @@ function Kojelauta() {
         </section>
       ) : (
         <section aria-label="kojelauta" className="flex-1 overflow-auto px-[22px] py-5">
+          <Paatoiminnot />
           {huomiot.length > 0 && (
             <ul aria-label="huomiot" className="mb-4 flex flex-col gap-2">
               {huomiot.map((h) => (

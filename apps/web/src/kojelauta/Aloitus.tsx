@@ -30,6 +30,13 @@ const KITSAS: Askel = {
   to: '/tuonti',
 };
 
+const TEKOALY: Askel = {
+  otsikko: 'Käytä omaa tekoälyäsi',
+  teksti: 'Claude tai Codex voi tehdä luonnokset, ja sinä kirjaat ne. Täysin vapaaehtoista.',
+  nappi: 'Yhdistä tekoäly',
+  to: '/tekoaly',
+};
+
 /** Kojelauta, kun kirjassa ei ole vielä mitään: nollien sijaan se, mistä aloittaa. */
 export function Aloitus() {
   // Tiliotteen ja Kitsaksen tuonti lukevat levyltä, joten selaimessa niitä ei tarjota.
@@ -37,6 +44,7 @@ export function Aloitus() {
     ...(onkoTasmaysSilta() ? [TILIOTE] : []),
     KUITTI,
     ...(onkoTyopoyta() ? [KITSAS] : []),
+    TEKOALY,
   ];
   return (
     <div className="max-w-[640px]">

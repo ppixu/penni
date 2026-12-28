@@ -1,25 +1,19 @@
 import { useKayttaja } from '@/auth/kayttajaKonteksti';
+import { Pudotusvalikko } from '@/components/Pudotusvalikko';
 import { DemoMerkki, DemoTunnus } from '@/demo/DemoMerkki';
 import { DEMO } from '@/demo/tila';
 import { cn } from '@/lib/utils';
 import { onkoTasmaysSilta } from '@/tasmays/silta';
 import { Link, useRouterState } from '@tanstack/react-router';
 import {
-  BookCheck,
-  FilePlus2,
   FileSpreadsheet,
   FileText,
-  Landmark,
   LayoutDashboard,
   ListChecks,
   Percent,
   Receipt,
   Settings,
-  Sparkles,
-  SquarePlus,
-  Table2,
   UserRound,
-  Users,
   X,
 } from 'lucide-react';
 import type { ComponentType, RefObject } from 'react';
@@ -46,56 +40,53 @@ interface NavKohta {
 const alla = (polku: string, juuret: readonly string[]) =>
   juuret.some((j) => polku === j || polku.startsWith(`${j}/`));
 
-const LASKUPOLUT = ['/myyntilaskut', '/ostolaskut', '/toistot', '/tuotteet', '/vakioviitteet'];
+const LASKUPOLUT = [
+  '/myyntilaskut',
+  '/ostolaskut',
+  '/toistot',
+  '/tuotteet',
+  '/vakioviitteet',
+  '/kumppanit',
+];
 
 /** Laskusivut; laskulista on tositelistan Tulot/Menot-rajaus, johon /myyntilaskut ohjaa. */
 const onLaskuissa = ({ polku, laji }: Osoite) =>
   alla(polku, LASKUPOLUT) ||
   (alla(polku, ['/tositteet']) && (laji === 'tulot' || laji === 'menot'));
 
-/** Kuukauden työ siinä järjestyksessä, jossa se tehdään: tuo, tarkista, kirjaa. */
-const TYO: NavKohta[] = [
-  { to: '/', label: 'Kojelauta', icon: LayoutDashboard },
-  { to: '/tositteet/uusi', label: 'Uusi tosite', icon: SquarePlus },
-];
-const TILIOTE: NavKohta = { to: '/tasmays', label: 'Tuo tiliote', icon: Landmark };
+/** Kuukauden työ. Tiliotteen tuonti vie rivit tarkistettaviin, joten se kuuluu samaan kohtaan. */
+const KOJELAUTA: NavKohta = { to: '/', label: 'Kojelauta', icon: LayoutDashboard };
 const TARKISTETTAVAT: NavKohta = {
   to: '/tarkistettavat',
   label: 'Tarkistettavat',
   icon: ListChecks,
+  myos: (o) => alla(o.polku, ['/tasmays']),
 };
 
 /** Kirjanpidon aineisto. */
 const AINEISTO: NavKohta[] = [
-  {
-    to: '/tositteet',
-    label: 'Tositteet',
-    icon: Receipt,
-    paitsi: (o) => alla(o.polku, ['/tositteet/uusi']) || onLaskuissa(o),
-  },
+  { to: '/tositteet', label: 'Tositteet', icon: Receipt, paitsi: onLaskuissa },
   { to: '/myyntilaskut', label: 'Laskut', icon: FileSpreadsheet, myos: onLaskuissa },
 ];
 const PALKAT: NavKohta = { to: '/palkat', label: 'Palkat', icon: UserRound };
-const KUMPPANIT: NavKohta = { to: '/kumppanit', label: 'Kumppanit', icon: Users };
 
-/** Mitä kirjanpidosta seuraa: luvut, verot ja vuoden lopetus. */
+/** Mitä kirjanpidosta seuraa: luvut ja verot. Tilinpäätökseen mennään raporteista. */
 const TULOKSET: NavKohta[] = [
-  { to: '/raportit', label: 'Raportit', icon: FileText },
+  {
+    to: '/raportit',
+    label: 'Raportit',
+    icon: FileText,
+    myos: (o) => alla(o.polku, ['/tilinpaatos']),
+  },
   { to: '/alv', label: 'ALV', icon: Percent },
-  { to: '/tilinpaatos', label: 'Tilinpäätös', icon: BookCheck },
 ];
 
-// Kerran säädettävät kohdat painuvat alas kirjanvaihdon viereen.
-const NAV_ALA: NavKohta[] = [
-  { to: '/tilikartta', label: 'Tilikartta', icon: Table2 },
-  { to: '/tekoaly', label: 'Tekoäly', icon: Sparkles },
-  { to: '/asetukset', label: 'Asetukset', icon: Settings },
-];
-
-const UUSI_KIRJANPITO: NavKohta = {
-  to: '/uusikirjanpito',
-  label: 'Uusi kirjanpito',
-  icon: FilePlus2,
+/** Kerran säädettävät asiat ovat asetusten takana; kohta näyttää, missä niissä ollaan. */
+const ASETUKSET: NavKohta = {
+  to: '/asetukset',
+  label: 'Asetukset',
+  icon: Settings,
+  myos: (o) => alla(o.polku, ['/tilikartta', '/tekoaly', '/kohdennukset', '/tietoja']),
 };
 
 function Erotin() {
@@ -129,6 +120,7 @@ function NavLinkki({
       onClick={onSiirry}
       className={cn(
         'flex items-center gap-[9px] rounded-[8px] px-[10px] py-[7px] text-[12.5px] text-[var(--text-muted)] hover:bg-[var(--track)]',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
         'puhelin:py-[9px] puhelin:text-[14px]',
         mukana && AKTIIVINEN,
       )}
@@ -179,9 +171,10 @@ export function Sidebar({
   const kayttaja = useKayttaja();
   // Täsmäytys lukee tiedostoja levyltä työpöytäsillan kautta — piilossa pelkässä selaimessa
   // (sama ehto kuin itse näkymän suojauksessa, ks. tasmays/silta.ts).
+  const tiliote = onkoTasmaysSilta();
   const ryhmat: NavKohta[][] = [
-    [...TYO, ...(onkoTasmaysSilta() ? [TILIOTE] : []), TARKISTETTAVAT],
-    [...AINEISTO, ...(palkat ? [PALKAT] : []), KUMPPANIT],
+    [KOJELAUTA, TARKISTETTAVAT],
+    [...AINEISTO, ...(palkat ? [PALKAT] : [])],
     TULOKSET,
   ];
   return (
@@ -220,6 +213,21 @@ export function Sidebar({
         <NavigointiNapit />
       </div>
       <TilikausiValitsin />
+      <div className="mb-3">
+        <Pudotusvalikko nimi="+ Lisää" koko>
+          <Link to="/tositteet/uusi" onClick={onSulje}>
+            Kuitti tai tosite
+          </Link>
+          {tiliote && (
+            <Link to="/tasmays" onClick={onSulje}>
+              Tiliote
+            </Link>
+          )}
+          <Link to="/myyntilaskut/uusi" onClick={onSulje}>
+            Lasku asiakkaalle
+          </Link>
+        </Pudotusvalikko>
+      </div>
       {/* Matalassa ikkunassa vain linkit vierivät: kirjan vaihdon valikko on sivupalkkia leveämpi,
           joten se ei saa jäädä vierivän alueen sisään. */}
       <div className="-mx-[3px] flex min-h-0 flex-1 flex-col overflow-y-auto px-[3px] puhelin:flex-none puhelin:overflow-visible">
@@ -236,12 +244,8 @@ export function Sidebar({
           </div>
         ))}
         <div className="mt-auto flex flex-col gap-[3px]">
-          {NAV_ALA.map((kohta) => (
-            <NavLinkki key={kohta.to} kohta={kohta} onSiirry={onSulje} />
-          ))}
-          <Erotin />
-          {/* Demossa ei luoda uutta kirjaa: muistissa oleva demokirja palautetaan latauksella. */}
-          {DEMO ? <DemoMerkki /> : <NavLinkki kohta={UUSI_KIRJANPITO} onSiirry={onSulje} />}
+          <NavLinkki kohta={ASETUKSET} onSiirry={onSulje} />
+          {DEMO && <DemoMerkki />}
         </div>
       </div>
       <Erotin />

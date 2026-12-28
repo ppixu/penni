@@ -439,6 +439,11 @@ function Selaus() {
                 <Link to="/vakioviitteet">Vakioviitteet</Link>
               </Pudotusvalikko>
             )}
+            {laji !== 'kaikki' && (
+              <Button variant="sec" size="compact" asChild>
+                <Link to="/kumppanit">Kumppanit</Link>
+              </Button>
+            )}
             {laji === 'menot' && (
               // Useimmista ostoista on kuitti, ei laskua.
               <Button variant="sec" size="compact" asChild>

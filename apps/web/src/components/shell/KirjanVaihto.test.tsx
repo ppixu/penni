@@ -50,6 +50,16 @@ describe('KirjanVaihto', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
+  it('uusi kirjanpito luodaan samasta valikosta', async () => {
+    asennaSilta();
+    render(<KirjanVaihto kirjanpito="Oy" />);
+    await userEvent.click(await screen.findByRole('button', { expanded: false }));
+    expect(screen.getByRole('menuitem', { name: 'Uusi kirjanpito…' })).toHaveAttribute(
+      'href',
+      '/uusikirjanpito',
+    );
+  });
+
   it('"Avaa muu kirjanpito…" avaa natiivin dialogin', async () => {
     const silta = asennaSilta();
     render(<KirjanVaihto kirjanpito="Oy" />);

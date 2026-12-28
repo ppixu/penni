@@ -175,7 +175,13 @@ describe('Kojelauta', () => {
 
   it('ei näytä Kitsas-tuonnin painiketta pelkässä selaimessa', async () => {
     await renderRoute('/', { seed: SEED });
-    expect(await screen.findByRole('link', { name: '+ Uusi tosite' })).toBeInTheDocument();
+    // Päätoiminnot ovat ylimpänä; tiliotteen tuonti lukee levyltä, joten sekin puuttuu selaimesta.
+    const toiminnot = within(await screen.findByRole('list', { name: 'Päätoiminnot' }));
+    expect(toiminnot.getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual([
+      '/tositteet/uusi',
+      '/myyntilaskut/uusi',
+      '/tekoaly',
+    ]);
     expect(screen.queryByRole('link', { name: 'Tuo Kitsas-kirjanpito' })).not.toBeInTheDocument();
   });
 
