@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -268,6 +268,58 @@ describe('MCP:n yksityisyyssuoja', () => {
     const { kutsu } = await kutsuja();
     const { teksti } = await kutsu('tiliote', { polku: 'helmikuu.pdf', kuittikansio: 'kuitit' });
     expect(teksti).not.toMatch(/meik[äa]l|399999/i);
+  });
+
+  it.each([
+    ['nimi', 'TILINAUHA 2/2026'],
+    ['nimi', 'LOMARAHAT'],
+    ['nimi', 'PALKAT 02/26'],
+  ])('rivin %s kertoo palkasta: %s', async (_kentta, saaja) => {
+    writeFileSync(
+      join(kansio, 'sana.pdf'),
+      luoTestiPdf(TILIOTE.map((r) => r.replace('PILVIPALVELU', saaja))),
+    );
+    const { kutsu } = await kutsuja();
+    const { tulos } = await kutsu('tiliote', { polku: 'sana.pdf' });
+    expect(tulos.rivit[1]).toMatchObject({ nimi: '[palkkatiedot piilotettu]', maara: null });
+  });
+
+  it('riville täsmäävä tilinauha peittää rivin, muu kuitti ei', async () => {
+    mkdirSync(join(kansio, 'kuitit'));
+    const kuitti = luoTestiPdf(['Pilvipalvelu', 'Päivämäärä 15.02.2026', 'Yhteensä 20,00 EUR']);
+    writeFileSync(join(kansio, 'kuitit', 'tilinauha-02.pdf'), kuitti);
+    const { kutsu } = await kutsuja();
+    const syote = { polku: 'helmikuu.pdf', kuittikansio: 'kuitit' };
+    const { teksti, tulos } = await kutsu('tiliote', syote);
+    expect(tulos.rivit[1]).toMatchObject({ maara: null, kuitti: { tasmays: 'summa' } });
+    expect(teksti).not.toContain('tilinauha');
+    renameSync(join(kansio, 'kuitit', 'tilinauha-02.pdf'), join(kansio, 'kuitit', 'pilvi.pdf'));
+    expect((await kutsu('tiliote', syote)).tulos.rivit[1]).toMatchObject({
+      nimi: 'PILVIPALVELU',
+      kuitti: { nimi: 'pilvi.pdf' },
+    });
+  });
+
+  it('peitetystä rivistä tehdyn luonnoksen nimi ei näy myöhemmin', async () => {
+    writeFileSync(
+      join(kansio, 'rivi.pdf'),
+      luoTestiPdf(TILIOTE.map((r) => r.replace('MEIKÄLÄINEN MATTI', 'M. MEIKÄLÄINEN'))),
+    );
+    await kirjassa(async (c) => {
+      await c.poistaTosite(id.palkka as number);
+      await c.poistaTosite(id.kasinPalkka as number);
+    });
+    const { kutsu } = await kutsuja();
+    const { tulos } = await kutsu('tiliote', { polku: 'rivi.pdf', luonnokset: true });
+    const luonnos = tulos.rivit[0].luonnos;
+    expect((await kirjassa((c) => c.haeTosite(luonnos)))?.otsikko).toMatch(/MEIKÄLÄINEN/);
+    for (const [nimi, syote] of [
+      ['tosite', { id: luonnos }],
+      ['tositteet_haku', { bucket: 'luonnos' }],
+      ['puuttuvat_kuitit', { alkaen: PVM, loppuen: PVM }],
+      ['luonnos_muokkaus', { id: luonnos }],
+    ] as const)
+      expect((await kutsu(nimi, syote)).teksti, nimi).not.toMatch(/meikäl/i);
   });
 
   it('ohje kertoo, että palkkojen yhteissummat näkyvät', async () => {

@@ -68,18 +68,23 @@ Penni that is already running. The Mac App Store build does not offer this. From
 
 ### What is withheld by default
 
-Every tool result passes one filter (`src/yksityisyys.ts`). Without `--palkat`:
+Every tool result passes one filter (`src/yksityisyys.ts`). It is best effort, not a guarantee: it
+recognises payroll and people from names and account numbers. Without `--palkat`:
 
 - **Payroll vouchers** (type Palkka, or any voucher with an entry on a wage account) keep their id,
   date, number and account numbers. Title, descriptions, amounts and attachment names are withheld,
   and the agent cannot edit or delete such a draft.
 - **Employees' names** (the payroll register and payroll runs) are replaced in all text, in either
   name order and with or without ä/ö.
+- **Employees' surnames** alone are also replaced on vouchers with a payment from a bank or cash
+  account. The amount of such a voucher stays visible unless it uses a wage account.
 - **Private customers' names** are replaced: a customer with no business ID whose name has no company
   form (Oy, Ab, ry, …). A one-word name is replaced only on that customer's own vouchers.
 - **Salary rows on a statement** lose their name, reference and amount. A row counts as salary when
-  it is matched to payroll or names an employee; on outgoing rows the surname alone is enough, so a
-  supplier with the same surname is withheld too. A statement with such a row returns only whether
+  it is matched to payroll, names an employee, or has a wage word (palkka, tilinauha, lomaraha, …) in
+  its name, reference, suggested title or matched receipt. On outgoing rows the surname alone is
+  enough, so a supplier with the same surname is withheld too. Payslips among the receipts are
+  recognised the same way. A statement with such a row returns only whether
   the balances match (`tasmaa`), not the balances, sums or differences.
 
 **Payroll totals stay visible.** Reports and account balances are not filtered, because the job needs

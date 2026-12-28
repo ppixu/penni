@@ -3,11 +3,13 @@ import {
   type Asetukset,
   type InitBundle,
   type ListattuTosite,
+  Luonne,
   type StoredTosite,
   type TositeBucket,
   TositeTyyppi,
   type TositeVienti,
   lataaKartta,
+  onko,
   nimi as tilinNimi,
 } from '@penni/engine';
 import type { Cents } from '@penni/euro';
@@ -28,7 +30,7 @@ import { type Tyokalu, type TyokaluEnv, TyokaluVirhe } from '@penni/tyokalut';
  *
  * Palkkatosite on Palkka-tyyppinen tosite tai mikä tahansa tosite, jolla on vienti palkkatilillä.
  * Nimet ovat palkkarekisterin ja palkka-ajojen henkilöt sekä asiakkaat, joilla ei ole Y-tunnusta
- * eikä yritysmuotoa nimessä. Saldoja, raportteja ja alv-laskelmaa ei rajata.
+ * eikä yritysmuotoa nimessä. Tunnistus on paras yritys nimien ja tilien perusteella, ei tae. Saldoja, raportteja ja alv-laskelmaa ei rajata.
  */
 
 export const PALKKA_PIILOSSA = '[palkkatiedot piilotettu]';
@@ -43,8 +45,11 @@ const HUOMAUTUS =
 
 const LOKEROT: TositeBucket[] = ['kirjanpidossa', 'luonnos', 'saapuneet', 'malli', 'poistetut'];
 
-/** Palkan maksun ja palkkavelan tilit nimestä; `palkkio` jää pois (esim. korttien palkkiot). */
-const PALKKATILIN_NIMI = /palk(?!kio|in)|kokouspalkkio|lomaraha|luontoise|luontoisetu/i;
+/**
+ * Palkkaan viittaava sana tilin nimessä, tiliotteen rivillä tai kuitin nimessä; `palkkio` ja
+ * `palkinto` jäävät pois (esim. korttien palkkiot).
+ */
+const PALKKASANA = /palk(?!kio|in)|kokouspalkkio|lomaraha|luontoise|luontoisetu|tilinauha/i;
 
 const YRITYSMUOTO =
   /(^|[\s,.])(oyj?|abp?|ry|rf|ky|kb|ay|osk|tmi|t:mi|säätiö|sr|as oy|gmbh|ag|ltd|limited|llc|inc|corp|plc|bv|b\.v|sa|srl|sarl|aps|a\/s|as|oü|ou|uab|sia)(?=$|[\s,.])/i;
@@ -82,6 +87,10 @@ function peitaNimet(teksti: string, haku: RegExp | null): string {
 const osuu = (teksti: unknown, haku: RegExp | null): boolean =>
   typeof teksti === 'string' && peitaNimet(teksti, haku) !== teksti.normalize('NFC');
 
+/** Onko kyse palkasta? Yhteinen sääntö tiliotteen riveille ja kuiteille. */
+const onPalkkateksti = (tekstit: readonly unknown[], nimet: RegExp | null): boolean =>
+  tekstit.some((t) => typeof t === 'string' && (PALKKASANA.test(t) || osuu(t, nimet)));
+
 /**
  * Sukunimet yksin. Kokonaisena sanana sukunimi kattaa myös muodot "M. Meikäläinen" ja
  * "Meikäläinen M", ja kaksoisnimestä kelpaa kumpikin osa.
@@ -112,7 +121,7 @@ function tyontekijoidenNimet(asetukset: Asetukset): string[] {
 function palkkatilit(init: InitBundle): Set<number> {
   const tilit = new Set(
     lataaKartta(init.tilit)
-      .filter((t) => PALKKATILIN_NIMI.test(tilinNimi(t)))
+      .filter((t) => PALKKASANA.test(tilinNimi(t)))
       .map((t) => t.numero),
   );
   try {
@@ -130,8 +139,10 @@ interface Salaisuudet {
   palkkatilit: ReadonlySet<number>;
   /** Työntekijöiden nimet. */
   tyontekijat: RegExp | null;
-  /** Työntekijöiden sukunimet yksinkin: tiliotteen lähteville riveille ja kuittitiedostoille. */
+  /** Työntekijöiden sukunimet yksinkin: lähteville maksuille ja kuittitiedostoille. */
   sukunimet: RegExp | null;
+  /** Pankki- ja käteistilit: vienti kreditiin on lähtevä maksu. */
+  rahatilit: ReadonlySet<number>;
   /** Kaikki tekstistä peitettävät nimet. */
   nimet: RegExp | null;
   /** Yksityisasiakkaat (kumppanin id → nimi). */
@@ -162,6 +173,11 @@ async function keraaSalaisuudet(client: KpClient): Promise<Salaisuudet> {
   const tilit = palkkatilit(init);
   return {
     palkkatilit: tilit,
+    rahatilit: new Set(
+      lataaKartta(init.tilit)
+        .filter((t) => onko(t.luonne, Luonne.RAHAVARAT))
+        .map((t) => t.numero),
+    ),
     onPalkkaa: (t) =>
       t.tyyppi === TositeTyyppi.PALKKA ||
       t.palkka !== undefined ||
@@ -198,7 +214,10 @@ function peitaTosite<T extends StoredTosite>(t: T, s: Salaisuudet): T {
   if (s.onPalkkaa(t)) return peitaPalkkatosite(t);
   const oma = t.kumppani !== undefined ? s.asiakkaat.get(t.kumppani) : undefined;
   const omaHaku = oma !== undefined ? nimihaku([oma]) : null;
-  const peita = (teksti: string) => peitaNimet(peitaNimet(teksti, s.nimet), omaHaku);
+  // Peitetystä tiliotteen rivistä tehty luonnos kantaa pankin kirjoittamaa saajan nimeä.
+  const maksu = t.viennit.some((v) => v.kredit > 0 && s.rahatilit.has(v.tili));
+  const peita = (teksti: string) =>
+    [s.nimet, omaHaku, maksu ? s.sukunimet : null].reduce(peitaNimet, teksti);
   return {
     ...t,
     ...(t.otsikko !== undefined ? { otsikko: peita(t.otsikko) } : {}),
@@ -239,13 +258,16 @@ function suojattuClient(client: KpClient, s: Salaisuudet): KpClient {
       const palkkaa = await onPalkkaliite(tosite);
       return (await client.haeLiitteet(tosite)).map((l) => ({
         ...l,
-        nimi: palkkaa ? PALKKA_PIILOSSA : peitaNimet(l.nimi, s.nimet),
+        nimi:
+          palkkaa || onPalkkateksti([l.nimi], s.sukunimet)
+            ? PALKKA_PIILOSSA
+            : peitaNimet(l.nimi, s.nimet),
       }));
     },
     haeLiite: async (id) => {
       const l = await client.haeLiite(id);
       if (!l) return null;
-      const palkkaa = await onPalkkaliite(l.tosite);
+      const palkkaa = (await onPalkkaliite(l.tosite)) || onPalkkateksti([l.nimi], s.sukunimet);
       return {
         ...l,
         nimi: palkkaa ? PALKKA_PIILOSSA : peitaNimet(l.nimi, s.nimet),
@@ -301,6 +323,7 @@ async function peitaTiliote(client: KpClient, tulos: Olio, s: Salaisuudet): Prom
   const rivit = await Promise.all(
     (tulos.rivit as Olio[]).map(async (rivi) => {
       const ehdotus = rivi.ehdotus as Olio | null;
+      const kuitti = rivi.kuitti as Olio | null;
       const id = (rivi.tosite ?? rivi.luonnos) as number | null;
       const tosite = id === null ? null : await client.haeTosite(id);
       const lahteva = (rivi.maara as { sentit: number }).sentit < 0;
@@ -308,21 +331,21 @@ async function peitaTiliote(client: KpClient, tulos: Olio, s: Salaisuudet): Prom
       const palkkaa =
         (tosite !== null && s.onPalkkaa(tosite)) ||
         (ehdotus !== null && s.palkkatilit.has(ehdotus.tili as number)) ||
-        [rivi.nimi, rivi.viite, ehdotus?.otsikko].some((t) => osuu(t, haku));
+        onPalkkateksti([rivi.nimi, rivi.viite, ehdotus?.otsikko, kuitti?.nimi], haku);
       if (!palkkaa) return rivi;
       palkkarivi = true;
       return {
         ...rivi,
         nimi: PALKKA_PIILOSSA,
         viite: null,
-        kuitti: rivi.kuitti && { ...(rivi.kuitti as Olio), nimi: PALKKA_PIILOSSA },
+        kuitti: kuitti && { ...kuitti, nimi: PALKKA_PIILOSSA },
         ehdotus: ehdotus && { ...ehdotus, otsikko: PALKKA_PIILOSSA },
       };
     }),
   );
   // Palkkalaskelma voi olla samassa kansiossa kuittien kanssa.
   const ylijaaneet = (tulos.kuititIlmanTapahtumaa as Olio[]).map((k) =>
-    [k.nimi, k.myyja].some((t) => osuu(t, s.sukunimet) || /palkka/i.test(String(t)))
+    onPalkkateksti([k.nimi, k.myyja], s.sukunimet)
       ? { ...k, nimi: PALKKA_PIILOSSA, myyja: null, summaSentit: null }
       : k,
   );
@@ -372,6 +395,10 @@ export async function suoritaSuojattuna(
     await tarkistaKirjoitus(tyokalu, client, syote, s);
     tulos = await tyokalu.suorita(client, syote, env);
     if (tyokalu.nimi === 'tiliote') tulos = await peitaTiliote(client, tulos as Olio, s);
+    // Muokkaus palauttaa luonnoksen vanhan otsikon.
+    const { otsikko } = tulos as Olio;
+    if (typeof otsikko === 'string')
+      tulos = { ...(tulos as Olio), otsikko: peitaNimet(otsikko, s.sukunimet) };
   } else {
     tulos = await tyokalu.suorita(suojattuClient(client, s), syote, env);
   }
