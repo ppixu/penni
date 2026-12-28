@@ -15,6 +15,17 @@ function synteettinenKuitti(nimi: string): Kuitti {
   return { valuutta: 'EUR', alv: [], myyja: nimi };
 }
 
+/** Rivi yritykselle, joka ei ole alv-velvollinen: verollinen summa kirjataan kokonaan kuluksi. */
+function ilmanAlvia(rivi: TyolistaRivi): TyolistaRivi {
+  return {
+    ...rivi,
+    ...(rivi.kuitti && {
+      kuitti: { ...rivi.kuitti, kuitti: { ...rivi.kuitti.kuitti, alv: [], kaanteinenAlv: false } },
+    }),
+    ...(rivi.ehdotus && { ehdotus: { ...rivi.ehdotus, alvKoodi: 0, alvProsentti: 0 } }),
+  };
+}
+
 /**
  * Rakentaa yhden työlistarivin tositteeksi. Käyttäjän valitsema tai historiasta ehdotettu tili
  * ohittaa sääntöpäättelyn asettamalla sen sekä meno- että myyntitiliksi — kumpi niistä
@@ -28,10 +39,14 @@ function synteettinenKuitti(nimi: string): Kuitti {
  * Ilman ehdotusta kuititon rivi kirjataan kuten ennenkin ilman alv-vähennystä.
  */
 export function riviTositteeksi(
-  rivi: TyolistaRivi,
+  alkuperainenRivi: TyolistaRivi,
   chart: readonly Tili[],
   asetukset: TositeAsetukset,
 ): TositeSyote {
+  const rivi =
+    asetukset.alvVelvollinen?.(alkuperainenRivi.tapahtuma.pvm) === false
+      ? ilmanAlvia(alkuperainenRivi)
+      : alkuperainenRivi;
   const ehdotus =
     rivi.ehdotus !== undefined && rivi.ehdotus.tili === rivi.tili ? rivi.ehdotus : undefined;
   const tosite =

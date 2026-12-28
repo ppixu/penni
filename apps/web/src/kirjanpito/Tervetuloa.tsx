@@ -32,7 +32,7 @@ export function Tervetuloa() {
         <h1 className="text-[20px] font-[650] tracking-[-0.3px]">Tervetuloa Penniin</h1>
         <p className="-mt-3 max-w-md text-[13.5px] text-[var(--text-muted)]">
           Tuo tiliote, niin Penni valmistelee kirjaukset ja etsii niille kuitit. Sinä tarkistat ja
-          hyväksyt.
+          kirjaat ne.
         </p>
         <div className="flex flex-wrap gap-2">
           <Button asChild>

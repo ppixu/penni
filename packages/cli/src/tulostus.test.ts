@@ -91,11 +91,25 @@ describe('tulostaIhmiselle', () => {
   it('prints an empty array as an avain: (ei rivejä) line instead of a table', () => {
     const { out, io: streams } = io();
     tulostaIhmiselle('tosite_luonnos', { id: 3, tila: 50, varoitukset: [] }, streams);
-    expect(out.join('')).toBe('id: 3\ntila: 50\nvaroitukset: (ei rivejä)\n');
+    expect(out.join('')).toBe('id: 3\ntila: luonnos (50)\nvaroitukset: (ei rivejä)\n');
 
     const toinen = io();
     tulostaIhmiselle('tilit_haku', { tilit: [], rajattu: false }, toinen.io);
     expect(toinen.out.join('')).toBe('tilit: (ei rivejä)\nrajattu: false\n');
+  });
+
+  it('names the voucher codes, hides a zero number and gives the entries a heading', () => {
+    const { out, io: streams } = io();
+    const viennit = [{ tili: 7300, alvKoodi: 21 }];
+    const tosite = { id: 7, tyyppi: 100, tila: 50, tunniste: 0, viennit, liitteet: [] };
+    tulostaIhmiselle('tosite', tosite, streams);
+    expect(out.join('')).toBe(
+      'id: 7\ntyyppi: meno (100)\ntila: luonnos (50)\nliitteet: (ei rivejä)\n' +
+        '\nviennit:\ntili  alvKoodi\n7300        21\n',
+    );
+    const kirjattu = io();
+    tulostaIhmiselle('tosite', { ...tosite, tila: 100, tunniste: 12 }, kirjattu.io);
+    expect(kirjattu.out.join('')).toContain('tila: kirjattu (100)\ntunniste: 12\n');
   });
 
   it('flattens nested objects to avain=arvo pairs and primitive arrays to a comma list', () => {

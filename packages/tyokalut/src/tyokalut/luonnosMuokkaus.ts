@@ -1,6 +1,7 @@
 import type { KpClient } from '@penni/asiakas';
 import { type StoredTosite, TositeTila, type TositeVienti } from '@penni/engine';
 import { z } from 'zod/v4';
+import { VIENTIEN_ALV } from '../alvValinta.js';
 import { TyokaluVirhe, maaritaTyokalu, pvmSchema } from '../tyokalu.js';
 import { tarkastaLuonnos, vienneiksi, vientiSchema } from './tositeLuonnos.js';
 
@@ -45,12 +46,7 @@ function sailytaPankkitiedot(
 
 export const luonnosMuokkaus = maaritaTyokalu({
   nimi: 'luonnos_muokkaus',
-  kuvaus:
-    'Korjaa olemassa olevaa LUONNOSTA (tila 50). Syötteet: id ja muutettavat kentät pvm, ' +
-    'otsikko, tyyppi tai viennit; muut kentät ja liitteet säilyvät. Annettu viennit-lista ' +
-    'korvaa kaikki viennit (rahamäärät kokonaislukusentteinä), joten hae ensin nykyiset ' +
-    'viennit tosite-työkalulla. Kirjattua tositetta ei voi muuttaa (LUONNOSVAIN). Palauttaa ' +
-    'samat varoitukset kuin tosite_luonnos.',
+  kuvaus: `Korjaa olemassa olevaa LUONNOSTA (tila 50). Syötteet: id ja muutettavat kentät pvm, otsikko, tyyppi tai viennit; muut kentät ja liitteet säilyvät. Annettu viennit-lista korvaa kaikki viennit (rahamäärät kokonaislukusentteinä), joten hae ensin nykyiset viennit tosite-työkalulla. ALV: anna viennille sekä alvKoodi että alvProsentti. ${VIENTIEN_ALV} Pelkkä toinen hylätään. Kirjattua tositetta ei voi muuttaa (LUONNOSVAIN). Palauttaa samat varoitukset kuin tosite_luonnos.`,
   kirjoittava: true,
   syote: z.object({
     id: z.number().int(),

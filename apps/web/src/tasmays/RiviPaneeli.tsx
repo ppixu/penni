@@ -244,22 +244,25 @@ export function RiviPaneeli({
             )}
           </div>
 
-          <label className="flex items-center gap-2 text-[12.5px] text-[var(--text-muted)]">
-            <input
-              type="checkbox"
-              checked={saantoValittu}
-              disabled={rivi.tili === undefined}
-              onChange={(e) => {
-                const valittu = e.target.checked;
-                setSaantoValittu(valittu);
-                if (!valittu || rivi.tili === undefined) return;
-                void onSaanto(saantoNimi, rivi.tili).then((ok) => {
-                  if (!ok) setSaantoValittu(false);
-                });
-              }}
-            />
-            Kirjaa {saantoNimi} aina tilille {rivi.tili ?? '—'}
-          </label>
+          {/* Tili tuli jo myyjän säännöstä: samaa sääntöä ei tarjota uudelleen. */}
+          {rivi.tilinLahde !== 'saanto' && (
+            <label className="flex items-center gap-2 text-[12.5px] text-[var(--text-muted)]">
+              <input
+                type="checkbox"
+                checked={saantoValittu}
+                disabled={rivi.tili === undefined}
+                onChange={(e) => {
+                  const valittu = e.target.checked;
+                  setSaantoValittu(valittu);
+                  if (!valittu || rivi.tili === undefined) return;
+                  void onSaanto(saantoNimi, rivi.tili).then((ok) => {
+                    if (!ok) setSaantoValittu(false);
+                  });
+                }}
+              />
+              Kirjaa {saantoNimi} aina tilille {rivi.tili ?? '—'}
+            </label>
+          )}
         </>
       )}
 

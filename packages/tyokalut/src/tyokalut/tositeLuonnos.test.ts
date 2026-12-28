@@ -3,6 +3,7 @@ import { ResourceError, TositeTila } from '@penni/engine';
 import { createMemoryStorage } from '@penni/storage-memory';
 import { describe, expect, it } from 'vitest';
 import { env, luoTestikirja } from '../testi/kirja.js';
+import { luonnosMuokkaus } from './luonnosMuokkaus.js';
 import { tositeLuonnos } from './tositeLuonnos.js';
 
 const syote = {
@@ -124,5 +125,45 @@ describe('tosite_luonnos', () => {
     await expect(
       tositeLuonnos.suorita(client, { ...syote, pvm: '2026-02-30' }, env),
     ).rejects.toMatchObject({ koodi: 'PVMPUUTTUU' });
+  });
+
+  it.each([
+    ['rate without a code', { alvProsentti: 25.5 }, /alvKoodi puuttuu.*221/],
+    ['rate with code 0', { alvKoodi: 0, alvProsentti: 25.5 }, /alvKoodi puuttuu tai on 0/],
+    ['code without a rate', { alvKoodi: 21 }, /alvKoodi 21 tarvitsee/],
+    ['an unknown VAT field', { alv: 25.5 }, /viennit\[0\]: Tuntematon avain: "alv"/],
+  ])(
+    'refuses half a VAT statement instead of saving it as 0 %%: %s',
+    async (_nimi, alv, viesti) => {
+      const { client } = await luoTestikirja();
+      const ennen = await client.listaaTositteet({ bucket: 'luonnos' });
+      const [kulu, pankki] = syote.viennit;
+      const viennit = [{ ...kulu, ...alv }, pankki];
+      await expect(tositeLuonnos.suorita(client, { ...syote, viennit }, env)).rejects.toThrow(
+        viesti,
+      );
+      const id = ennen[0]?.id;
+      await expect(luonnosMuokkaus.suorita(client, { id, viennit }, env)).rejects.toThrow(viesti);
+      expect(await client.listaaTositteet({ bucket: 'luonnos' })).toEqual(ennen);
+    },
+  );
+
+  it('accepts a zero-rate code without a rate and warns about a missing VAT entry', async () => {
+    const { client } = await luoTestikirja();
+    const [kulu, pankki] = syote.viennit;
+    const luo = async (alv: object) =>
+      (await tositeLuonnos.suorita(
+        client,
+        { ...syote, viennit: [{ ...kulu, ...alv }, pankki] },
+        env,
+      )) as { varoitukset: unknown[] };
+    expect((await luo({ alvKoodi: 19 })).varoitukset).toEqual([]);
+    expect((await luo({ alvKoodi: 21, alvProsentti: 25.5 })).varoitukset).toMatchObject([
+      {
+        koodi: 'VEROVIENTIPUUTTUU',
+        viesti: expect.stringContaining('221'),
+        estaaKirjauksen: false,
+      },
+    ]);
   });
 });

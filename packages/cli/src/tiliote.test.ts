@@ -185,7 +185,44 @@ describe('tiliote', () => {
     expect(teksti).toContain('PILVIPALVELU');
     expect(teksti).toContain('pankkitili: numero=1935, nimi=Toinen pankkitili');
     expect(teksti).toContain('tasmaa=true');
-    expect(teksti).not.toContain('{"');
+    expect(teksti).not.toContain('{"sentit');
+    // ei ehdotusta: oletustili näkyy, ja rivit luetellaan numeron, nimen ja summan kanssa
+    expect(teksti).toMatch(/PILVIPALVELU .*4010 Aine- ja tavaraostot 25,5 % \(OLETUS\) +ei alv:tä/);
+    expect(teksti).toMatch(/^kuitti puuttuu: .*rivi 2 PILVIPALVELU .20,00\s€$/m);
+    expect(teksti).toMatch(/^tili puuttuu: .*rivi 2 PILVIPALVELU/m);
+    expect(teksti).toContain('ei luotu, tämä on esikatselu');
+  });
+
+  it('text mode tells drafts from booked vouchers on a second run', async () => {
+    const aja = async (...lisa: string[]) => {
+      const { out, io: streams } = io();
+      expect(await suorita(['--kirja', kirja, 'tiliote', pdf, ...lisa], streams)).toBe(0);
+      return out.join('');
+    };
+    expect(await aja('--luonnokset')).toMatch(
+      /^luonnokset: 1 uutta, tositteiden id:t 3 \(eivät vielä kirjanpidossa\)$/m,
+    );
+    const toinen = await aja('--luonnokset');
+    expect(toinen).toContain('rivien tilat: jo kirjattu 1 kpl, luonnos olemassa 1 kpl');
+    expect(toinen).toMatch(/PILVIPALVELU .*luonnos olemassa +3$/m);
+    expect(toinen).toMatch(/ASIAKAS OY .*jo kirjattu +2026-1 +1$/m);
+    expect(toinen).toContain('luonnokset: ei uusia');
+  });
+
+  it('text mode explains an opening balance the book does not have', async () => {
+    const ero = tiliotePdf(
+      'ero.pdf',
+      HELMIKUU.map((r) =>
+        r.replace(/(Saldo |100,00 |-20,00 )(\S+)$/, (_m, alku: string, saldo: string) =>
+          alku === 'Saldo ' || /^\d/.test(saldo) ? `${alku}1.${saldo.padStart(6, '0')}` : _m,
+        ),
+      ),
+    );
+    const { out, io: streams } = io();
+    expect(await suorita(['--kirja', kirja, 'tiliote', ero], streams)).toBe(0);
+    expect(out.join('')).toMatch(
+      /^kirjanpito: Tiliotteen mukaan tilillä oli 31\.1\.2026 1\s000,00\s€, mutta kirjanpidossa 0,00\s€: .*tilinavaus/m,
+    );
   });
 
   it('reports a PDF without the expected content and a missing file', async () => {

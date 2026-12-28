@@ -40,7 +40,7 @@ function rivitIlmanTilia(rivi: TyolistaRivi, pankkitili: number): VientiRivi[] {
 }
 
 /**
- * Editorin alkutila työlistariviltä: sama tositeehdotus kuin "Luo luonnokset" tekisi
+ * Editorin alkutila työlistariviltä: sama tositeehdotus kuin "Vie tarkistettaviin" tekisi
  * (riviTositteeksi) riveiksi purettuna. Rivi ilman tiliä avautuu summat täytettyinä ja vastatili
  * tyhjänä, jottei oletustili päädy tositteelle huomaamatta. Jos ehdotusta ei voi rakentaa tai purkaa riveiksi,
  * esitäytetään vain päivä, tyyppi ja selite — tasaava pankkirivi syntyy editorissa Enterillä.
@@ -149,6 +149,7 @@ export function KasinKirjaus({
             Takaisin täsmäytykseen
           </Button>
         }
+        liitteita={liitteet.odottavat.length}
         sivupaneeli={
           <LiitePaneeli
             liitteet={liitteet.odottavat}

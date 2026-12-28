@@ -117,6 +117,7 @@ function TositeMuokkaus({
   lisatoiminnot,
   ilmoitukset,
   sivupaneeli,
+  liitteita,
   onKirjattu,
 }: {
   tosite: StoredTosite;
@@ -127,6 +128,7 @@ function TositeMuokkaus({
   lisatoiminnot: (tallennus: TallennuksenPysaytys) => ReactNode;
   ilmoitukset: ReactNode;
   sivupaneeli: ReactNode;
+  liitteita: number | undefined;
   /** Luonnos kirjattiin: reitti näyttää kirjatun tositteen. */
   onKirjattu: (kirjattu: StoredTosite) => void;
 }) {
@@ -206,6 +208,7 @@ function TositeMuokkaus({
         }
         ilmoitukset={ilmoitukset}
         sivupaneeli={sivupaneeli}
+        liitteita={liitteita}
         lomakkeenNimi="tosite"
       />
       {varoitus}
@@ -428,6 +431,7 @@ function TositeNaytto() {
         lisatoiminnot={toiminnot}
         ilmoitukset={toimintoVirheViesti}
         sivupaneeli={liitePaneeli}
+        liitteita={liitteet?.length}
       />
     );
 

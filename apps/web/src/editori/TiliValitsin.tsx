@@ -6,7 +6,7 @@ import { type Tili, nimi } from '@penni/engine';
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from 'cmdk';
 import { type Ref, useEffect, useRef, useState } from 'react';
 import { type ListanPaikka, listanPaikka } from './listanPaikka.js';
-import { type Etusija, etusijajarjestys } from './tilienEtusija.js';
+import { type Etusija, etusijajarjestys, hakujarjestys } from './tilienEtusija.js';
 
 const TYHJA_TEKSTI: Record<Nakyma, string> = {
   suosikit: 'Ei suosikkitilejä',
@@ -30,6 +30,7 @@ function tasmaa(teksti: string, haku: string): boolean {
  * In-cell account combobox: cmdk Command in a self-positioned dropdown (no Radix popover).
  * Avattaessa (ei kirjoitettua hakua) lista näyttää välilehdet Suosikit / Viimeksi käytetyt /
  * Kaikki kuten tilikartta; kirjoitettu haku etsii aina kaikista tileistä numerolla ja nimellä.
+ * Osumat ovat hakujarjestys-funktion järjestyksessä.
  * Enter ja Tab hyväksyvät haun korostetun osuman, Escape palauttaa valitun tilin.
  */
 export function TiliValitsin({
@@ -56,7 +57,8 @@ export function TiliValitsin({
   /** Called after a selection so the grid can advance focus (e.g. to Debet). Ei Tabilla:
    *  se siirtää fokuksen itse. */
   onAcceptDone?: () => void;
-  /** Suosikeissa ja viimeksi käytetyissä ensin näytettävät tilit; puuttuu = tavallinen järjestys. */
+  /** Suosikeissa, viimeksi käytetyissä ja haussa ensin näytettävät tilit; puuttuu = tavallinen
+   *  järjestys. */
   etusija?: Etusija | undefined;
   /** Tyhjän kentän vihjeteksti. */
   paikkateksti?: string | undefined;
@@ -94,8 +96,15 @@ export function TiliValitsin({
     });
     return n === 'kaikki' ? lista : etusijajarjestys(lista, etusija);
   }
-  const naytettavat = selaus ? valilehdenTilit(valilehdet ? nakyma : 'kaikki') : lehdet;
   const arvoksi = (t: Tili) => `${t.numero} ${nimi(t)}`;
+  /** Kirjoitetun haun osumat, todennäköisin ensin. */
+  const haunOsumat = (h: string) =>
+    hakujarjestys(
+      lehdet.filter((t) => tasmaa(arvoksi(t), h)),
+      h,
+      { etusija, kaytetyt: kaytto },
+    );
+  const naytettavat = selaus ? valilehdenTilit(valilehdet ? nakyma : 'kaikki') : haunOsumat(haku);
   // Korostettu rivi ohjataan itse: avattaessa korostus on nykyisellä tilillä, jottei Enter
   // vaihda tiliä listan ensimmäiseen (gridissä Enter vain etenee).
   const [korostettu, setKorostettu] = useState('');
@@ -168,10 +177,8 @@ export function TiliValitsin({
         // cmdk forces the input's aria-labelledby to its internal <label>, overriding any
         // aria-label on CommandInput. So drive the accessible name via Command's `label`.
         label={ariaLabel}
-        // Default substring filter over each item's `value` ("1900 Pankkitili") → matches number OR name.
-        filter={(value, search) => (tasmaa(value, search) ? 1 : 0)}
-        // Selatessa lista on jo välilehden mukainen; vain kirjoitettu haku suodattaa.
-        shouldFilter={!selaus}
+        // Suodatus ja järjestys tehdään itse (haunOsumat): cmdk järjestäisi DOMin Reactin ohi.
+        shouldFilter={false}
         value={korostettu}
         onValueChange={setKorostettu}
         // Let Enter accept the active item; cmdk handles ↑/↓ internally.

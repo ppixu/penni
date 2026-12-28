@@ -176,7 +176,7 @@ const PYYNNOT = [
     nimi: 'kuukauden kirjaus',
     kirjoittaa: true,
     teksti:
-      'Kirjaa viime kuukausi Penniin. Lue tiliote kuittikansiosta, tee luonnokset ja liitä täsmäävät kuitit. Kysy, jos jokin on epäselvää.',
+      'Valmistele viime kuukausi Penniin. Lue tiliote kuittikansiosta, tee luonnokset ja liitä täsmäävät kuitit. Kysy, jos jokin on epäselvää.',
   },
   {
     nimi: 'kuittien haku',
@@ -218,11 +218,16 @@ export function TekoalySivu() {
         className="flex flex-1 flex-col gap-8 overflow-auto px-[22px] py-5"
       >
         <p className={`${TEKSTI} max-w-2xl`}>
-          Oma tekoälysi tekee luonnokset, sinä hyväksyt ne{' '}
+          Oma tekoälysi tekee luonnokset, sinä tarkistat ja kirjaat ne{' '}
           <Link to="/tarkistettavat" className="text-[var(--accent)] hover:underline">
-            Tarkistettavissa
+            Tarkistettavat-sivulla
           </Link>
           . Penni toimii myös ilman tekoälyä.
+        </p>
+
+        <p className={`${TEKSTI} max-w-2xl`}>
+          Tarvitset Macille asennetun tekoälyohjelman, kuten Clauden tai Codexin. Selaimessa
+          käytetty tekoäly ei pääse koneellasi olevaan kirjanpitoon.
         </p>
 
         {!tyopoyta && (
