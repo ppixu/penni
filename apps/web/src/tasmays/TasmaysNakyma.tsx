@@ -38,6 +38,7 @@ import { Link } from '@tanstack/react-router';
 import { useMemo, useRef, useState } from 'react';
 import { CsvSarakkeet } from './CsvSarakkeet.js';
 import { KasinKirjaus } from './KasinKirjaus.js';
+import { KuvienLuku } from './KuvienLuku.js';
 import { type OmaLiite, RiviPaneeli } from './RiviPaneeli.js';
 import { TiliotteenTallennus } from './TiliotteenTallennus.js';
 import { siivoaIpcVirhe } from './ipcVirhe.js';
@@ -51,6 +52,7 @@ import {
 } from './ryhmat.js';
 import { annaTasmaysSilta, onkoTasmaysSilta } from './silta.js';
 import { type KirjausTulos, useKirjaaRivit } from './useKirjaaRivit.js';
+import { useKuvakuitit } from './useKuvakuitit.js';
 
 const VAIHEEN_NIMI: Record<LukuEdistyminen['vaihe'], string> = {
   tiliote: 'Tiliote',
@@ -381,6 +383,17 @@ function TasmaysSisalto(): React.ReactElement {
     [rivit, saannot],
   );
 
+  const kuvat = useKuvakuitit({
+    tyolista: { rivit, kuitit: kuititIlmanTapahtumaa },
+    asetukset: saannot,
+    // Luonnosten luonti ja käsinkirjaus käyttävät riviä sellaisena kuin se oli alkaessaan.
+    tauko: kaynnissa || kasinAvain !== null,
+    onTaydennetty: (uusi) => {
+      setRivit(uusi.rivit);
+      setKuititIlmanTapahtumaa(uusi.kuitit);
+    },
+  });
+
   const ryhmitellyt = useMemo(() => {
     const kartta = new Map<Ryhma, NaytettavaRivi[]>();
     for (const { ryhma } of RYHMAT) kartta.set(ryhma, []);
@@ -446,6 +459,7 @@ function TasmaysSisalto(): React.ReactElement {
     setLuotuja(null);
     setValittuAvain(null);
     setOmatLiitteet({});
+    kuvat.peru();
     setLukemassa(true);
     try {
       const luettu = await annaTasmaysSilta().lueAineisto(
@@ -459,6 +473,7 @@ function TasmaysSisalto(): React.ReactElement {
       if (!ajantasainen()) return false;
       setAineisto(luettu);
       await paivitaTyolista(luettu, pankkitili, nro);
+      if (ajantasainen()) kuvat.aloita(luettu.lukematta);
       return ajantasainen();
     } catch (e) {
       if (ajantasainen()) setVirhe(virheteksti(e));
@@ -861,6 +876,8 @@ function TasmaysSisalto(): React.ReactElement {
             }
           />
         )}
+        {!sarakejako && <KuvienLuku tila={kuvat.tila} onJatka={kuvat.jatka} />}
+
         <div className="flex flex-1 overflow-hidden puhelin:flex-col puhelin:overflow-auto">
           <section
             aria-label="työlista"
@@ -997,9 +1014,9 @@ function TasmaysSisalto(): React.ReactElement {
                 />
                 <TietoRyhma
                   otsikko="Lukematta jääneet kuitit"
-                  rivit={(aineisto?.lukematta ?? []).map(
-                    (l) => `${perusnimi(l.tiedosto)} — ${l.syy}`,
-                  )}
+                  rivit={kuvat
+                    .lukematta(aineisto?.lukematta ?? [])
+                    .map((l) => `${perusnimi(l.tiedosto)} — ${l.syy}`)}
                 />
               </>
             )}

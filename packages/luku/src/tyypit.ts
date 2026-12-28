@@ -28,12 +28,14 @@ export interface KuittiLukija {
   lue(
     tiedosto: string,
     sisalto?: Uint8Array,
-  ): Promise<{ ok: true; kuitti: Kuitti } | { ok: false; virhe: string }>;
+  ): Promise<{ ok: true; kuitti: Kuitti } | { ok: false; virhe: string; kuva?: true }>;
 }
 
 export interface LukemattaJaanyt {
   tiedosto: string;
   syy: string;
+  /** Kuva tai skannattu PDF: sivun paikallinen lukumalli voi vielä lukea sen. */
+  kuva?: true;
 }
 
 export interface LukuEdistyminen {
