@@ -20,7 +20,7 @@ import { usePuuttuvatKuitit } from '@/tarkistettavat/useTarkistettavat';
 import { useValittuTilikausi } from '@/tilikausi/valittuTilikausi';
 import { paikallinenTanaan } from '@/tositteet/pikavalinnat';
 import { Luonne, TositeTyyppi, lataaKartta, nimi, onko, tiliTyypilla } from '@penni/engine';
-import { type Cents, muotoileEuro, muotoilePvm } from '@penni/euro';
+import { type Cents, Euro, muotoileEuro, muotoilePvm } from '@penni/euro';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { ArrowRight, Lightbulb, OctagonAlert, TriangleAlert } from 'lucide-react';
 import { useMemo } from 'react';
@@ -94,7 +94,8 @@ function Kojelauta() {
   const tulos = yksi(Luonne.KAUDENTULOS);
   const pankki = summa(Luonne.PANKKITILI);
   const saatavat = summa(Luonne.MYYNTISAATAVA);
-  const alvVelka = yksi(Luonne.ALVVELKA);
+  // Tilittämätön alv: myynnin vero miinus vähennettävä. Pelkkä velkatili näyttäisi liikaa.
+  const alv = Euro.sub(yksi(Luonne.ALVVELKA), yksi(Luonne.ALVSAATAVA));
 
   // Saldotaulu: kaikki tilit, joilla on saldoa, numerojärjestyksessä ryhmittäin.
   const saldoRivit = useMemo(() => {
@@ -188,7 +189,10 @@ function Kojelauta() {
             <KpiKortti otsikko="Tilikauden tulos" arvo={tulos} positiivinenVihrea />
             <KpiKortti otsikko="Pankki" arvo={pankki} />
             <KpiKortti otsikko="Myyntisaatavat" arvo={saatavat} />
-            <KpiKortti otsikko="ALV-velka" arvo={alvVelka} />
+            <KpiKortti
+              otsikko={alv < 0 ? 'Palautettava alv' : 'Maksettava alv'}
+              arvo={Euro.abs(alv)}
+            />
           </div>
 
           {virta && tileittain && (

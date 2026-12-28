@@ -40,7 +40,7 @@ export function mimetyyppi(polku: string): string {
  * Luonnoksen luonti ja liitteen tallennus erotellaan tarkoituksella: kun luonnos on kerran
  * syntynyt, rivi raportoidaan `ok`:na vaikka liite epäonnistuisi (silloin `varoitus`
  * kertoo mikä jäi tekemättä). Muuten rivi jäisi valituksi ryhmäänsä ja seuraava
- * "Luo luonnokset" loisi kirjaan saman tositteen toiseen kertaan.
+ * "Vie tarkistettaviin" loisi kirjaan saman tositteen toiseen kertaan.
  */
 export function useKirjaaRivit() {
   const client = useKpClient();

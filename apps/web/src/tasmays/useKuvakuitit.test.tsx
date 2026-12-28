@@ -134,7 +134,7 @@ describe('Tiliotteen tuonti: kuvakuitit', () => {
 
     await vastaa(0, KAHVILA);
     expect(await ryhma('Kuitti puuttuu (1)')).toBeInTheDocument();
-    expect(await ryhma('Valmiina kirjattavaksi (1)')).toBeInTheDocument();
+    expect(await ryhma('Valmiina (1)')).toBeInTheDocument();
     expect(await ryhma('Lukematta jääneet kuitit (1)')).toBeInTheDocument();
     expect(await screen.findByText('Luetaan kuvia 2/2')).toBeInTheDocument();
     expect(silta.lueTiedosto).toHaveBeenLastCalledWith(viestista);
@@ -150,7 +150,7 @@ describe('Tiliotteen tuonti: kuvakuitit', () => {
     expect(within(tiedot).getByText('Kirjakauppa Lehti Oy')).toBeInTheDocument();
     await user.click(within(tiedot).getByRole('combobox', { name: 'Tili' }));
     await user.keyboard('7690{Enter}');
-    await user.click(screen.getByRole('button', { name: 'Luo luonnokset (1)' }));
+    await user.click(screen.getByRole('button', { name: 'Vie tarkistettaviin (1)' }));
     expect(await ryhma('Luonnos tehty (1)')).toBeInTheDocument();
     const [tosite] = await client.listaaTositteet({ bucket: 'luonnos' });
     expect(await client.haeLiitteet(tosite?.id ?? 0)).toEqual([
@@ -172,7 +172,7 @@ describe('Tiliotteen tuonti: kuvakuitit', () => {
     await user.click(screen.getByRole('button', { name: 'Lataa ja lue' }));
     await vastaa(0, KAHVILA);
     expect(ymparisto.annaLupa).toHaveBeenCalledOnce();
-    expect(await ryhma('Valmiina kirjattavaksi (1)')).toBeInTheDocument();
+    expect(await ryhma('Valmiina (1)')).toBeInTheDocument();
     expect(screen.queryByText(LUPA)).toBeNull();
   });
 
@@ -249,7 +249,7 @@ describe('Tiliotteen tuonti: kuvakuitit', () => {
     const takaisin = await screen.findByRole('button', { name: 'Takaisin täsmäytykseen' });
     expect(screen.queryByText('1.jpg')).toBeNull();
     await user.click(takaisin);
-    expect(await screen.findByText('Valmiina kirjattavaksi (1)')).toBeInTheDocument();
+    expect(await screen.findByText('Valmiina (1)')).toBeInTheDocument();
     expect(screen.getByText('1.jpg')).toBeInTheDocument();
   });
 
@@ -257,13 +257,13 @@ describe('Tiliotteen tuonti: kuvakuitit', () => {
     const { malli, vastaa } = luoMalli();
     const { ryhma, user } = await avaa(aineisto('/tmp/kuitit/1.jpg'), { malli });
     await vastaa(0, KAHVILA);
-    expect(await ryhma('Valmiina kirjattavaksi (1)')).toBeInTheDocument();
+    expect(await ryhma('Valmiina (1)')).toBeInTheDocument();
     await user.click(screen.getByRole('combobox', { name: 'Pankkitili' }));
     await user.keyboard('1920{Enter}');
     await act(async () => {
       await new Promise((r) => setTimeout(r, 50));
     });
-    expect(await ryhma('Valmiina kirjattavaksi (1)')).toBeInTheDocument();
+    expect(await ryhma('Valmiina (1)')).toBeInTheDocument();
     expect(await ryhma('Kuitti puuttuu (1)')).toBeInTheDocument();
   });
 

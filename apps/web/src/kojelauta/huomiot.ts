@@ -113,7 +113,9 @@ export function kojelaudanHuomiot(s: HuomioSyote): Huomio[] {
         s.puuttuviaKuitteja === 1
           ? 'Yksi kuitti puuttuu'
           : `${s.puuttuviaKuitteja} kuittia puuttuu`,
-      teksti: 'Moni niistä löytyy sähköpostista. Penni tekee haun valmiiksi.',
+      teksti: `${
+        s.puuttuviaKuitteja === 1 ? 'Se löytyy usein' : 'Ne löytyvät usein'
+      } sähköpostista. Penni tekee haun valmiiksi.`,
       linkki: { to: '/tarkistettavat', search: { nayta: 'kuitit' }, label: 'Etsi kuitit' },
     });
   }

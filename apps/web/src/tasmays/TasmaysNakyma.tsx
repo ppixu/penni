@@ -42,14 +42,7 @@ import { KuvienLuku } from './KuvienLuku.js';
 import { type OmaLiite, RiviPaneeli } from './RiviPaneeli.js';
 import { TiliotteenTallennus } from './TiliotteenTallennus.js';
 import { siivoaIpcVirhe } from './ipcVirhe.js';
-import {
-  LAHTEEN_TEKSTI,
-  type NaytettavaRivi,
-  RYHMAT,
-  type Ryhma,
-  naytettavaRivi,
-  rivinRyhma,
-} from './ryhmat.js';
+import { type NaytettavaRivi, RYHMAT, type Ryhma, naytettavaRivi, rivinRyhma } from './ryhmat.js';
 import { annaTasmaysSilta, onkoTasmaysSilta } from './silta.js';
 import { type KirjausTulos, useKirjaaRivit } from './useKirjaaRivit.js';
 import { useKuvakuitit } from './useKuvakuitit.js';
@@ -306,11 +299,6 @@ function RivinTili({ rivi, chart }: { rivi: NaytettavaRivi; chart: readonly Tili
       <span className="truncate" title={teksti}>
         {teksti}
       </span>
-      {rivi.tilinLahde && (
-        <span className="shrink-0 text-[11px] text-[var(--text-subtle)]">
-          {LAHTEEN_TEKSTI[rivi.tilinLahde]}
-        </span>
-      )}
     </span>
   );
 }
@@ -1083,7 +1071,7 @@ function TasmaysSisalto(): React.ReactElement {
               disabled={kaynnissa || valitutMaara === 0 || sarakejako !== null}
               onClick={() => void luoLuonnokset()}
             >
-              Luo luonnokset ({valitutMaara})
+              Vie tarkistettaviin ({valitutMaara})
             </Button>
           )}
         </div>

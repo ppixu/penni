@@ -13,7 +13,7 @@ export type Ryhma = TyolistaTila | 'luonnos';
 export const RYHMAT: { ryhma: Ryhma; otsikko: string }[] = [
   { ryhma: 'nimitasmays', otsikko: 'Summa ei täsmää' },
   { ryhma: 'kuittiPuuttuu', otsikko: 'Kuitti puuttuu' },
-  { ryhma: 'valmis', otsikko: 'Valmiina kirjattavaksi' },
+  { ryhma: 'valmis', otsikko: 'Valmiina' },
   { ryhma: 'luonnos', otsikko: 'Luonnos tehty' },
   { ryhma: 'joKirjattu', otsikko: 'Jo kirjattu' },
   { ryhma: 'omaPaaoma', otsikko: 'Oma pääoma' },
@@ -23,17 +23,6 @@ export const RYHMAT: { ryhma: Ryhma; otsikko: string }[] = [
 export function rivinRyhma(rivi: TyolistaRivi): Ryhma {
   return rivi.tila === 'joKirjattu' && rivi.kirjattuLuonnos ? 'luonnos' : rivi.tila;
 }
-
-/** Tilin lähde rivillä muutamalla sanalla. */
-export const LAHTEEN_TEKSTI: Record<TilinLahde, string> = {
-  historia: 'historiasta',
-  saanto: 'sääntö',
-  omistaja: 'omistaja',
-  alvvelka: 'alv-velka',
-  vakioviite: 'vakioviite',
-  kuitti: 'kuitti',
-  valittu: 'valittu',
-};
 
 /** Rivi sellaisena kuin se näytetään ja kirjataan: tili ratkaistuna ja sen lähde. */
 export interface NaytettavaRivi extends TyolistaRivi {

@@ -178,13 +178,54 @@ describe('Kojelauta', () => {
     expect(screen.queryByRole('link', { name: 'Tuo Kitsas-kirjanpito' })).not.toBeInTheDocument();
   });
 
+  it.each([
+    { nimi: 'Maksettava alv', myynninVero: 25_50, summa: '20,40 €' },
+    { nimi: 'Palautettava alv', myynninVero: 0, summa: '5,10 €' },
+  ])('$nimi on myynnin vero miinus vähennettävä', async ({ nimi, myynninVero, summa }) => {
+    const vienti = (tili: number, debet: number, kredit: number) => ({
+      tili,
+      debet: Euro.fromCents(debet),
+      kredit: Euro.fromCents(kredit),
+      pvm: '2026-03-02',
+      alvKoodi: 0,
+      alvProsentti: 0,
+    });
+    await renderRoute('/', {
+      seed: {
+        ...SEED,
+        tilit: [
+          ...SEED.tilit,
+          { numero: 1763, tyyppi: 'AL', nimi: { fi: 'Alv-saamiset' } },
+          { numero: 2939, tyyppi: 'BL', nimi: { fi: 'Alv-velka' } },
+        ],
+      },
+      arrange: async (client) => {
+        await client.luoTosite({
+          pvm: '2026-03-02',
+          tyyppi: 200,
+          sarja: '',
+          tila: 100,
+          viennit: [
+            vienti(1910, myynninVero, 0),
+            ...(myynninVero > 0 ? [vienti(2939, 0, myynninVero)] : []),
+            vienti(1763, 5_10, 0),
+            vienti(1910, 0, 5_10 + myynninVero),
+            vienti(3000, myynninVero, 0),
+          ],
+        });
+      },
+    });
+    const kortti = (await screen.findByText(nimi)).parentElement as HTMLElement;
+    await waitFor(() => expect(kortti).toHaveTextContent(summa));
+  });
+
   it('uusi kirja kertoo mistä aloittaa, ei nollia eikä myöhässä olevaa alv-ilmoitusta', async () => {
     const alvKirja = { ...SEED, asetukset: { ...SEED.asetukset, AlvVelvollinen: 'true' } };
     await renderRoute('/', { seed: alvKirja });
     expect(await screen.findByText('Mistä aloitetaan?')).toBeInTheDocument();
     const sivu = within(screen.getByLabelText('kojelauta'));
     expect(sivu.getByRole('link', { name: 'Uusi tosite' })).toBeInTheDocument();
-    expect(screen.queryByText('ALV-velka')).not.toBeInTheDocument();
+    expect(screen.queryByText('Maksettava alv')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('huomiot')).not.toBeInTheDocument();
   });
 
@@ -340,7 +381,7 @@ describe('Tervetuloa-näkymä', () => {
       'https://demo.penni.pro',
     );
     expect(screen.queryByLabelText('kojelauta')).not.toBeInTheDocument();
-    expect(screen.queryByText('ALV-velka')).not.toBeInTheDocument();
+    expect(screen.queryByText('Maksettava alv')).not.toBeInTheDocument();
     // Tiedostotoiminnot vain työpöydällä.
     expect(screen.queryByRole('button', { name: 'Avaa kirjanpito…' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Tuo Kitsaksesta' })).not.toBeInTheDocument();
@@ -401,7 +442,7 @@ describe('Tervetuloa-näkymä', () => {
     expect((await screen.findAllByText(OLETUS_SYOTE.nimi)).length).toBeGreaterThan(0);
     expect(await screen.findByText('Ladataan…')).toBeInTheDocument();
     expect(screen.queryByText('Tervetuloa Penniin')).not.toBeInTheDocument();
-    expect(screen.queryByText('ALV-velka')).not.toBeInTheDocument();
+    expect(screen.queryByText('Maksettava alv')).not.toBeInTheDocument();
   });
 
   it('ei näy demossa', async () => {

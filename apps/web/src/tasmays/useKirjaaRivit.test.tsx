@@ -119,7 +119,7 @@ describe('useKirjaaRivit', () => {
   });
 
   // Luonnos on jo luotu, kun liite kaatuu: jos rivi raportoitaisiin ok:false, se jäisi
-  // valituksi ryhmäänsä ja seuraava "Luo luonnokset" loisi saman tositteen toiseen kertaan.
+  // valituksi ryhmäänsä ja seuraava "Vie tarkistettaviin" loisi saman tositteen toiseen kertaan.
   it('raportoi rivin onnistuneeksi varoituksella kun vain liite epäonnistuu', async () => {
     const { luoTosite, tulokset } = await kirjaaKuitillinenLiiteHylaten();
     expect(luoTosite).toHaveBeenCalledTimes(1);
