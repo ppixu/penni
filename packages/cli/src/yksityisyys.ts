@@ -343,6 +343,7 @@ async function peitaTiliote(client: KpClient, tulos: Olio, s: Salaisuudet): Prom
   const rivit = await Promise.all(
     (tulos.rivit as Olio[]).map(async (rivi) => {
       const ehdotus = rivi.ehdotus as Olio | null;
+      const kirjaus = rivi.kirjaus as Olio | null;
       const kuitti = rivi.kuitti as Olio | null;
       const id = (rivi.tosite ?? rivi.luonnos) as number | null;
       const tosite = id === null ? null : await client.haeTosite(id);
@@ -351,6 +352,8 @@ async function peitaTiliote(client: KpClient, tulos: Olio, s: Salaisuudet): Prom
       const palkkaa =
         (tosite !== null && s.onPalkkaa(tosite)) ||
         (ehdotus !== null && s.palkkatilit.has(ehdotus.tili as number)) ||
+        // Myyjäsäännön tili näkyy vain tässä.
+        (kirjaus !== null && s.palkkatilit.has(kirjaus.tili as number)) ||
         onPalkkateksti([rivi.nimi, rivi.viite, ehdotus?.otsikko, kuitti?.nimi], haku);
       if (!palkkaa) return rivi;
       palkkarivi = true;

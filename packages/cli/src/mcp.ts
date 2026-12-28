@@ -14,6 +14,7 @@ import {
   type Tyokalu,
   TyokaluVirhe,
   kaikkiTyokalut,
+  lueSyote,
   lueTyokalut,
   muutLueTyokalut,
   rivivalintaSchema,
@@ -40,10 +41,11 @@ Kutsu ensin perustiedot. Rahamäärät ovat kokonaislukusentteinä (sentit), pä
 Agentti tekee vain luonnoksia: ihminen tarkistaa ja kirjaa ne Pennissä. Kirjattua tositetta ei voi muuttaa.
 
 Kuukauden kirjaaminen:
-1. tiliote (polku, kuittikansio) ilman luonnoksia. Tarkista saldot.tasmaa, kirjanpito.tasmaa ja rivien ehdotukset.
-2. tiliote (luonnokset: true) luo luonnokset ja liittää täsmäävät kuitit. Rajaa tai korjaa rivejä rivit-kentällä.
-3. Kerro käyttäjälle, miltä riveiltä kuitti puuttuu (ilmanKuittia) ja mitkä kuitit jäivät yli (kuititIlmanTapahtumaa).
-Saman tiliotteen voi ajaa uudelleen, kun kuitteja tulee lisää: jo luotuja rivejä ei luoda toiseen kertaan.
+1. tiliote (polku, kuittikansio) ilman luonnoksia. Tarkista saldot.tasmaa, kirjanpito (selitys) ja rivien kirjaus: tili ja alv.
+2. tiliote (luonnokset: true) luo luonnokset ja liittää täsmäävät kuitit. Rajaa tai korjaa rivejä rivit-kentällä: anna tili riveille, jotka ovat listassa ilmanEhdotusta (tilit: tilit_haku, tyyppi meno).
+3. Kerro käyttäjälle, miltä riveiltä kuitti puuttuu (ilmanKuittia on rivinumeroita) ja mitkä kuitit jäivät yli (kuititIlmanTapahtumaa).
+Alv tulee kuitilta, joten jätä se pois rivit-kentästä, ellei se ole kuitilla väärin. Ilman kuittia alv:tä ei vähennetä.
+Saman tiliotteen voi ajaa uudelleen, kun kuitteja tulee lisää: jo luotuja rivejä ei luoda toiseen kertaan. luonnosOlemassa ei ole kirjanpidossa, vain joKirjattu on.
 
 Puuttuvat kuitit sähköpostista:
 1. puuttuvat_kuitit kertoo, miltä tositteilta kuitti puuttuu, ja antaa hakuehdot (haku).
@@ -71,7 +73,7 @@ function tiedostoTyokalu<S extends z.ZodType>(m: {
   syote: S;
   rakenna(syote: z.output<S>, polku: (p: string) => Promise<string>): Promise<unknown>;
 }): TiedostoTyokalu {
-  return { ...m, rakenna: async (raaka, polku) => m.rakenna(m.syote.parse(raaka), polku) };
+  return { ...m, rakenna: async (raaka, polku) => m.rakenna(lueSyote(m.syote, raaka), polku) };
 }
 
 const TIEDOSTOTYOKALUT: Record<string, TiedostoTyokalu> = {
