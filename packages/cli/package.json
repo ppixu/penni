@@ -18,6 +18,7 @@
     "@penni/asiakas": "workspace:*",
     "@penni/engine": "workspace:*",
     "@penni/luku": "workspace:*",
+    "@penni/sahkoposti": "workspace:*",
     "@penni/storage-sqlite": "workspace:*",
     "@penni/tyokalut": "workspace:*",
     "zod": "^3.25.76"
