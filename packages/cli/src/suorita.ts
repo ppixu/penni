@@ -17,7 +17,13 @@ const MCP_KOMENTO = 'mcp';
 const MCP_OPTIOT = {
   kansio: { type: 'string', multiple: true },
   'vain-luku': { type: 'boolean' },
+  palkat: { type: 'boolean' },
 } as const;
+
+/** Onko sana komentorivin komento? Työpöytäsovellus tunnistaa tästä komentorivikäytön. */
+export function onkoKomento(sana: string): boolean {
+  return sana === 'ohje' || sana === MCP_KOMENTO || Object.hasOwn(KOMENNOT, sana);
+}
 
 export interface Io {
   stdout: (s: string) => void;
@@ -81,7 +87,12 @@ export async function suorita(argv: string[], io: Io): Promise<number> {
   if (komento === MCP_KOMENTO) {
     const { palveleMcp } = await import('./mcp.js');
     const kansiot = (values.kansio as string[] | undefined) ?? [];
-    await palveleMcp({ kirja: polku, kansiot, vainLuku: values['vain-luku'] === true });
+    await palveleMcp({
+      kirja: polku,
+      kansiot,
+      vainLuku: values['vain-luku'] === true,
+      palkat: values.palkat === true,
+    });
     return 0;
   }
 

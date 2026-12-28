@@ -51,7 +51,8 @@ export function tulostaOhje(io: Io): void {
     ...kirjoitusTyokalut.flatMap(ohjeRivit),
     '',
     'MCP-palvelin (samat työkalut esim. Claudelle):',
-    '      käyttö: penni mcp --kirja <polku.penni> [--kansio <kuittikansio> ...] [--vain-luku]',
+    '      käyttö: penni mcp --kirja <polku.penni> [--kansio <kuittikansio> ...] [--vain-luku] [--palkat]',
+    '      (palkat ja yksityishenkilöiden nimet on piilotettu, ellei --palkat ole annettu)',
   ];
   io.stdout(`${rivit.join('\n')}\n`);
 }

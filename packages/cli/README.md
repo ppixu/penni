@@ -22,10 +22,15 @@ penni --kirja kirja.penni perustiedot
 ## MCP server
 
 `penni mcp` serves the same tools over the Model Context Protocol (stdio), for Claude Desktop,
-Claude Code and other MCP clients:
+The Mac app contains the server, so nothing needs to be built or installed. The app's **Tekoäly**
+page gives the finished command for the open book; it looks like this:
 
 ```bash
-claude mcp add penni -- node /path/to/penni/packages/cli/dist/index.js mcp \
+# Claude Code
+claude mcp add --scope user penni -- /Applications/Penni.app/Contents/MacOS/Penni mcp \
+  --kirja ~/kirjanpito/kirja.penni --kansio ~/kirjanpito/kuitit
+# Codex
+codex mcp add penni -- /Applications/Penni.app/Contents/MacOS/Penni mcp \
   --kirja ~/kirjanpito/kirja.penni --kansio ~/kirjanpito/kuitit
 ```
 
@@ -35,9 +40,9 @@ Claude Desktop (`claude_desktop_config.json`):
 {
   "mcpServers": {
     "penni": {
-      "command": "node",
+      "command": "/Applications/Penni.app/Contents/MacOS/Penni",
       "args": [
-        "/path/to/penni/packages/cli/dist/index.js", "mcp",
+        "mcp",
         "--kirja", "/Users/me/kirjanpito/kirja.penni",
         "--kansio", "/Users/me/kirjanpito/kuitit"
       ]
@@ -46,6 +51,11 @@ Claude Desktop (`claude_desktop_config.json`):
 }
 ```
 
+The app binary runs every command below when the command word comes first
+(`…/MacOS/Penni perustiedot --kirja kirja.penni --json`). It opens no window and does not touch a
+Penni that is already running. The Mac App Store build does not offer this. From a clone, use
+`node /path/to/penni/packages/cli/dist/index.js` in place of the app binary.
+
 - `--kirja <path>` (or `$PENNI_KIRJA`) — the one book the server opens. It is opened per call, so the
   desktop app can stay open.
 - `--kansio <path>` — a folder the server may read statements and receipts from; repeat for
@@ -53,6 +63,33 @@ Claude Desktop (`claude_desktop_config.json`):
   outside. Relative paths are resolved from the first folder.
 - `--vain-luku` — read tools only, and the book is opened for reading only. A book saved by an older
   Penni version must first be opened once in the app: this mode never upgrades it.
+- `--palkat` — show payroll and private persons. Without it the server withholds them, see below.
+
+### What is withheld by default
+
+Every tool result passes one filter (`src/yksityisyys.ts`). Without `--palkat`:
+
+- **Payroll vouchers** (type Palkka, or any voucher with an entry on a wage account) keep their id,
+  date, number and account numbers. Title, descriptions, amounts and attachment names are withheld,
+  and the agent cannot edit or delete such a draft.
+- **Employees' names** (the payroll register and payroll runs) are replaced in all text, in either
+  name order and with or without ä/ö.
+- **Private customers' names** are replaced: a customer with no business ID whose name has no company
+  form (Oy, Ab, ry, …). A one-word name is replaced only on that customer's own vouchers.
+- **Statement rows** paid to an employee or matched to payroll lose their name, reference and amount.
+
+Not withheld: account balances, reports and statement totals (which include wages as sums), the
+owner's name, pension and insurance invoices, private suppliers, and names written in another form
+(nicknames, inflected forms, surname alone). The files in `--kansio` are not filtered either if the
+agent can read them itself. A result that had something withheld has a `piilotettu` field, and the
+server refuses to write a `[… piilotettu]` placeholder back to the book. The plain commands below are
+not filtered.
+
+### Receipts from email
+
+`puuttuvat_kuitit` lists the purchases that have no receipt, with search words and dates. An agent
+that has its own access to the user's mail can look for them, save the PDF to the `--kansio` folder
+and attach it with `liite_lisays`. Penni itself never reads mail.
 
 `liite_lisays` and `tiliote` take a file path (`polku`, `kuittikansio`) here instead of file content;
 the other tools have the schema shown by `penni ohje --json`. Errors come back as a tool error with
@@ -398,6 +435,42 @@ the file data. (`tosite <id>` includes the same list.)
 
 ```bash
 penni liitteet 42 --json
+```
+
+### `puuttuvat-kuitit [--alkaen <YYYY-MM-DD>] [--loppuen <YYYY-MM-DD>] [--raja <n>]`
+
+Purchases that should have a receipt but have no attachment, drafts and booked, oldest first. The
+default range is the current fiscal year. Sales, wages, transfers, taxes and the bank's own fees are
+not listed. `haku` holds ready search terms for a mailbox; its dates run from 10 days before the
+voucher to 5 days after.
+
+```bash
+penni puuttuvat-kuitit --alkaen 2026-02-01 --loppuen 2026-02-28 --json
+```
+
+```json
+{
+  "alkaen": "2026-02-01",
+  "loppuen": "2026-02-28",
+  "lukumaara": 1,
+  "tositteet": [
+    {
+      "id": 42,
+      "pvm": "2026-02-16",
+      "otsikko": "Palvelin",
+      "kumppani": "Hetzner Online GmbH",
+      "summa": { "sentit": 2000, "eur": "20,00 €" },
+      "tila": "luonnos",
+      "haku": {
+        "sanat": ["Hetzner", "Online", "Palvelin"],
+        "summa": ["20,00", "20.00"],
+        "alkaen": "2026-02-06",
+        "loppuen": "2026-02-21"
+      }
+    }
+  ],
+  "rajattu": false
+}
 ```
 
 ### `tiliote <tiliote.pdf> [--tili <numero>] [--kuitit <kansio>] [--luonnokset [--rivit <...>] [--tallenna-tiliote]]`
