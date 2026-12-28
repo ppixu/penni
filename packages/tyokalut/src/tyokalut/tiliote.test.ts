@@ -91,7 +91,12 @@ describe('tiliote', () => {
       env,
     )) as Tulos;
     expect(tulos.saldot).toMatchObject({ tasmaa: false, erotus: { sentit: 2000 } });
-    expect(tulos.kirjanpito).toMatchObject({ tasmaa: false });
+    expect(tulos.kirjanpito).toMatchObject({
+      tasmaa: false,
+      selitys: expect.stringMatching(
+        /^Tiliotteen mukaan tilillä oli 31\.1\.2026 0,00\s€, mutta kirjanpidossa .20,00\s€: .*tilinavaus.*\.$/,
+      ),
+    });
   });
 
   it('--luonnokset drafts the unbooked rows like the desktop view and logs the agent', async () => {
@@ -115,13 +120,19 @@ describe('tiliote', () => {
     expect(luonnos?.viennit.find((v) => v.tili === 1900)?.kredit).toBe(2000);
     expect((await storage.getLoki(id)).at(-1)?.lahde).toBe('agentti:testi');
 
-    // a second run sees the draft as booked and creates nothing new
+    // a second run sees the draft, does not call it booked, and creates nothing new
     const toinen = (await tiliote.suorita(
       client,
       { tiliote: TILIOTE, luonnokset: true },
       env,
     )) as Tulos;
-    expect(toinen.rivit[1]?.tila).toBe('joKirjattu');
+    expect(toinen.rivit[1]).toMatchObject({
+      tila: 'luonnosOlemassa',
+      kirjattu: false,
+      kirjattuTunniste: null,
+      tosite: id,
+    });
+    expect(toinen.lukumaarat).toMatchObject({ joKirjattu: 1, luonnosOlemassa: 1 });
     expect(toinen.luonnokset).toEqual([]);
   });
 

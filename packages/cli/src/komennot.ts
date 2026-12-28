@@ -1,5 +1,5 @@
 import type { ParseArgsConfig } from 'node:util';
-import { TyokaluVirhe } from '@penni/tyokalut';
+import { RIVIT_ESIMERKKI, TyokaluVirhe } from '@penni/tyokalut';
 import { liiteSyote, tilioteSyote } from './tiedostot.js';
 
 type Optiot = NonNullable<ParseArgsConfig['options']>;
@@ -7,6 +7,12 @@ type Optiot = NonNullable<ParseArgsConfig['options']>;
 export interface Komento {
   /** Registry tool name (@penni/tyokalut). */
   tyokalu: string;
+  /** One line for the command list (`penni ohje`). */
+  tiivis: string;
+  /** Extra lines for `penni ohje <komento>`: options and examples of this command line. */
+  lisaohje?: readonly string[];
+  /** The help of this command lists the VAT codes. */
+  alvKoodit?: true;
   /** Usage line shown by `ohje` — the CLI arguments, which differ from the tool's input schema
    *  where the CLI reads a file (liite, tiliote) or stdin (luonnos). */
   kaytto: string;
@@ -30,19 +36,36 @@ const TILIOTE_ARGUMENTIT =
 export const KOMENNOT: Record<string, Komento> = {
   perustiedot: {
     tyokalu: 'perustiedot',
+    tiivis: 'Yrityksen nimi, alv-velvollisuus, tilikausi ja tämä päivä; aja tämä ensin',
     kaytto: 'penni perustiedot',
     optiot: {},
     syote: () => ({}),
   },
-  tilikaudet: { tyokalu: 'tilikaudet', kaytto: 'penni tilikaudet', optiot: {}, syote: () => ({}) },
+  tilikaudet: {
+    tyokalu: 'tilikaudet',
+    tiivis: 'Kirjan tilikaudet',
+    kaytto: 'penni tilikaudet',
+    optiot: {},
+    syote: () => ({}),
+  },
   tilit: {
     tyokalu: 'tilit_haku',
-    kaytto: 'penni tilit [--haku <teksti>]',
-    optiot: { haku: { type: 'string' } },
-    syote: (v) => ({ ...(v.haku !== undefined ? { haku: v.haku } : {}) }),
+    tiivis: 'Hae tilejä nimellä, numeron alulla tai tyypillä',
+    kaytto: 'penni tilit [--haku <teksti | numeron alku>] [--tyyppi meno|tulo|varat|velat]',
+    lisaohje: [
+      'penni tilit --tyyppi meno     kaikki kulutilit',
+      'penni tilit --haku 73         tilit, joiden numero alkaa 73:lla',
+      'penni tilit --haku ohjelmisto tilit, joiden nimessä on "ohjelmisto"',
+    ],
+    optiot: { haku: { type: 'string' }, tyyppi: { type: 'string' } },
+    syote: (v) => ({
+      ...(v.haku !== undefined ? { haku: v.haku } : {}),
+      ...(v.tyyppi !== undefined ? { tyyppi: v.tyyppi } : {}),
+    }),
   },
   saldot: {
     tyokalu: 'saldot',
+    tiivis: 'Tilien saldot',
     kaytto:
       'penni saldot [--pvm <YYYY-MM-DD>] [--alkupvm <YYYY-MM-DD>] [--tili <numero> ...] [--haku <teksti>]',
     optiot: {
@@ -60,6 +83,7 @@ export const KOMENNOT: Record<string, Komento> = {
   },
   raportti: {
     tyokalu: 'raportti',
+    tiivis: 'Tuloslaskelma, tase ja muut raportit',
     kaytto: 'penni raportti <muoto> --pvm <YYYY-MM-DD> [--alkupvm <YYYY-MM-DD>]',
     optiot: { pvm: { type: 'string' }, alkupvm: { type: 'string' } },
     syote: (v, pos) => ({
@@ -70,6 +94,7 @@ export const KOMENNOT: Record<string, Komento> = {
   },
   tositteet: {
     tyokalu: 'tositteet_haku',
+    tiivis: 'Etsi tositteita',
     kaytto:
       'penni tositteet [--alkaen <pvm>] [--loppuen <pvm>] [--teksti <...>] [--sarja <...>] [--bucket <...>] [--raja <n>]',
     optiot: {
@@ -93,12 +118,14 @@ export const KOMENNOT: Record<string, Komento> = {
   },
   tosite: {
     tyokalu: 'tosite',
+    tiivis: 'Yhden tositteen viennit ja liitteet',
     kaytto: 'penni tosite <id>',
     optiot: {},
     syote: (_v, pos) => ({ id: Number(pos[0]) }),
   },
   viennit: {
     tyokalu: 'viennit_haku',
+    tiivis: 'Kirjatut viennit tileittäin',
     kaytto:
       'penni viennit [--tili <numero>] [--alkaen <pvm>] [--loppuen <pvm>] [--alvprosentti <n>] [--raja <n>]',
     optiot: {
@@ -118,6 +145,7 @@ export const KOMENNOT: Record<string, Komento> = {
   },
   alv: {
     tyokalu: 'alv_tilanne',
+    tiivis: 'Kauden alv-laskelma',
     kaytto: 'penni alv [--alkupvm <YYYY-MM-DD>] [--loppupvm <YYYY-MM-DD>]',
     optiot: { alkupvm: { type: 'string' }, loppupvm: { type: 'string' } },
     syote: (v) => ({
@@ -127,32 +155,39 @@ export const KOMENNOT: Record<string, Komento> = {
   },
   luonnos: {
     tyokalu: 'tosite_luonnos',
+    tiivis: 'Luo luonnos vienteineen (JSON syötteenä)',
     kaytto: 'penni luonnos < luonnos.json',
+    alvKoodit: true,
     optiot: {},
     stdin: true,
     syote: () => ({}),
   },
   muokkaa: {
     tyokalu: 'luonnos_muokkaus',
+    tiivis: 'Korjaa luonnosta (JSON syötteenä)',
     kaytto: 'penni muokkaa <tositeId> < muutokset.json',
+    alvKoodit: true,
     optiot: {},
     stdin: true,
     syote: (_v, pos) => ({ id: Number(pos[0]) }),
   },
   'poista-luonnos': {
     tyokalu: 'luonnos_poisto',
+    tiivis: 'Poista luonnos',
     kaytto: 'penni poista-luonnos <tositeId>',
     optiot: {},
     syote: (_v, pos) => ({ id: Number(pos[0]) }),
   },
   liitteet: {
     tyokalu: 'liitteet',
+    tiivis: 'Tositteen liitteet',
     kaytto: 'penni liitteet <tositeId>',
     optiot: {},
     syote: (_v, pos) => ({ tosite: Number(pos[0]) }),
   },
   'puuttuvat-kuitit': {
     tyokalu: 'puuttuvat_kuitit',
+    tiivis: 'Menot, joilta kuitti puuttuu',
     kaytto: 'penni puuttuvat-kuitit [--alkaen <YYYY-MM-DD>] [--loppuen <YYYY-MM-DD>] [--raja <n>]',
     optiot: {
       alkaen: { type: 'string' },
@@ -167,6 +202,7 @@ export const KOMENNOT: Record<string, Komento> = {
   },
   liite: {
     tyokalu: 'liite_lisays',
+    tiivis: 'Liitä kuitti tositteelle',
     kaytto: 'penni liite <tositeId> <tiedosto.pdf|.jpg|.png|.eml> [--nimi <nimi>]',
     optiot: { nimi: { type: 'string' } },
     syote: async (v, pos) => {
@@ -181,7 +217,19 @@ export const KOMENNOT: Record<string, Komento> = {
   },
   tiliote: {
     tyokalu: 'tiliote',
+    tiivis: 'Täsmäytä tiliote ja kuitit, ja luo riveistä luonnokset',
     kaytto: `penni tiliote ${TILIOTE_ARGUMENTIT}`,
+    alvKoodit: true,
+    lisaohje: [
+      '--tili <numero>       pankkitili, jos se ei ole kirjan oletus (ei kulutili)',
+      '--kuitit <kansio>     kuitit, jotka täsmäytetään riveihin',
+      '--luonnokset          luo luonnokset; ilman tätä mitään ei tallenneta',
+      '--rivit 1,3,7         luonnos vain näistä riveistä',
+      `--rivit '${RIVIT_ESIMERKKI}'`,
+      '                      sama, ja korjaa tili ja alv. Rivi 1: tili ja kotimaan osto 25,5 %.',
+      '                      Rivi 2: vain tili, alv tulee kuitilta. Rivi 5: ei alv:tä.',
+      '--tallenna-tiliote    tallenna myös tiliote luonnokseksi',
+    ],
     optiot: {
       tili: { type: 'string' },
       luonnokset: { type: 'boolean' },

@@ -1,9 +1,13 @@
 import type { KpClient } from '@penni/asiakas';
 import {
+  AlvKoodi,
   type KirjausEhdotus,
   type Kuitti,
   type Kuittilahde,
+  type Kumppani,
+  Luonne,
   type Tili,
+  type TilinLahde,
   type TilioteTiedot,
   type Tilitapahtuma,
   type TositeAsetukset,
@@ -12,21 +16,34 @@ import {
   TositeTyyppi,
   type TyolistaRivi,
   type TyolistaTila,
+  etsiKumppaniNimella,
   lataaKartta,
   lueTasmaysSaannot,
   muodostaTyolista,
+  onko,
+  onkoAlvVelvollinen,
   onkoOmistajanLiike,
   riviTositteeksi,
+  rivinTili,
   siirraPaivia,
   summaTasmaa,
   tasmayksenPankkitili,
+  tilinAlvOletus,
   nimi as tilinNimi,
   tilioteTiedoiksi,
   tiliotteenOtsikko,
   tyolistanTositeAsetukset,
+  veroTyyppi,
 } from '@penni/engine';
-import type { Cents } from '@penni/euro';
+import { type Cents, muotoileEuro, muotoilePvm } from '@penni/euro';
 import { z } from 'zod/v4';
+import {
+  ALV_KOODIT_TEKSTI,
+  type AlvValinta,
+  RIVIT_ESIMERKKI,
+  prosenttina,
+  valinnanAlv,
+} from '../alvValinta.js';
 import { type TyokaluEnv, TyokaluVirhe, maaritaTyokalu, pvmSchema, raha } from '../tyokalu.js';
 import { type TiedostoSyote, liitaTavut, puraTiedosto, tiedostonimiSchema } from './liiteLisays.js';
 
@@ -84,12 +101,22 @@ const kuittitiedostoSchema = z.object({
   lukuvirhe: z.string().optional(),
 });
 
-/** Kirjattavaksi valittu rivi; annetut kentät ohittavat ehdotuksen. */
-export const rivivalintaSchema = z.object({
-  nro: z.number().int().min(1),
-  tili: z.number().int().optional(),
-  alvKoodi: z.number().int().optional(),
-  alvProsentti: z.number().optional(),
+/**
+ * Kirjattavaksi valittu rivi; annetut kentät ohittavat ehdotuksen. Tuntematon kenttä (esim. `alv`)
+ * hylätään, jottei kutsujan ilmoittama alv katoa hiljaa.
+ */
+export const rivivalintaSchema = z.strictObject({
+  nro: z.number().int().min(1).describe('Rivin numero tiliotteella'),
+  tili: z.number().int().optional().describe('Kulu- tai tulotili'),
+  alvKoodi: z
+    .number()
+    .int()
+    .optional()
+    .describe('Tarvitaan vain, kun kyse ei ole tavallisesta kotimaan ostosta tai myynnistä'),
+  alvProsentti: z
+    .number()
+    .optional()
+    .describe('Verokanta, esim. 25.5; 0 = ei alv:tä. Pois jätettynä alv tulee kuitilta'),
   otsikko: z.string().min(1).optional(),
 });
 type Rivivalinta = z.output<typeof rivivalintaSchema>;
@@ -117,13 +144,29 @@ function tiliNimi(chart: readonly Tili[], numero: number): string | null {
   return tili ? tilinNimi(tili) : null;
 }
 
+/** Rivin tila tuloksessa: luonnos erotetaan kirjatusta, koska vain kirjattu on kirjanpidossa. */
+type RivinTila = TyolistaTila | 'luonnosOlemassa';
+
+/** Miten rivin luonnos kirjataan (esikatselussa: kirjattaisiin). Ei summia. */
+interface RivinKirjaus {
+  tili: number;
+  tilinNimi: string | null;
+  /** `oletus` = ehdotusta ei ollut, tilikartan ensimmäinen kulu- tai myyntitili. */
+  tilinLahde: TilinLahde | 'oletus';
+  /** Kulu- tai tuloviennin alv; useita, kun kuitilla on monta kantaa. */
+  alv: AlvValinta[];
+  /** Mistä alv tuli; null = ei alv:tä. */
+  alvLahde: 'valinta' | 'kuitti' | 'ehdotus' | null;
+}
+
 interface RiviTulos {
   nro: number;
   pvm: string;
   nimi: string;
   viite: string | null;
   maara: ReturnType<typeof raha>;
-  tila: TyolistaTila;
+  tila: RivinTila;
+  /** Tosi vain, kun tapahtuma on kirjanpidossa; aiempi luonnos ei ole. */
   kirjattu: boolean;
   kirjattuTunniste: string | null;
   /** Kirjatun tositteen tai aiemman luonnoksen id. */
@@ -142,7 +185,12 @@ interface RiviTulos {
     otsikko: string | null;
     peruste: string;
   } | null;
+  /** Null, kun rivistä ei tehdä luonnosta (jo tehty, tai oma pääoma ilman valintaa). */
+  kirjaus: RivinKirjaus | null;
+  /** Tällä ajolla luodun luonnoksen id. */
   luonnos: number | null;
+  /** Tarkistettavaa ihmiselle tai agentille; ei estä luonnosta. */
+  huomautus: string | null;
   /** Luonnoksen tai kuitin virhe (vain luonnokset); rivikohtainen, ei keskeytä muita rivejä. */
   virhe: string | null;
 }
@@ -160,9 +208,9 @@ function riviTulokseksi(
     nimi: tapahtuma.nimi,
     viite: tapahtuma.viite ?? null,
     maara: raha(tapahtuma.maara),
-    tila: rivi.tila,
-    kirjattu: rivi.tila === 'joKirjattu',
-    kirjattuTunniste: rivi.kirjattuTunniste ?? null,
+    tila: rivi.kirjattuLuonnos ? 'luonnosOlemassa' : rivi.tila,
+    kirjattu: rivi.tila === 'joKirjattu' && !rivi.kirjattuLuonnos,
+    kirjattuTunniste: rivi.kirjattuLuonnos ? null : (rivi.kirjattuTunniste ?? null),
     tosite: rivi.kirjattuTosite ?? null,
     liitteita,
     kuitti: rivi.kuitti
@@ -182,46 +230,146 @@ function riviTulokseksi(
           peruste: ehdotus.peruste,
         }
       : null,
+    kirjaus: null,
     luonnos: null,
+    huomautus: null,
     virhe: null,
   };
 }
 
+interface Kirja {
+  chart: readonly Tili[];
+  asetukset: TositeAsetukset;
+  kumppanit: readonly Kumppani[];
+  alvVelvollinen(pvm: string): boolean;
+}
+
 /**
- * Rivin tosite. Ilman valintaa sama kuin työpöydän täsmäytysnäkymässä. Valinnan tili tai alv
- * ohittaa ehdotuksen ja kuitin alv-erittelyn; vaihdettu tili ilman alv-koodia kirjataan ilman
- * alv:tä, jotta vanhan ehdotuksen alv ei periydy väärälle tilille.
+ * Tarkistettavaa rivin alv:ssä. Kutsujan valinta toteutetaan aina, mutta lain tai rivin suunnan
+ * kanssa ristiriitainen valinta kerrotaan; samoin kuitin alv, jota ei vähennetty.
+ */
+function alvHuomautus(
+  rivi: TyolistaRivi,
+  tilinumero: number,
+  valinta: Rivivalinta | undefined,
+  alv: AlvValinta | undefined,
+  kirja: Kirja,
+): string | null {
+  const tili = kirja.chart.find((t) => t.numero === tilinumero && t.otsikkotaso === 0);
+  const { pvm, maara } = rivi.tapahtuma;
+  const edustus = maara < 0 && tili?.tyyppiKoodi === 'DH';
+  if (alv === undefined) {
+    const kuitilla = rivi.kuitti?.kuitti.alv.some((e) => e.kanta > 0) ?? false;
+    if (!kuitilla) return null;
+    if (!kirja.alvVelvollinen(pvm))
+      return 'Kuitin alv:tä ei vähennetä, koska yritys ei ole alv-velvollinen.';
+    return edustus ? 'Kuitin alv:tä ei vähennetä edustuskulusta.' : null;
+  }
+  if (alv.alvProsentti === 0) return null;
+  if (!kirja.alvVelvollinen(pvm))
+    return 'Yritys ei ole alv-velvollinen tänä päivänä: tarkista, kuuluuko riville alv.';
+  if (edustus && !veroTyyppi(alv.alvKoodi)?.kaanteinen)
+    return 'Edustuskulun alv:tä ei saa vähentää (AVL 114 §): tarkista annettu alv.';
+  if (valinta?.alvKoodi !== undefined || !tili) return null;
+  const oletus = tilinAlvOletus(tili, pvm).alvKoodi;
+  if (veroTyyppi(oletus)?.kaanteinen)
+    return `Alv kirjattiin kotimaan koodilla ${alv.alvKoodi}, mutta tilin tavallinen alv-koodi on ${oletus}: tarkista.`;
+  if (maara > 0 && onko(tili.luonne, Luonne.MENO))
+    return `Alv kirjattiin myynnin koodilla ${AlvKoodi.MYYNNIT_NETTO}, mutta tili on kulutili. Ostohyvitykselle anna alvKoodi ${AlvKoodi.OSTOT_NETTO}.`;
+  if (maara < 0 && onko(tili.luonne, Luonne.TULO))
+    return `Alv kirjattiin oston koodilla ${AlvKoodi.OSTOT_NETTO}, mutta tili on tulotili. Myynnin hyvitykselle anna alvKoodi ${AlvKoodi.MYYNNIT_NETTO}.`;
+  return null;
+}
+
+/** Tapahtuman kumppani kirjan kumppaneista; uutta ei luoda. */
+function rivinKumppani(
+  rivi: TyolistaRivi,
+  otsikko: string | undefined,
+  kumppanit: readonly Kumppani[],
+): number | undefined {
+  // Otsikko ensin, kuten moottori tekee tallentaessaan; kutsujan oma otsikko ei aina nimeä myyjää.
+  for (const nimi of [otsikko, rivi.kuitti?.kuitti.myyja, rivi.tapahtuma.nimi]) {
+    const kumppani = nimi ? etsiKumppaniNimella(nimi, kumppanit) : undefined;
+    if (kumppani) return kumppani.id;
+  }
+  return undefined;
+}
+
+/**
+ * Rivin tosite ja se, miten se kirjataan. Sama sääntö kuin työpöydän täsmäytysnäkymässä: tilin voi
+ * vaihtaa, ja alv tulee silti kuitilta; ilman kuittia alv vähennetään vain, kun tili on historian
+ * ehdottama. Valinnan alv ohittaa kuitin ja ehdotuksen.
  */
 function rivinTosite(
   rivi: TyolistaRivi,
   valinta: Rivivalinta | undefined,
-  chart: readonly Tili[],
-  asetukset: TositeAsetukset,
-): TositeSyote {
-  if (valinta === undefined) return riviTositteeksi(rivi, chart, asetukset);
-  let kirjattava = rivi;
-  if (valinta.tili !== undefined || valinta.alvKoodi !== undefined) {
-    const tili = valinta.tili ?? rivi.tili;
-    if (tili === undefined)
-      throw new TyokaluVirhe('SYOTE', 'Rivillä ei ole ehdotettua tiliä; anna myös tili.');
-    if (tiliNimi(chart, tili) === null)
-      throw new TyokaluVirhe('TILIPUUTTUU', `Tiliä ${tili} ei ole tilikartassa.`);
-    if ((valinta.alvKoodi ?? 0) !== 0 && valinta.alvProsentti === undefined)
-      throw new TyokaluVirhe('SYOTE', 'Anna alvProsentti, kun annat alvKoodin.');
-    const vanha = rivi.ehdotus?.tili === tili ? rivi.ehdotus : undefined;
-    const ehdotus: KirjausEhdotus = {
-      peruste: 'nimi',
-      ...vanha,
-      tili,
-      alvKoodi: valinta.alvKoodi ?? vanha?.alvKoodi ?? 0,
-      alvProsentti:
-        valinta.alvKoodi !== undefined ? (valinta.alvProsentti ?? 0) : (vanha?.alvProsentti ?? 0),
-    };
-    const { kuitti: _kuitti, ...ilmanKuittia } = rivi;
-    kirjattava = { ...ilmanKuittia, tili, ehdotus };
+  kirja: Kirja,
+): { syote: TositeSyote; kirjaus: RivinKirjaus; huomautus: string | null } {
+  const { chart, asetukset } = kirja;
+  const alv = valinta && valinnanAlv(valinta, rivi.tapahtuma.maara);
+  const ehdotettu = rivinTili(rivi, asetukset.menotiliSaannot ?? []);
+  const valittu = valinta?.tili ?? (alv ? ehdotettu?.tili : undefined);
+  if (alv && valittu === undefined)
+    throw new TyokaluVirhe('SYOTE', 'Rivillä ei ole ehdotettua tiliä; anna myös tili.');
+  if (valittu !== undefined && tiliNimi(chart, valittu) === null)
+    throw new TyokaluVirhe('TILIPUUTTUU', `Tiliä ${valittu} ei ole tilikartassa.`);
+
+  let kirjattava: TyolistaRivi = valittu !== undefined ? { ...rivi, tili: valittu } : rivi;
+  if (alv && valittu !== undefined) {
+    const vanha = rivi.ehdotus?.tili === valittu ? rivi.ehdotus : undefined;
+    const ehdotus: KirjausEhdotus = { peruste: 'nimi', ...vanha, tili: valittu, ...alv };
+    const { kuitti: _kuitti, ...ilmanKuittia } = kirjattava;
+    kirjattava = { ...ilmanKuittia, ehdotus };
+  } else if (rivi.kuitti && !kirja.alvVelvollinen(rivi.tapahtuma.pvm)) {
+    const kuitti: Kuitti = { ...rivi.kuitti.kuitti, alv: [], kaanteinenAlv: false };
+    kirjattava = { ...kirjattava, kuitti: { ...rivi.kuitti, kuitti } };
   }
-  const tosite = riviTositteeksi(kirjattava, chart, asetukset);
-  return valinta.otsikko !== undefined ? { ...tosite, otsikko: valinta.otsikko } : tosite;
+
+  const syote = riviTositteeksi(kirjattava, chart, asetukset);
+  if (valinta?.otsikko !== undefined) syote.otsikko = valinta.otsikko;
+  if (syote.kumppani === undefined) {
+    const kumppani = rivinKumppani(rivi, syote.otsikko, kirja.kumppanit);
+    if (kumppani !== undefined) syote.kumppani = kumppani;
+  }
+
+  // Kulu- ja tuloviennit: kaikki paitsi pankki (viimeinen) ja verot (koodi vähintään 100).
+  const perusviennit = syote.viennit.slice(0, -1).filter((v) => v.alvKoodi < 100);
+  const tili = perusviennit[0]?.tili ?? valittu ?? 0;
+  const verot = perusviennit.map(({ alvKoodi, alvProsentti }) => ({ alvKoodi, alvProsentti }));
+  const verollinen = verot.some((v) => v.alvKoodi !== AlvKoodi.EIALV);
+  const vaihdettu = valinta?.tili !== undefined && valinta.tili !== ehdotettu?.tili;
+  return {
+    syote,
+    kirjaus: {
+      tili,
+      tilinNimi: tiliNimi(chart, tili),
+      tilinLahde: vaihdettu ? 'valittu' : (ehdotettu?.lahde ?? 'oletus'),
+      alv: verot,
+      alvLahde: alv ? 'valinta' : !verollinen ? null : rivi.kuitti ? 'kuitti' : 'ehdotus',
+    },
+    huomautus: alvHuomautus(rivi, tili, valinta, alv, kirja),
+  };
+}
+
+/** Aiempi luonnos tehtiin ilman kuittia: nyt liitetyn kuitin alv ei tule siihen itsestään. */
+async function alvJaiPois(
+  client: KpClient,
+  id: number,
+  rivi: TyolistaRivi,
+  kirja: Kirja,
+): Promise<string | null> {
+  const kannat = rivi.kuitti?.kuitti.alv.map((e) => e.kanta).filter((k) => k > 0) ?? [];
+  if (kannat.length === 0 || !kirja.alvVelvollinen(rivi.tapahtuma.pvm)) return null;
+  const luonnos = await client.haeTosite(id);
+  const tyypit = new Map(kirja.chart.map((t) => [t.numero, t.tyyppiKoodi]));
+  if (!luonnos || luonnos.viennit.some((v) => v.alvKoodi !== 0 || tyypit.get(v.tili) === 'DH'))
+    return null;
+  return `Kuitti liitettiin luonnokseen, jolla ei ole alv:tä, mutta kuitilla on (${kannat.map(prosenttina).join(', ')}). Korjaa luonnoksen viennit tai poista luonnos ja aja tiliote uudelleen.`;
+}
+
+/** Miksi kirjanpidon saldo eroaa tiliotteen alkusaldosta, yhtenä virkkeenä. */
+function saldoeronSelitys(pvm: string, tiliotteella: Cents, kirjassa: Cents): string {
+  return `Tiliotteen mukaan tilillä oli ${muotoilePvm(pvm)} ${muotoileEuro(tiliotteella)}, mutta kirjanpidossa ${muotoileEuro(kirjassa)}: kirjanpidosta puuttuu luultavasti tilinavaus (alkusaldot) tai aiempien kuukausien kirjauksia, eikä luonnoksia lasketa saldoon.`;
 }
 
 /**
@@ -273,27 +421,7 @@ const TILIOTTEEN_TYYPIT = ['application/pdf', 'application/xml', 'text/plain', '
  */
 export const tiliote = maaritaTyokalu({
   nimi: 'tiliote',
-  kuvaus:
-    'Täsmäyttää luetun pankin tiliotteen kirjanpitoon. Syötteet: tiliote (kausi, alkusaldo, ' +
-    'loppusaldo ja tapahtumat sentteinä), tili (valinnainen pankkitilin numero; oletus kirjan ' +
-    'täsmäytyksen pankkitili) ja luonnokset (valinnainen; true luo kirjaamattomista riveistä ' +
-    'luonnostositteet). Palauttaa saldotarkistukset (tapahtumien summa = loppusaldo − ' +
-    'alkusaldo; tiliotteen alkusaldo = kirjanpidon pankkisaldo kautta edeltävänä päivänä) ja ' +
-    'jokaisesta tapahtumasta tilan: joKirjattu (sama summa kirjattu pankkitilille ±2 päivää; ' +
-    'kirjattuTunniste kertoo tositteen), kuittiPuuttuu tai omaPaaoma, sekä kirjaushistorian ' +
-    'ehdotuksen (tili, alvKoodi, alvProsentti, otsikko). Luonnokset luodaan kuten työpöydän ' +
-    'täsmäytysnäkymässä: kirjaamattomat rivit omaa pääomaa lukuun ottamatta, ehdotuksen tilillä ' +
-    'ja alv-koodilla. Rivi, jolla ei ole ehdotusta eikä kirjan myyjäsääntöä, saa tässä työkalussa ' +
-    'tilikartan oletustilin (näkymä vaatii siihen tilin valinnan), joten anna sille tili kentässä ' +
-    'rivit; luotujen luonnosten id:t palautetaan riveillä. rivit (valinnainen, vain ' +
-    'luonnosten kanssa) rajaa luonnokset annettuihin riveihin (nro) — myös omaPaaoma-riveihin — ' +
-    'ja korjaa ehdotuksen kentillä tili, alvKoodi, alvProsentti ja otsikko. kuitit (valinnainen) ' +
-    'täsmäytetään riveihin summan, päivän ja myyjän perusteella; luonnosten kanssa kuitti ' +
-    'liitetään uuteen luonnokseen tai jo kirjattuun tositteeseen, jolla ei ole liitettä. ' +
-    'ilmanKuittia luettelee rivit, joilta kuitti puuttuu yhä, ja kuititIlmanTapahtumaa kuitit, ' +
-    'joille ei löytynyt riviä. lukematta (valinnainen) on tiedostot, joista ei saatu kuittia ' +
-    '(nimi, syy); ne tulevat samaan listaan. tallennaTiliote (valinnainen tiedosto, vain luonnosten kanssa) ' +
-    'tallentaa tiliotteen luonnostositteeksi. Aja ensin ilman luonnoksia ja tarkista ehdotukset.',
+  kuvaus: `Täsmäyttää luetun pankin tiliotteen kirjanpitoon. Syötteet: tiliote (kausi, alkusaldo, loppusaldo ja tapahtumat sentteinä), tili (valinnainen pankkitilin numero; oletus kirjan täsmäytyksen pankkitili) ja luonnokset (valinnainen; true luo kirjaamattomista riveistä luonnostositteet). Palauttaa saldotarkistukset (tapahtumien summa = loppusaldo − alkusaldo; tiliotteen alkusaldo = kirjanpidon pankkisaldo kautta edeltävänä päivänä, ja kirjanpito.selitys kertoo erosta) ja jokaisesta tapahtumasta tilan: joKirjattu (sama summa on kirjanpidossa pankkitilillä ±2 päivää; kirjattuTunniste kertoo tositteen), luonnosOlemassa (rivistä on jo luonnos, id kentässä tosite; se EI ole vielä kirjanpidossa), valmis (kuitti täsmää), nimitasmays (kuitin summa ei täsmää), kuittiPuuttuu tai omaPaaoma. ehdotus on kirjaushistorian ehdotus. kirjaus kertoo tilin ja alv:n, joilla luonnos tehdään: tilinLahde "oletus" tarkoittaa, ettei ehdotusta ole ja rivi menisi tilikartan oletustilille. Nämä rivit luettelee ilmanEhdotusta: anna niille tili kentässä rivit. Luonnokset luodaan kirjaamattomista riveistä omaa pääomaa lukuun ottamatta; luotujen id:t palautetaan riveillä kentässä luonnos. rivit (valinnainen, vain luonnosten kanssa) rajaa luonnokset annettuihin riveihin (nro) — myös omaPaaoma-riveihin — ja korjaa ehdotusta kentillä tili, alvProsentti, alvKoodi ja otsikko, esim. ${RIVIT_ESIMERKKI}. ALV: jätä alv pois, kun riville täsmää kuitti — alv tulee kuitilta, vaikka vaihdat tilin; ilman kuittia alv:tä ei vähennetä, ellei historian ehdotus sitä kerro. Pelkkä alvProsentti tarkoittaa kotimaan ostoa (21) tai myyntiä (11), 0 tarkoittaa ei alv:tä. Annettu alv voittaa kuitin. alvKoodi tarvitaan vain muihin tapauksiin, ja verolliset koodit vaativat myös alvProsentin. Koodit: ${ALV_KOODIT_TEKSTI}. Edustuskulusta alv:tä ei vähennetä. Valinta, jota ei voi toteuttaa, tulee rivin virhe-kenttään eikä rivistä tehdä luonnosta; huomautus kertoo tarkistettavasta. kuitit (valinnainen) täsmäytetään riveihin summan, päivän ja myyjän perusteella; luonnosten kanssa kuitti liitetään uuteen luonnokseen tai tositteeseen, jolla ei ole liitettä. ilmanKuittia luettelee niiden rivien numerot (nro, ei lukumäärä), joilta kuitti puuttuu yhä, ja kuititIlmanTapahtumaa kuitit, joille ei löytynyt riviä. lukematta (valinnainen) on tiedostot, joista ei saatu kuittia (nimi, syy); ne tulevat samaan listaan. tallennaTiliote (valinnainen tiedosto, vain luonnosten kanssa) tallentaa tiliotteen luonnostositteeksi. Aja ensin ilman luonnoksia ja tarkista kirjaus-kentät.`,
   kirjoittava: true,
   syote: z.object({
     tiliote: tilioteSchema,
@@ -364,6 +492,14 @@ export const tiliote = maaritaTyokalu({
             saldo: raha(tyolista.kirjanpidonAlkusaldo),
             tasmaa: tyolista.kirjanpidonAlkusaldo === lue.alkusaldo,
             erotus: raha((lue.alkusaldo - tyolista.kirjanpidonAlkusaldo) as Cents),
+            selitys:
+              tyolista.kirjanpidonAlkusaldo === lue.alkusaldo
+                ? null
+                : saldoeronSelitys(
+                    siirraPaivia(lue.kausi.alkaa, -1),
+                    lue.alkusaldo as Cents,
+                    tyolista.kirjanpidonAlkusaldo,
+                  ),
           }
         : null;
 
@@ -379,14 +515,40 @@ export const tiliote = maaritaTyokalu({
         ),
       ),
     );
+    const valinnat = syote.rivit && new Map(syote.rivit.map((v) => [v.nro, v]));
+    const tuntematon = syote.rivit?.find((v) => v.nro > rivit.length);
+    if (tuntematon) throw new TyokaluVirhe('SYOTE', `Tiliotteella ei ole riviä ${tuntematon.nro}.`);
+
+    // Tositteet rakennetaan ennen ensimmäistäkään kirjoitusta: esikatselu näyttää saman tilin ja
+    // alv:n, joilla luonnos tehdään.
+    const kirja: Kirja = {
+      chart,
+      asetukset: tyolistanTositeAsetukset(pankkitili, saannot),
+      kumppanit: await client.haeKumppanit(),
+      alvVelvollinen: (pvm) => onkoAlvVelvollinen(init.asetukset, pvm),
+    };
+    const tositteet = new Map<number, TositeSyote>();
+    for (const [i, rivi] of tyolista.rivit.entries()) {
+      const tulos = rivit[i] as RiviTulos;
+      const valinta = valinnat?.get(tulos.nro);
+      if (tulos.tosite !== null || (!valinta && !rivi.valittu)) continue;
+      const luodaan = !valinnat || valinta !== undefined;
+      try {
+        const { syote: tosite, kirjaus, huomautus } = rivinTosite(rivi, valinta, kirja);
+        tulos.kirjaus = kirjaus;
+        tulos.huomautus = huomautus;
+        if (luodaan) tositteet.set(i, tosite);
+      } catch (virhe) {
+        if (luodaan) tulos.virhe = virhe instanceof Error ? virhe.message : String(virhe);
+      }
+    }
+    const ilmanEhdotusta = rivit
+      .filter((r) => r.kirjaus?.tilinLahde === 'oletus')
+      .map((r) => r.nro);
+
     const luodut: number[] = [];
     let tilioteTosite: { tosite: number; uusi: boolean } | null = null;
     if (syote.luonnokset === true) {
-      const asetukset = tyolistanTositeAsetukset(pankkitili, saannot);
-      const valinnat = syote.rivit && new Map(syote.rivit.map((v) => [v.nro, v]));
-      const tuntematon = syote.rivit?.find((v) => v.nro > rivit.length);
-      if (tuntematon)
-        throw new TyokaluVirhe('SYOTE', `Tiliotteella ei ole riviä ${tuntematon.nro}.`);
       // Syötevirheet ennen ensimmäistäkään kirjoitusta.
       const tiedot = syote.tallennaTiliote
         ? tilioteTiedoiksi(
@@ -425,14 +587,20 @@ export const tiliote = maaritaTyokalu({
         const valinta = valinnat?.get(tulos.nro);
         if (valinnat && !valinta) continue;
         if (tulos.tosite !== null) {
-          if (tulos.liitteita === 0 && tulos.kuitti) await liitaKuitti(tulos, tulos.tosite);
-          else if (valinta) tulos.virhe = `Rivi on jo kirjattu (tosite ${tulos.tosite}).`;
+          if (tulos.liitteita === 0 && tulos.kuitti) {
+            await liitaKuitti(tulos, tulos.tosite);
+            if (tulos.kuittiLiitetty && rivi.kirjattuLuonnos)
+              tulos.huomautus = await alvJaiPois(client, tulos.tosite, rivi, kirja);
+          } else if (valinta)
+            tulos.virhe = rivi.kirjattuLuonnos
+              ? `Rivistä on jo luonnos (tosite ${tulos.tosite}). Muuta sitä tai poista se ensin.`
+              : `Rivi on jo kirjattu (tosite ${tulos.tosite}).`;
           continue;
         }
-        if (!valinta && !rivi.valittu) continue;
+        const syoteTosite = tositteet.get(i);
+        if (!syoteTosite) continue;
         let id: number;
         try {
-          const syoteTosite = rivinTosite(rivi, valinta, chart, asetukset);
           // Agenttirajapinta luo vain luonnoksia, vaikka moottorin muunto muuttuisi.
           id = (await client.luoTosite({ ...syoteTosite, tila: TositeTila.LUONNOS })).id;
         } catch (virhe) {
@@ -448,8 +616,9 @@ export const tiliote = maaritaTyokalu({
         tilioteTosite = await tallennaTiliote(client, tiedot, syote.tallennaTiliote, env);
     }
 
-    const lukumaarat: Record<TyolistaTila, number> = {
+    const lukumaarat: Record<RivinTila, number> = {
       joKirjattu: 0,
+      luonnosOlemassa: 0,
       valmis: 0,
       nimitasmays: 0,
       kuittiPuuttuu: 0,
@@ -465,6 +634,7 @@ export const tiliote = maaritaTyokalu({
       kirjanpito,
       lukumaarat,
       rivit,
+      ilmanEhdotusta,
       // Omistajan siirroilla ei ole kuittia, ei myöskään sen jälkeen kun ne on kirjattu.
       ilmanKuittia: rivit
         .filter(

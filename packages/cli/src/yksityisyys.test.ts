@@ -260,6 +260,21 @@ describe('MCP:n yksityisyyssuoja', () => {
     expect(teksti).not.toMatch(/meik[äa]l/i);
   });
 
+  it('myyjäsäännön palkkatili peittää rivin, vaikka nimi ei kerro palkasta', async () => {
+    await kirjassa((c) =>
+      c.paivitaAsetukset({
+        TasmaysMenotiliSaannot: JSON.stringify([{ hae: 'pilvipalvelu', tili: 5000 }]),
+      }),
+    );
+    const { kutsu } = await kutsuja();
+    const { tulos } = await kutsu('tiliote', { polku: 'helmikuu.pdf' });
+    expect(tulos.rivit[1]).toMatchObject({
+      nimi: '[palkkatiedot piilotettu]',
+      maara: null,
+      kirjaus: { tili: 5000, tilinLahde: 'saanto' },
+    });
+  });
+
   it('sukunimi osuu vain kokonaisena sanana ja vain lähtevään riviin', async () => {
     const rivit = [
       ...TILIOTE.slice(0, 5),

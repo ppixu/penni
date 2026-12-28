@@ -105,6 +105,11 @@ describe('poimiKuittiTekstista', () => {
     expect(tasmaa(t.kuitti).tasmaa).toBe(true);
   });
 
+  it('lukee vuonna 2026 voimaan tulleen 13,5 %:n kannan', () => {
+    const t = poimiKuittiTekstista('Ravintola Oy\nAlv 13,5 %\nYhteensä 22,70 EUR');
+    expect(t.ok && t.kuitti.alv).toEqual([{ kanta: 13.5, netto: 2000, vero: 270, brutto: 2270 }]);
+  });
+
   it('jäsentää monikantaisen alv-erittelyn nimetyistä sarakkeista', () => {
     const teksti = [
       'Firma Oy',
