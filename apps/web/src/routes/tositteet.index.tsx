@@ -534,9 +534,7 @@ function Selaus() {
         {/* Puhelimella näkyvät vain tärkeimmät sarakkeet (meta.puhelimella). Leveä taulukko vierii
             omassa laatikossaan, ei koko sivu. `relative` pitää otsikoiden sr-only-tekstit
             (position: absolute) laatikossa; muuten ne leventäisivät sivua. */}
-        <div
-          className={`relative max-xl:overflow-x-auto ${lahtevat ? 'puhelin:[&>table]:min-w-[640px]' : ''}`}
-        >
+        <div className="relative max-xl:overflow-x-auto">
           {kysely.isError ? (
             <p role="alert">Tositteiden lataaminen epäonnistui. Kokeile uudelleen.</p>
           ) : lataa ? (

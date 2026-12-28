@@ -144,7 +144,7 @@ export function OstolaskuDetalji({ id }: { id: number }) {
           </dl>
         </div>
 
-        <table className="mt-6 w-full border-collapse text-[12.5px]">
+        <table className="mt-6 w-full border-collapse text-[12.5px] puhelin:[&_td]:px-[4px] puhelin:[&_th]:px-[4px]">
           <thead>
             <tr>
               {['Tili', 'Selite', 'Debet', 'Kredit'].map((h, i) => (
@@ -169,10 +169,12 @@ export function OstolaskuDetalji({ id }: { id: number }) {
                   key={i}
                   className="border-t border-[var(--border)]"
                 >
-                  <td className="px-[10px] py-[9px]">
+                  <td className="px-[10px] py-[9px] puhelin:wrap-anywhere">
                     {tili ? `${v.tili} ${nimi(tili)}` : v.tili}
                   </td>
-                  <td className="px-[10px] py-[9px] text-[var(--text-muted)]">{v.selite ?? '—'}</td>
+                  <td className="px-[10px] py-[9px] text-[var(--text-muted)] puhelin:wrap-anywhere">
+                    {v.selite ?? '—'}
+                  </td>
                   <td className="px-[10px] py-[9px] text-right tabular-nums">
                     {v.debet ? muotoileEuro(v.debet) : '—'}
                   </td>

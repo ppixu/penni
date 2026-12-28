@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react';
 
-/** Sarakkeen otsikon ja solujen näkyvyys: `meta.puhelimella: false` piilottaa puhelimella. */
-export const sarakeLuokka = (meta: { puhelimella?: boolean } | undefined): string =>
-  meta?.puhelimella === false ? 'puhelin:hidden' : '';
+/** Sarakkeen otsikon ja solujen luokka: `meta.puhelimella: false` piilottaa puhelimella,
+ *  `meta.puhelinLuokka` sijoittaa solun puhelimen pinottuun riviin. */
+export const sarakeLuokka = (
+  meta: { puhelimella?: boolean; puhelinLuokka?: string } | undefined,
+): string => (meta?.puhelimella === false ? 'puhelin:hidden' : (meta?.puhelinLuokka ?? ''));
 
 /**
  * Taulukon lajiteltava sarakeotsikko: koko otsikko on painike, aktiivinen sarake näyttää

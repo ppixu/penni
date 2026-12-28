@@ -51,10 +51,10 @@ export function LaskuDokumentti({ malli, tositeId }: { malli: LaskuMalli; tosite
   return (
     <article
       aria-label="laskudokumentti"
-      className="mx-auto w-full max-w-[794px] border border-[var(--border)] bg-[var(--surface)] p-10 text-[12.5px] print:max-w-none print:border-0 print:p-0"
+      className="mx-auto w-full max-w-[794px] border border-[var(--border)] bg-[var(--surface)] p-10 text-[12.5px] puhelin:p-4 print:max-w-none print:border-0 print:p-0"
     >
       {/* Ylätunniste: myyjä ylävasen · asiakas ikkunakuoripositiossa · laskumeta oikealla. */}
-      <div className="mb-8 grid grid-cols-[1fr_1fr_230px] gap-6">
+      <div className="mb-8 grid grid-cols-[1fr_1fr_230px] gap-6 puhelin:grid-cols-1 puhelin:gap-4">
         <div>
           {malli.myyja.map((rivi, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: mallin rivit ovat vakaa, read-only lista
@@ -63,7 +63,7 @@ export function LaskuDokumentti({ malli, tositeId }: { malli: LaskuMalli; tosite
             </div>
           ))}
         </div>
-        <div className="pt-6">
+        <div className="pt-6 puhelin:pt-0">
           {malli.ostaja.map((rivi, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: mallin rivit ovat vakaa, read-only lista
             <div key={i} className={i === 0 ? 'font-[650]' : 'whitespace-pre-line'}>
@@ -98,7 +98,7 @@ export function LaskuDokumentti({ malli, tositeId }: { malli: LaskuMalli; tosite
         </p>
       ) : (
         <>
-          <table className="w-full border-collapse">
+          <table className="w-full border-collapse puhelin:[&_td]:px-[3px] puhelin:[&_th]:px-[3px]">
             <thead>
               <tr>
                 {['Selite', 'Määrä', 'À-hinta', 'Alv %', 'Yhteensä'].map((h, i) => (
@@ -117,7 +117,7 @@ export function LaskuDokumentti({ malli, tositeId }: { malli: LaskuMalli; tosite
               {malli.rivit.map((r, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: mallin rivit ovat vakaa, read-only lista
                 <tr key={i} className="border-b border-[var(--border)]">
-                  <td className="px-2 py-[6px]">{r.selite}</td>
+                  <td className="px-2 py-[6px] puhelin:wrap-anywhere">{r.selite}</td>
                   <td className="px-2 py-[6px] text-right tabular-nums">{r.maara}</td>
                   <td className="px-2 py-[6px] text-right tabular-nums">{r.aHinta}</td>
                   <td className="px-2 py-[6px] text-right tabular-nums">{r.alv}</td>
@@ -144,7 +144,7 @@ export function LaskuDokumentti({ malli, tositeId }: { malli: LaskuMalli; tosite
           {/* Maksuosa vain kun malli sisältää sen (maksulasku, eräpäivä, IBAN, positiivinen summa). */}
           {maksu ? (
             <div className="mt-10 border-t border-[var(--border-strong)] pt-4">
-              <div className="grid grid-cols-2 gap-x-10 gap-y-2">
+              <div className="grid grid-cols-2 gap-x-10 gap-y-2 puhelin:grid-cols-1">
                 <div className={RIVI_LUOKKA}>
                   <span className="text-[var(--text-muted)]">Saaja</span>
                   <span>{maksu.saaja}</span>
@@ -172,9 +172,9 @@ export function LaskuDokumentti({ malli, tositeId }: { malli: LaskuMalli; tosite
                   <span className="tabular-nums">{maksu.erapvm}</span>
                 </div>
               </div>
-              <div className="mt-4 flex items-end justify-between gap-6">
+              <div className="mt-4 flex items-end justify-between gap-6 puhelin:flex-col puhelin:items-start">
                 {maksu.virtuaaliviivakoodi !== '' ? (
-                  <div className="text-[11px] tracking-[0.08em] tabular-nums">
+                  <div className="text-[11px] tracking-[0.08em] tabular-nums puhelin:break-all">
                     {maksu.virtuaaliviivakoodi}
                   </div>
                 ) : null}
@@ -192,7 +192,7 @@ export function LaskuDokumentti({ malli, tositeId }: { malli: LaskuMalli; tosite
       ) : null}
 
       {malli.alatunniste.length > 0 ? (
-        <footer className="mt-10 grid grid-flow-col auto-cols-fr gap-6 border-t border-[var(--border)] pt-3 text-[10.5px] text-[var(--text-muted)]">
+        <footer className="mt-10 grid grid-flow-col auto-cols-fr gap-6 puhelin:grid-flow-row puhelin:grid-cols-2 puhelin:gap-4 border-t border-[var(--border)] pt-3 text-[10.5px] text-[var(--text-muted)]">
           {malli.alatunniste.map((sarake) => (
             <div key={sarake.join('|')}>
               {sarake.map((rivi) => (
