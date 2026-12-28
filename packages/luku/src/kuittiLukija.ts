@@ -11,8 +11,8 @@ import type { KuittiLukija } from './tyypit.js';
 export function pdfTekstiLukija(): KuittiLukija {
   return {
     nimi: 'PDF-teksti',
-    async lue(tiedosto: string) {
-      const tavut = new Uint8Array(await readFile(tiedosto));
+    async lue(tiedosto: string, sisalto?: Uint8Array) {
+      const tavut = sisalto ?? new Uint8Array(await readFile(tiedosto));
       const teksti = await pdfTeksti(tavut);
       if (!onkoTekstia(teksti))
         return { ok: false, virhe: 'Tiedostossa ei ole tekstikerrosta (kuva tai skannaus).' };

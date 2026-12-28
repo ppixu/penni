@@ -3,6 +3,7 @@ import type { AvoinEnnakko, StoredTosite } from '@penni/engine';
 import { type Cents, Euro } from '@penni/euro';
 import { describe, expect, it } from 'vitest';
 import {
+  type LaskuTila,
   MYYNTIKOODIT,
   alustaLaskuTila,
   alustaLaskuTilaLuonnoksesta,

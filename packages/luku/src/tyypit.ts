@@ -24,7 +24,11 @@ export class LukuVirhe extends Error {
 export interface KuittiLukija {
   /** Lukijan nimi käyttöliittymään ja lokiin, esim. 'PDF-teksti'. */
   readonly nimi: string;
-  lue(tiedosto: string): Promise<{ ok: true; kuitti: Kuitti } | { ok: false; virhe: string }>;
+  /** `sisalto` annetaan, kun kuitti ei ole oma tiedostonsa levyllä (sähköpostiviestin liite). */
+  lue(
+    tiedosto: string,
+    sisalto?: Uint8Array,
+  ): Promise<{ ok: true; kuitti: Kuitti } | { ok: false; virhe: string }>;
 }
 
 export interface LukemattaJaanyt {
@@ -70,5 +74,6 @@ export interface TasmaysSilta {
    * Puuttuu vanhoista työpöytäversioista.
    */
   tiliotePolku?(tiedosto: File): Promise<string>;
+  /** Myös viestin liite, jonka `lueAineisto` antoi osoitteena `viesti.eml/kuitti.pdf`. */
   lueTiedosto(polku: string): Promise<Uint8Array>;
 }

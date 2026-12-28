@@ -179,7 +179,8 @@ function Aloitus({
             Kuitit <span className="font-normal text-[var(--text-subtle)]">(valinnainen)</span>
           </h3>
           <p className={teksti}>
-            Kansio, jossa kuukauden kuitit ovat. Penni etsii jokaiselle ostolle oman kuitin.
+            Kansio, jossa kuukauden kuitit ja tallennetut sähköpostit (.eml) ovat. Penni etsii
+            jokaiselle ostolle oman kuitin.
           </p>
         </div>
         {kuitit}

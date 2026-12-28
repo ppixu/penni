@@ -354,7 +354,10 @@ penni poista-luonnos 3 --json
 
 ### `liite <tositeId> <tiedosto> [--nimi <nimi>]`
 
-Attach a receipt or invoice file (PDF, JPEG or PNG, at most 10 MB) to a voucher. The type is
+Attach a receipt or invoice file (PDF, JPEG or PNG, at most 10 MB) to a voucher. From a saved
+email (`.eml`) the PDF or image inside it is attached under its own name; if the message has
+several, nothing is attached and the error lists their names (`MONTA_LIITETTA`; none:
+`EI_LIITETTA`). The type is
 taken from the extension (`.pdf`, `.jpg`/`.jpeg`, `.png`) and checked against the file's
 leading bytes; `--nimi` sets the stored file name (default: the file's base name). The file
 is stored with a SHA-256 checksum through the same engine attachment storage the app uses.
@@ -424,12 +427,13 @@ desktop Täsmäytys view**:
   vendor expense-account rule applies. A payment to Verohallinto that equals a booked, still unpaid
   VAT filing (`ALVLASKELMA`) is suggested against that filing's tax liability account
   (`peruste: "alvvelka"`) instead of the prepayment account that history would give.
-- **Receipts** (`--kuitit <kansio>`): the PDF, JPEG and PNG files directly in the folder are matched
+- **Receipts** (`--kuitit <kansio>`): the PDF, JPEG and PNG files directly in the folder, and
+  the PDF and image attachments of saved emails (`.eml`) in it, are matched
   to the rows by amount, date and vendor (`kuitti: {nimi, tasmays}`; `tasmays` is `summa`, or `nimi`
   when only the vendor matched, e.g. a receipt in another currency — check those). Bank statements in
   the same folder are skipped. `ilmanKuittia` lists the row numbers with neither a matching receipt
   nor an attachment; `kuititIlmanTapahtumaa` lists receipts without a row (`syy: "eiTapahtumaa"`)
-  and files that could not be read, such as photos — attach those with `penni liite`.
+  and files that could not be read, such as photos and emails without an attachment — attach those with `penni liite`.
 
 ```bash
 penni tiliote ~/pankki/tiliote-2026-02.pdf --json

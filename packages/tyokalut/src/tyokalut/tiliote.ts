@@ -291,7 +291,8 @@ export const tiliote = maaritaTyokalu({
     'täsmäytetään riveihin summan, päivän ja myyjän perusteella; luonnosten kanssa kuitti ' +
     'liitetään uuteen luonnokseen tai jo kirjattuun tositteeseen, jolla ei ole liitettä. ' +
     'ilmanKuittia luettelee rivit, joilta kuitti puuttuu yhä, ja kuititIlmanTapahtumaa kuitit, ' +
-    'joille ei löytynyt riviä. tallennaTiliote (valinnainen tiedosto, vain luonnosten kanssa) ' +
+    'joille ei löytynyt riviä. lukematta (valinnainen) on tiedostot, joista ei saatu kuittia ' +
+    '(nimi, syy); ne tulevat samaan listaan. tallennaTiliote (valinnainen tiedosto, vain luonnosten kanssa) ' +
     'tallentaa tiliotteen luonnostositteeksi. Aja ensin ilman luonnoksia ja tarkista ehdotukset.',
   kirjoittava: true,
   syote: z.object({
@@ -300,6 +301,7 @@ export const tiliote = maaritaTyokalu({
     luonnokset: z.boolean().optional(),
     rivit: z.array(rivivalintaSchema).min(1).optional(),
     kuitit: z.array(kuittitiedostoSchema).optional(),
+    lukematta: z.array(z.object({ nimi: tiedostonimiSchema, syy: z.string() })).optional(),
     tallennaTiliote: z
       .object({
         nimi: tiedostonimiSchema,
@@ -492,6 +494,14 @@ export const tiliote = maaritaTyokalu({
             valuutta: null,
             syy: k.lukuvirhe ?? 'Kuittia ei voitu lukea.',
           })),
+        ...(syote.lukematta ?? []).map((k) => ({
+          nimi: k.nimi,
+          myyja: null,
+          pvm: null,
+          summaSentit: null,
+          valuutta: null,
+          syy: k.syy,
+        })),
       ],
       luonnokset: syote.luonnokset === true ? luodut : null,
       tilioteTosite,
