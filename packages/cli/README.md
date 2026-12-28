@@ -448,13 +448,19 @@ Output:
   "nimi": "2026-03-puhelin.pdf",
   "tyyppi": "application/pdf",
   "koko": 48213,
-  "sha": "9f2c…"
+  "sha": "9f2c…",
+  "alvTaytetty": [25.5],
+  "huomautus": null
 }
 ```
 
 Rules:
+- If the PDF's text can be read and the voucher is a **draft purchase without VAT**, the VAT is
+  filled in from the receipt, as in the app's Kuitti puuttuu list; `alvTaytetty` lists the rates.
+  Entries stay as they are when the sums differ, the expense is entertainment (type `DH`), the
+  company is not VAT-registered or the voucher is booked. `huomautus` says what to check.
 - Allowed for **drafts** (tila 50) and for **booked** vouchers (tila ≥ 100) whose date and
-  entry dates are not in a locked period. Attaching evidence does not change the books.
+  entry dates are not in a locked period. Attaching evidence never changes a booked voucher.
 - A booked voucher in a locked period (`TilitPaatetty`) is refused with `koodi: PVMLUKITTU`;
   deleted/other states with `LIITE_EI_SALLITTU`; a missing voucher with `EITOSITETTA`.
 - Always adds a new attachment — it never replaces or deletes an existing one.

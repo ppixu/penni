@@ -60,12 +60,24 @@ async function viestinAinoaLiite(polku: string): Promise<Viestiliite> {
   return liite;
 }
 
+/** PDF-kuitista luetut tiedot työkalun syötteeseen; tyhjä, jos tekstiä ei saada. */
+async function luettuKuitti(nimi: string, tyyppi: string, tavut: Uint8Array): Promise<object> {
+  if (tyyppi !== 'application/pdf') return {};
+  try {
+    const tulos = await pdfTekstiLukija().lue(nimi, new Uint8Array(tavut));
+    return tulos.ok ? { kuitti: tulos.kuitti } : {};
+  } catch {
+    return {}; // liite tallennetaan silti
+  }
+}
+
 /** `liite_lisays`-työkalun syöte tiedostosta tai sähköpostiviestin (.eml) ainoasta liitteestä. */
 export async function liiteSyote(tosite: number, polku: string, nimi?: string): Promise<unknown> {
   if (onkoViesti(polku)) {
     const liite = await viestinAinoaLiite(polku);
     const data = Buffer.from(liite.data).toString('base64');
-    return { tosite, nimi: nimi ?? liite.nimi, tyyppi: liite.tyyppi, data };
+    const kuitti = await luettuKuitti(liite.nimi, liite.tyyppi, liite.data);
+    return { tosite, nimi: nimi ?? liite.nimi, tyyppi: liite.tyyppi, data, ...kuitti };
   }
   const tyyppi = LIITETYYPIT[extname(polku).toLowerCase()];
   if (tyyppi === undefined)
@@ -74,7 +86,13 @@ export async function liiteSyote(tosite: number, polku: string, nimi?: string): 
       `Tuntematon liitetyyppi: ${polku}. Sallitut: .pdf, .jpg, .jpeg, .png, .eml.`,
     );
   const tavut = await lueTiedosto(polku);
-  return { tosite, nimi: nimi ?? basename(polku), tyyppi, data: tavut.toString('base64') };
+  return {
+    tosite,
+    nimi: nimi ?? basename(polku),
+    tyyppi,
+    data: tavut.toString('base64'),
+    ...(await luettuKuitti(basename(polku), tyyppi, tavut)),
+  };
 }
 
 async function lueTiliote(tavut: Uint8Array): Promise<Tiliote> {

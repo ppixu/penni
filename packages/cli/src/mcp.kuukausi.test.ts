@@ -126,6 +126,12 @@ it('tekoäly valmistelee kuukauden: tiliote, luonnokset, puuttuva kuitti sähkö
   writeFileSync(join(kansio, 'kuitit', 'juna.pdf'), kuitti(OSTOT[4]));
   const liite = await kutsu('liite_lisays', { tosite: tositteet[0].id, polku: 'kuitit/juna.pdf' });
   expect(liite.id).toBeGreaterThan(0);
+  expect(liite).toMatchObject({ alvTaytetty: [25.5], huomautus: null });
+  expect(await vero(tositteet[0].id)).toEqual([
+    [3737, 21],
+    [953, 221],
+    [0, 0],
+  ]);
   expect((await kutsu('puuttuvat_kuitit', kausi)).tositteet).toEqual([]);
 
   // Kaikki ovat yhä luonnoksia: kirjaus jää käyttäjälle.

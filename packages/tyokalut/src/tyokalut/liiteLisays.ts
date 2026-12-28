@@ -1,7 +1,8 @@
 import type { KpClient } from '@penni/asiakas';
 import { base64ToBytes } from '@penni/contract';
-import type { LiiteMeta } from '@penni/engine';
+import type { Kuitti, LiiteMeta } from '@penni/engine';
 import { z } from 'zod/v4';
+import { kuittiSchema, taydennaLuonnoksenAlv } from '../kuitinAlv.js';
 import { type TyokaluEnv, TyokaluVirhe, maaritaTyokalu } from '../tyokalu.js';
 
 /** Sama yläraja kuin sovelluksen liitelatauksessa (LiitteidenLataus: 10 Mt). */
@@ -95,19 +96,27 @@ export const liiteLisays = maaritaTyokalu({
     'Syötteet: tosite (tositteen id), nimi (tiedostonimi), tyyppi (application/pdf, ' +
     'image/jpeg tai image/png; tarkistetaan tiedoston sisällöstä) ja data (tiedoston sisältö ' +
     'base64-merkkijonona). Sallittu luonnokselle ja kirjatulle tositteelle, jonka päivä ei ole ' +
-    'lukitulla kaudella (lukittu kausi: PVMLUKITTU). Liite ei muuta kirjanpitoa; lisäys ' +
-    'kirjataan tositteen lokiin. Palauttaa liitteen id:n, nimen, tyypin, koon ja sha256-' +
-    'tarkisteen.',
+    'lukitulla kaudella (lukittu kausi: PVMLUKITTU). Lisäys kirjataan tositteen lokiin. ' +
+    'Kun kuitin tiedot on luettu (kuitti) ja luonnoksella ei ole alv:tä, alv täytetään kuitista: ' +
+    'alvTaytetty kertoo verokannat. Kirjatun tositteen viennit eivät muutu. huomautus kertoo ' +
+    'tarkistettavasta, esim. jos kuitin summa ei ole sama kuin tositteen: kerro se käyttäjälle. ' +
+    'Palauttaa myös liitteen id:n, nimen, tyypin, koon ja sha256-tarkisteen.',
   kirjoittava: true,
   syote: z.object({
     tosite: z.number().int(),
     nimi: tiedostonimiSchema,
     tyyppi: z.enum(['application/pdf', 'image/jpeg', 'image/png']),
     data: z.string().min(1),
+    kuitti: kuittiSchema.optional().describe('Tiedostosta luetut tiedot, rahat sentteinä'),
   }),
   async suorita(client, syote, env) {
     const tavut = puraTiedosto(syote);
     const { meta, sha } = await liitaTavut(client, syote.tosite, syote, tavut, env);
+    const alv = await taydennaLuonnoksenAlv(
+      client,
+      syote.tosite,
+      syote.kuitti as Kuitti | undefined,
+    );
     return {
       id: meta.id,
       tosite: meta.tosite,
@@ -115,6 +124,8 @@ export const liiteLisays = maaritaTyokalu({
       tyyppi: meta.tyyppi,
       koko: tavut.length,
       sha,
+      alvTaytetty: alv.taytetty,
+      huomautus: alv.huomautus,
     };
   },
 });

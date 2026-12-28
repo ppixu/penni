@@ -44,6 +44,7 @@ import {
   prosenttina,
   valinnanAlv,
 } from '../alvValinta.js';
+import { kuittiSchema, taydennaLuonnoksenAlv } from '../kuitinAlv.js';
 import { type TyokaluEnv, TyokaluVirhe, maaritaTyokalu, pvmSchema, raha } from '../tyokalu.js';
 import { type TiedostoSyote, liitaTavut, puraTiedosto, tiedostonimiSchema } from './liiteLisays.js';
 
@@ -68,28 +69,6 @@ const tilioteSchema = z.object({
   loppusaldo: sentit.optional(),
   iban: z.string().optional(),
   tapahtumat: z.array(tilitapahtumaSchema),
-});
-
-/** Luettu kuitti (`@penni/luku` pdfTekstiLukija -> engine Kuitti), rahat sentteinä. */
-const kuittiSchema = z.object({
-  myyja: z.string().optional(),
-  ytunnus: z.string().optional(),
-  pvm: pvmSchema.optional(),
-  erapvm: pvmSchema.optional(),
-  valuutta: z.string(),
-  bruttoSumma: sentit.optional(),
-  veloitettuEur: sentit.optional(),
-  alv: z.array(
-    z.object({
-      kanta: z.number(),
-      netto: sentit.optional(),
-      vero: sentit.optional(),
-      brutto: sentit.optional(),
-    }),
-  ),
-  kaanteinenAlv: z.boolean().optional(),
-  alue: z.enum(['EU', 'MUU']).optional(),
-  luottamus: z.number().optional(),
 });
 
 /** Kuittitiedosto: sisältö ja siitä luetut tiedot, tai `lukuvirhe`, jos tekstiä ei saatu. */
@@ -351,22 +330,6 @@ function rivinTosite(
   };
 }
 
-/** Aiempi luonnos tehtiin ilman kuittia: nyt liitetyn kuitin alv ei tule siihen itsestään. */
-async function alvJaiPois(
-  client: KpClient,
-  id: number,
-  rivi: TyolistaRivi,
-  kirja: Kirja,
-): Promise<string | null> {
-  const kannat = rivi.kuitti?.kuitti.alv.map((e) => e.kanta).filter((k) => k > 0) ?? [];
-  if (kannat.length === 0 || !kirja.alvVelvollinen(rivi.tapahtuma.pvm)) return null;
-  const luonnos = await client.haeTosite(id);
-  const tyypit = new Map(kirja.chart.map((t) => [t.numero, t.tyyppiKoodi]));
-  if (!luonnos || luonnos.viennit.some((v) => v.alvKoodi !== 0 || tyypit.get(v.tili) === 'DH'))
-    return null;
-  return `Kuitti liitettiin luonnokseen, jolla ei ole alv:tä, mutta kuitilla on (${kannat.map(prosenttina).join(', ')}). Korjaa luonnoksen viennit tai poista luonnos ja aja tiliote uudelleen.`;
-}
-
 /** Miksi kirjanpidon saldo eroaa tiliotteen alkusaldosta, yhtenä virkkeenä. */
 function saldoeronSelitys(pvm: string, tiliotteella: Cents, kirjassa: Cents): string {
   return `Tiliotteen mukaan tilillä oli ${muotoilePvm(pvm)} ${muotoileEuro(tiliotteella)}, mutta kirjanpidossa ${muotoileEuro(kirjassa)}: kirjanpidosta puuttuu luultavasti tilinavaus (alkusaldot) tai aiempien kuukausien kirjauksia, eikä luonnoksia lasketa saldoon.`;
@@ -590,7 +553,9 @@ export const tiliote = maaritaTyokalu({
           if (tulos.liitteita === 0 && tulos.kuitti) {
             await liitaKuitti(tulos, tulos.tosite);
             if (tulos.kuittiLiitetty && rivi.kirjattuLuonnos)
-              tulos.huomautus = await alvJaiPois(client, tulos.tosite, rivi, kirja);
+              tulos.huomautus = (
+                await taydennaLuonnoksenAlv(client, tulos.tosite, rivi.kuitti?.kuitti)
+              ).huomautus;
           } else if (valinta)
             tulos.virhe = rivi.kirjattuLuonnos
               ? `Rivistä on jo luonnos (tosite ${tulos.tosite}). Muuta sitä tai poista se ensin.`

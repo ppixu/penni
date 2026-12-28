@@ -1,8 +1,9 @@
 import { InProcessClient } from '@penni/asiakas';
-import { TositeTila } from '@penni/engine';
+import { TositeTila, TositeTyyppi } from '@penni/engine';
 import { createMemoryStorage } from '@penni/storage-memory';
 import { describe, expect, it } from 'vitest';
-import { env } from '../testi/kirja.js';
+import { c, env } from '../testi/kirja.js';
+import { liiteLisays } from './liiteLisays.js';
 import { tiliote } from './tiliote.js';
 
 /** Uusi kirja ilman historiaa: ehdotuksia ei ole, joten kaikki riippuu kuitista ja valinnasta. */
@@ -187,12 +188,14 @@ describe('tiliote: rivin alv', () => {
     expect((await luonnos(1))?.[0]).toEqual([4000, 10000, 21, 25.5]);
   });
 
-  it('kertoo, kun myöhemmin liitetyn kuitin alv puuttuu luonnokselta', async () => {
+  it('täyttää luonnoksen alv:n myöhemmin liitetystä kuitista', async () => {
     const client = uusiKirja();
     await aja(client, [{ nro: 1, tili: 7300 }], []);
     const { tulos } = await aja(client, [{ nro: 1 }]);
     expect(tulos.rivit[0]).toMatchObject({ tila: 'luonnosOlemassa', kuittiLiitetty: true });
-    expect(tulos.rivit[0].huomautus).toContain('25,5 %');
+    expect(tulos.rivit[0].huomautus).toBeNull();
+    const luonnos = await client.haeTosite(tulos.rivit[0].tosite);
+    expect(luonnos?.viennit.map((v) => v.alvKoodi)).toEqual([21, 221, 0]);
     const { tulos: taas } = await aja(client, [{ nro: 1 }]);
     expect(taas.rivit[0].virhe).toContain('on jo luonnos');
   });
@@ -209,5 +212,63 @@ describe('tiliote: rivin alv', () => {
     expect(await kumppani(1)).toBe(pilvi.id);
     expect(await kumppani(2)).toBeUndefined();
     expect(await client.haeKumppanit()).toHaveLength(1);
+  });
+});
+
+describe('liite_lisays: kuitin alv', () => {
+  /** Tosite 125,50 € ja siihen liitetty kuitti; palauttaa tuloksen ja vientien alv-koodit. */
+  async function liita(o: {
+    tili?: number;
+    tulo?: boolean;
+    tila?: number;
+    kuitti?: object;
+    asetukset?: Record<string, string>;
+  }) {
+    const client = uusiKirja(o.asetukset);
+    const pvm = '2026-10-03';
+    const vienti = (tili: number, debet: number, kredit: number) => ({
+      tili,
+      debet: c(debet),
+      kredit: c(kredit),
+      pvm,
+      alvKoodi: 0,
+      alvProsentti: 0,
+    });
+    const { id } = await client.luoTosite({
+      pvm,
+      tyyppi: o.tulo ? TositeTyyppi.TULO : TositeTyyppi.MENO,
+      sarja: '',
+      otsikko: 'Pilvikone Oy',
+      tila: o.tila ?? TositeTila.LUONNOS,
+      viennit: o.tulo
+        ? [vienti(3000, 0, 12550), vienti(1900, 12550, 0)]
+        : [vienti(o.tili ?? 7300, 12550, 0), vienti(1900, 0, 12550)],
+    });
+    const { nimi, tyyppi, data, kuitti } = KUITTI;
+    const syote = { tosite: id, nimi, tyyppi, data, kuitti: { ...kuitti, ...o.kuitti } };
+    // biome-ignore lint/suspicious/noExplicitAny: työkalun tulos on tyypittämätön
+    const tulos = (await liiteLisays.suorita(client, syote, env)) as any;
+    expect(await client.haeLiitteet(id)).toHaveLength(1);
+    return { tulos, koodit: (await client.haeTosite(id))?.viennit.map((v) => v.alvKoodi) };
+  }
+
+  it('täyttää kuitittoman luonnoksen alv:n', async () => {
+    const { tulos, koodit } = await liita({});
+    expect(tulos).toMatchObject({ alvTaytetty: [25.5], huomautus: null });
+    expect(koodit).toEqual([21, 221, 0]);
+  });
+
+  it.each([
+    ['kirjattu tosite', { tila: 100 }, 'ei muutettu'],
+    ['eri summa', { kuitti: { bruttoSumma: 9900 } }, 'varmista, että kuitti on oikea'],
+    ['edustus', { tili: 7530 }, 'Edustuskulun'],
+    ['myynti', { tulo: true }, null],
+    ['ei alv-velvollinen', { asetukset: { AlvVelvollinen: 'false' } }, null],
+  ])('ei muuta vientejä: %s', async (_nimi, o, huomautus) => {
+    const { tulos, koodit } = await liita(o);
+    expect(koodit).toEqual([0, 0]);
+    expect(tulos.alvTaytetty).toEqual([]);
+    if (huomautus) expect(tulos.huomautus).toContain(huomautus);
+    else expect(tulos.huomautus).toBeNull();
   });
 });
