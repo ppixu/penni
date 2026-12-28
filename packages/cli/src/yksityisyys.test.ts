@@ -183,20 +183,50 @@ describe('MCP:n yksityisyyssuoja', () => {
     expect((await kutsu('tositteet_haku', { teksti: 'helmikuu' })).tulos.lukumaara).toBe(0);
   });
 
+  it('maksu työntekijälle on piilossa tilistä riippumatta: otsikko, viite tai liite riittää', async () => {
+    const maksu = (tieto: { otsikko: string; viite?: string }) =>
+      kirjassa((c) =>
+        c.luoTosite({
+          pvm: PVM,
+          tyyppi: TositeTyyppi.MENO,
+          tila: 50,
+          sarja: '',
+          viennit: [vienti(4010, 98765), vienti(1930, -98765)],
+          ...tieto,
+        }),
+      );
+    const viitteella = await maksu({ otsikko: 'Maksu', viite: 'Helmikuun palkka' });
+    const liitteella = await maksu({ otsikko: 'Maksu' });
+    await kirjassa((c) =>
+      c.lisaaLiite({
+        tosite: liitteella.id,
+        nimi: 'tilinauha-02.pdf',
+        tyyppi: 'application/pdf',
+        luotu: '2026-02-10T00:00:00.000Z',
+        data: new Uint8Array([1]),
+      }),
+    );
+    const { kutsu } = await kutsuja();
+    for (const tosite of [id.kulut, viitteella.id, liitteella.id]) {
+      expect((await kutsu('tosite', { id: tosite })).tulos.otsikko).toBe(
+        '[palkkatiedot piilotettu]',
+      );
+      const { tulos } = await kutsu('luonnos_muokkaus', { id: tosite, pvm: PVM });
+      expect(tulos.koodi).toBe('YKSITYISYYS');
+    }
+    for (const [nimi, syote] of [
+      ['tositteet_haku', { bucket: 'luonnos' }],
+      ['puuttuvat_kuitit', { alkaen: PVM, loppuen: PVM }],
+      ['viennit_haku', { tili: 1930 }],
+    ] as const)
+      expect((await kutsu(nimi, syote)).teksti, nimi).not.toMatch(/98765|987,65/);
+  });
+
   it('muut tositteet näkyvät summineen, eikä turhaa huomautusta tule', async () => {
     const { kutsu } = await kutsuja();
-    const kulut = (await kutsu('tosite', { id: id.kulut })).tulos;
-    expect(kulut.otsikko).toBe('Kulukorvaus [nimi piilotettu]');
-    expect(kulut.viennit[0]).toMatchObject({
-      selite: '[nimi piilotettu]',
-      debet: { sentit: 4200 },
-    });
     const yritys = (await kutsu('tosite', { id: id.yritys })).tulos;
     expect(yritys).toMatchObject({ otsikko: 'Lasku Asiakas Oy', kumppani: { nimi: 'Asiakas Oy' } });
     expect(yritys.piilotettu).toBeUndefined();
-    const puuttuvat = (await kutsu('puuttuvat_kuitit', { alkaen: PVM, loppuen: PVM })).tulos;
-    const kulurivi = puuttuvat.tositteet.find((t: { id: number }) => t.id === id.kulut);
-    expect(kulurivi.haku.sanat).toEqual(['Kulukorvaus']);
   });
 
   it('tiliotteen palkkarivi peitetään, muut rivit näkyvät', async () => {
@@ -312,7 +342,7 @@ describe('MCP:n yksityisyyssuoja', () => {
     const { kutsu } = await kutsuja();
     const { tulos } = await kutsu('tiliote', { polku: 'rivi.pdf', luonnokset: true });
     const luonnos = tulos.rivit[0].luonnos;
-    expect((await kirjassa((c) => c.haeTosite(luonnos)))?.otsikko).toMatch(/MEIKÄLÄINEN/);
+    expect((await kirjassa((c) => c.haeTosite(luonnos)))?.otsikko).toMatch(/Meikäläinen/);
     for (const [nimi, syote] of [
       ['tosite', { id: luonnos }],
       ['tositteet_haku', { bucket: 'luonnos' }],
@@ -337,18 +367,13 @@ describe('MCP:n yksityisyyssuoja', () => {
     const { kutsu } = await kutsuja();
     const merkki = await kutsu('luonnos_muokkaus', {
       id: id.kulut,
-      otsikko: 'Kulukorvaus [nimi piilotettu]',
+      otsikko: '[palkkatiedot piilotettu]',
     });
     expect(merkki.tulos.koodi).toBe('YKSITYISYYS');
     for (const nimi of ['luonnos_muokkaus', 'luonnos_poisto']) {
       const { tulos } = await kutsu(nimi, { id: id.kasinPalkka, pvm: PVM });
       expect(tulos.koodi).toBe('YKSITYISYYS');
     }
-    // Muu muutos säilyttää oikean otsikon kirjassa.
-    const { tulos } = await kutsu('luonnos_muokkaus', { id: id.kulut, pvm: '2026-02-11' });
-    expect(tulos.otsikko).toBe('Kulukorvaus [nimi piilotettu]');
-    const t = await kirjassa((c) => c.haeTosite(id.kulut as number));
-    expect(t).toMatchObject({ pvm: '2026-02-11', otsikko: 'Kulukorvaus Matti Meikäläinen' });
   });
 
   it('--palkat näyttää kaiken', async () => {

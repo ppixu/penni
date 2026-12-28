@@ -2,6 +2,7 @@ import type { Tili } from '../accounts/tili.js';
 import type { Kuitti } from '../kuitti/kuitti.js';
 import type { TositeSyote } from '../resources/tositeResource.js';
 import { type TositeAsetukset, luoTositeMatchista, luoTositeValinnasta } from './kuittiTosite.js';
+import { luettavaNimi } from './luettavaNimi.js';
 import type { TyolistaRivi } from './tyolista.js';
 
 /**
@@ -45,7 +46,7 @@ export function riviTositteeksi(
             : { ...asetukset, menotili: rivi.tili, myyntitili: rivi.tili, menotiliSaannot: [] },
         );
   if (rivi.kuitti === undefined && tosite.otsikko === undefined)
-    tosite.otsikko = rivi.tapahtuma.nimi;
+    tosite.otsikko = luettavaNimi(rivi.tapahtuma.nimi);
   if (ehdotus?.otsikko) tosite.otsikko = ehdotus.otsikko;
   if (ehdotus?.kumppani !== undefined) tosite.kumppani = ehdotus.kumppani;
   if (ehdotus?.kohdennus !== undefined)

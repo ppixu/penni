@@ -267,6 +267,9 @@ const KULUT: [IsoDate, string, ToimittajaAvain, number, number, string, [string,
   ['2026-10-08', '13:37', 'datakauppa', 7330, 25.5, 'Verkkokamera ja mikrofoni', [['Verkkokamera 4K', '179,00'], ['Mikrofoni', '100,00']]],
 ];
 
+/** Tältä päivältä kuitti on hukassa: Tarkistettavat näyttää, miten se etsitään sähköpostista. */
+const KUITITON_OSTO: IsoDate = '2026-10-08';
+
 /** Kuittilaatikon luonnokset (luettu valmiiksi, odottavat kirjausta). */
 // biome-ignore format: taulukko luetaan riveittäin
 const LUONNOKSET: [IsoDate, string, ToimittajaAvain, number, number, string, [string, string][]][] = [
@@ -649,11 +652,12 @@ export async function rakennaDemokirja(client: KpClient): Promise<DemoAineisto> 
         ...(kumppani !== undefined ? { kumppani } : {}),
         viennit: menonViennit(pvm, tili, vahennettava(tili, alv), brutto, otsikko),
       });
-      await liita(
-        t.id,
-        `kuitti-${toimittaja}-${pvm}.pdf`,
-        kuitinRivit({ myyja, pvm, klo, tuotteet: rivit, alv }),
-      );
+      if (pvm !== KUITITON_OSTO)
+        await liita(
+          t.id,
+          `kuitti-${toimittaja}-${pvm}.pdf`,
+          kuitinRivit({ myyja, pvm, klo, tuotteet: rivit, alv }),
+        );
       pankki.push({ pvm, nimi: myyja.nimi, maara: -brutto as Cents });
     });
   }

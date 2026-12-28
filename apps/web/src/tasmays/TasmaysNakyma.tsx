@@ -294,11 +294,15 @@ export function TasmaysNakyma(): React.ReactElement {
 /** Rivin kirjaustili ja sen lähde; ilman todellista ehdotusta pyyntö valita tili. */
 function RivinTili({ rivi, chart }: { rivi: NaytettavaRivi; chart: readonly Tili[] }) {
   if (rivi.tili === undefined)
-    return <span className="w-[230px] shrink-0 text-[var(--warning)]">Valitse tili</span>;
+    return (
+      <span className="w-[230px] shrink-0 text-[var(--warning)] puhelin:order-4 puhelin:w-auto">
+        Valitse tili
+      </span>
+    );
   const tili = chart.find((t) => t.numero === rivi.tili);
   const teksti = tili ? `${tili.numero} ${tilinNimi(tili)}` : String(rivi.tili);
   return (
-    <span className="flex w-[230px] shrink-0 items-baseline gap-2">
+    <span className="flex w-[230px] shrink-0 items-baseline gap-2 puhelin:order-4 puhelin:w-auto puhelin:min-w-0 puhelin:max-w-[calc(100%-90px)]">
       <span className="truncate" title={teksti}>
         {teksti}
       </span>
@@ -965,17 +969,19 @@ function TasmaysSisalto(): React.ReactElement {
                             <button
                               type="button"
                               onClick={() => setValittuAvain(rivi.avain)}
-                              className="flex flex-1 items-center gap-3 text-left hover:bg-[var(--bg-subtle)]"
+                              className="flex min-w-0 flex-1 items-center gap-3 text-left hover:bg-[var(--bg-subtle)] puhelin:flex-wrap puhelin:gap-y-[2px]"
                             >
-                              <span className="w-[78px] tabular-nums text-[var(--text-subtle)]">
+                              <span className="w-[78px] shrink-0 tabular-nums text-[var(--text-subtle)] puhelin:order-3">
                                 {muotoilePvm(rivi.tapahtuma.pvm)}
                               </span>
-                              <span className="flex-1 truncate">{rivi.tapahtuma.nimi}</span>
+                              <span className="flex-1 truncate puhelin:min-w-[60%]">
+                                {rivi.tapahtuma.nimi}
+                              </span>
                               {!tehty &&
                                 (rivi.tila !== 'joKirjattu' || rivi.tili !== undefined) && (
                                   <RivinTili rivi={rivi} chart={chart} />
                                 )}
-                              <span className="tabular-nums">
+                              <span className="tabular-nums puhelin:order-2">
                                 {muotoileEuro(rivi.tapahtuma.maara)}
                               </span>
                             </button>
@@ -1057,13 +1063,7 @@ function TasmaysSisalto(): React.ReactElement {
             <output className="mr-auto text-[12.5px] text-[var(--positive)]">
               {luotuja === 1
                 ? '1 luonnos luotu. Se näkyy raporteissa vasta kirjattuna.'
-                : `${luotuja} luonnosta luotu. Ne näkyvät raporteissa vasta kirjattuina.`}{' '}
-              <Link
-                to="/tarkistettavat"
-                className="font-medium text-[var(--accent)] hover:underline"
-              >
-                Näytä luonnokset
-              </Link>
+                : `${luotuja} luonnosta luotu. Ne näkyvät raporteissa vasta kirjattuina.`}
             </output>
           )}
           {ilmanTilia > 0 && !sarakejako && (
@@ -1071,14 +1071,21 @@ function TasmaysSisalto(): React.ReactElement {
               Tili puuttuu {ilmanTilia} riviltä
             </span>
           )}
-          <Button
-            type="button"
-            // Avoin sarakejako piilottaa työlistan: piilossa olevista riveistä ei tehdä luonnoksia.
-            disabled={kaynnissa || valitutMaara === 0 || sarakejako !== null}
-            onClick={() => void luoLuonnokset()}
-          >
-            Luo luonnokset ({valitutMaara})
-          </Button>
+          {luotuja !== null && luotuja > 0 && valitutMaara === 0 ? (
+            // Tämä sivu on valmis: seuraava askel on tarkistus.
+            <Button asChild>
+              <Link to="/tarkistettavat">Tarkista ja kirjaa</Link>
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              // Avoin sarakejako piilottaa työlistan: piilossa olevista riveistä ei tehdä luonnoksia.
+              disabled={kaynnissa || valitutMaara === 0 || sarakejako !== null}
+              onClick={() => void luoLuonnokset()}
+            >
+              Luo luonnokset ({valitutMaara})
+            </Button>
+          )}
         </div>
       </section>
     </>

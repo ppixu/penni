@@ -224,7 +224,7 @@ describe('TasmaysNakyma', () => {
     expect(
       screen.getByText(/1 luonnos luotu\. Se näkyy raporteissa vasta kirjattuna\./),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: 'Näytä luonnokset' }));
+    await user.click(screen.getByRole('link', { name: 'Tarkista ja kirjaa' }));
     expect(router.state.location.pathname).toBe('/tarkistettavat');
   });
 
@@ -320,7 +320,8 @@ describe('TasmaysNakyma', () => {
     // seuraava klikkaus ei voi luoda samaa tositetta uudelleen. Ryhmä avautuu, jotta liitteen
     // virhe näkyy.
     expect(await within(tyolista).findByText('Luonnos tehty (1)')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Luo luonnokset (0)' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /^Luo luonnokset/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Tarkista ja kirjaa' })).toBeInTheDocument();
     expect(
       within(tyolista).getByText(/Luonnos luotiin, mutta liite jäi tallentamatta/),
     ).toBeInTheDocument();

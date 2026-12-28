@@ -16,7 +16,7 @@ export function TopBar({
   const valikko = useValikko();
   return (
     <header className="print:hidden flex items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--border)] px-[22px] py-[15px] puhelin:flex-wrap puhelin:py-[10px]">
-      <div className="flex items-center gap-2 puhelin:min-w-0">
+      <div className="flex items-center gap-2 puhelin:min-w-0 puhelin:flex-1 puhelin:basis-[150px]">
         {valikko && (
           <button
             ref={valikko.nappi}
@@ -30,12 +30,14 @@ export function TopBar({
             <Menu className="h-5 w-5" aria-hidden />
           </button>
         )}
-        <div>
+        <div className="puhelin:min-w-0">
           <div className="text-[16px] font-[650] tracking-[-0.3px] text-[var(--text)]">
             {otsikko}
           </div>
           {alaotsikko ? (
-            <div className="mt-[2px] text-[11.5px] text-[var(--text-subtle)]">{alaotsikko}</div>
+            <div className="mt-[2px] text-[11.5px] text-[var(--text-subtle)] puhelin:truncate">
+              {alaotsikko}
+            </div>
           ) : null}
         </div>
       </div>

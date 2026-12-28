@@ -280,7 +280,7 @@ export function TekoalySivu() {
                 selite={
                   palkat
                     ? 'Tekoäly näkee myös yksittäiset palkat sekä työntekijöiden ja yksityisasiakkaiden nimet.'
-                    : 'Yksittäiset palkkatositteet, tiliotteen palkkarivit, työntekijöiden nimet ja yksityisasiakkaiden nimet (ei Y-tunnusta eikä yritysmuotoa) piilotetaan. Penni tunnistaa ne nimistä ja tileistä, joten jotain voi jäädä näkyviin. Palkkojen yhteissummat näkyvät silti raporteissa ja saldoissa: jos työntekijöitä on yksi, summa on hänen palkkansa.'
+                    : 'Nyt yksittäiset palkat sekä työntekijöiden ja yksityisasiakkaiden nimet piilotetaan. Penni tunnistaa ne nimistä ja tileistä, joten jotain voi jäädä näkyviin. Palkkojen yhteissummat näkyvät aina: jos työntekijöitä on yksi, summa on hänen palkkansa.'
                 }
                 arvo={palkat}
                 onMuutos={setPalkat}

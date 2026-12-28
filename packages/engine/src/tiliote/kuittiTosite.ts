@@ -9,6 +9,7 @@ import type { Kuitti, KuittiAlvEra } from '../kuitti/kuitti.js';
 import { ResourceError } from '../resources/storage.js';
 import { TositeTila, TositeTyyppi } from '../vouchers/enums.js';
 import type { IsoDate, Tosite, TositeVienti } from '../vouchers/types.js';
+import { luettavaNimi } from './luettavaNimi.js';
 import { normalisoiNimi } from './nimi.js';
 import type { Tilitapahtuma } from './poimiTiliote.js';
 
@@ -244,7 +245,7 @@ export function luoTositeMatchista(
         : [verollinenRivi(gross, erat[0]?.kanta ?? 0)];
 
   const tosite = pankillaTasapainotettu(tapahtuma, generoiVeroviennit(rivit, chart), pankki);
-  if (kuitti.myyja) tosite.otsikko = kuitti.myyja;
+  if (kuitti.myyja) tosite.otsikko = luettavaNimi(kuitti.myyja);
   if (tapahtuma.viite) tosite.viite = tapahtuma.viite;
   return tosite;
 }

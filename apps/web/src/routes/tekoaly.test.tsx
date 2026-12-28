@@ -43,7 +43,7 @@ describe('Tekoäly-sivu', () => {
     expect(
       await within(sivu).findByLabelText('Näytä palkat ja yksityishenkilöt'),
     ).not.toBeChecked();
-    expect(sivu).toHaveTextContent('Palkkojen yhteissummat näkyvät silti raporteissa ja saldoissa');
+    expect(sivu).toHaveTextContent('Palkkojen yhteissummat näkyvät aina');
     expect(sivu).not.toHaveTextContent('--palkat');
     expect(sivu).toHaveTextContent('Tekoälyn lukemat tiedot lähtevät sen palveluntarjoajalle');
   });

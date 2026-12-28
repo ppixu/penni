@@ -33,7 +33,7 @@ describe('riviTositteeksi', () => {
     const tosite = riviTositteeksi(rivi({}), CHART, { pankkitili: 1910, menotili: 7690 });
     expect(tosite.tila).toBe(TositeTila.LUONNOS);
     expect(tosite.tyyppi).toBe(TositeTyyppi.MENO);
-    expect(tosite.otsikko).toBe('K-MARKET');
+    expect(tosite.otsikko).toBe('K-Market');
     // Kaksi vientiä: kulu brutto + pankki. Ei alv-vientiä.
     expect(tosite.viennit).toHaveLength(2);
     expect(tosite.viennit.some((v) => v.tili === 1763 || v.tili === 2939)).toBe(false);
@@ -155,7 +155,7 @@ describe('riviTositteeksi', () => {
       CHART,
       { pankkitili: 1910 },
     );
-    expect(tosite.otsikko).toBe('K-MARKET');
+    expect(tosite.otsikko).toBe('K-Market');
     expect(tosite.viennit).toHaveLength(2);
     expect(tosite.viennit.find((v) => v.tili === 7660)?.debet).toBe(1240);
   });

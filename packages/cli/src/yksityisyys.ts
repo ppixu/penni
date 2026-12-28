@@ -87,9 +87,6 @@ function peitaNimet(teksti: string, haku: RegExp | null): string {
 const osuu = (teksti: unknown, haku: RegExp | null): boolean =>
   typeof teksti === 'string' && peitaNimet(teksti, haku) !== teksti.normalize('NFC');
 
-/** Työntekijälle maksettu kulukorvaus ei ole palkkaa: summa saa näkyä, nimi ei. */
-const KULUKORVAUS = /kulukorva|matkalasku|päiväraha|kilometrikorva/i;
-
 /** Onko kyse palkasta? Yhteinen sääntö tiliotteen riveille ja kuiteille. */
 const onPalkkateksti = (tekstit: readonly unknown[], nimet: RegExp | null): boolean =>
   tekstit.some((t) => typeof t === 'string' && (PALKKASANA.test(t) || osuu(t, nimet)));
@@ -138,7 +135,9 @@ function palkkatilit(init: InitBundle): Set<number> {
 }
 
 interface Salaisuudet {
-  onPalkkaa(t: Pick<StoredTosite, 'tyyppi' | 'viennit' | 'palkka' | 'otsikko'>): boolean;
+  onPalkkaa(
+    t: Pick<StoredTosite, 'id' | 'tyyppi' | 'viennit' | 'palkka' | 'otsikko' | 'viite'>,
+  ): boolean;
   palkkatilit: ReadonlySet<number>;
   /** Työntekijöiden nimet. */
   tyontekijat: RegExp | null;
@@ -180,15 +179,21 @@ async function keraaSalaisuudet(client: KpClient): Promise<Salaisuudet> {
       .filter((t) => onko(t.luonne, Luonne.RAHAVARAT))
       .map((t) => t.numero),
   );
-  // Maksu, jonka tiliotteen rivi olisi piilossa, on piilossa myös kirjattuna väärälle tilille.
-  const onPalkanMaksu = (t: Pick<StoredTosite, 'viennit' | 'otsikko'>): boolean => {
-    if (!t.viennit.some((v) => v.kredit > 0 && rahatilit.has(v.tili))) return false;
-    const tekstit = [t.otsikko, ...t.viennit.map((v) => v.selite)];
-    return onPalkkateksti(
-      tekstit,
-      tekstit.some((x) => x !== undefined && KULUKORVAUS.test(x)) ? null : maksunNimet,
-    );
-  };
+  const onMaksu = (t: Pick<StoredTosite, 'viennit'>): boolean =>
+    t.viennit.some((v) => v.kredit > 0 && rahatilit.has(v.tili));
+  // Kuitin nimi voi olla ainoa vihje: tilinauha maksussa, jonka otsikko ei kerro palkasta.
+  const palkkaliite = new Set<number>();
+  for (const t of tositteet)
+    if (t.liitteita > 0 && onMaksu(t)) {
+      const liitteet = await client.haeLiitteet(t.id);
+      if (
+        onPalkkateksti(
+          liitteet.map((l) => l.nimi),
+          maksunNimet,
+        )
+      )
+        palkkaliite.add(t.id);
+    }
   return {
     palkkatilit: tilit,
     rahatilit,
@@ -196,7 +201,10 @@ async function keraaSalaisuudet(client: KpClient): Promise<Salaisuudet> {
       t.tyyppi === TositeTyyppi.PALKKA ||
       t.palkka !== undefined ||
       t.viennit.some((v) => tilit.has(v.tili)) ||
-      onPalkanMaksu(t),
+      // Maksu, jonka tiliotteen rivi olisi piilossa, on piilossa myös kirjattuna väärälle tilille.
+      palkkaliite.has(t.id) ||
+      (onMaksu(t) &&
+        onPalkkateksti([t.otsikko, t.viite, ...t.viennit.map((v) => v.selite)], maksunNimet)),
     tyontekijat: nimihaku(tyontekijat),
     sukunimet: maksunNimet,
     // Yksisanainen asiakasnimi peitetään vain asiakkaan omilta tositteilta: se voi olla tavallinen sana.
@@ -229,10 +237,7 @@ function peitaTosite<T extends StoredTosite>(t: T, s: Salaisuudet): T {
   if (s.onPalkkaa(t)) return peitaPalkkatosite(t);
   const oma = t.kumppani !== undefined ? s.asiakkaat.get(t.kumppani) : undefined;
   const omaHaku = oma !== undefined ? nimihaku([oma]) : null;
-  // Peitetystä tiliotteen rivistä tehty luonnos kantaa pankin kirjoittamaa saajan nimeä.
-  const maksu = t.viennit.some((v) => v.kredit > 0 && s.rahatilit.has(v.tili));
-  const peita = (teksti: string) =>
-    [s.nimet, omaHaku, maksu ? s.sukunimet : null].reduce(peitaNimet, teksti);
+  const peita = (teksti: string) => [s.nimet, omaHaku].reduce(peitaNimet, teksti);
   return {
     ...t,
     ...(t.otsikko !== undefined ? { otsikko: peita(t.otsikko) } : {}),
