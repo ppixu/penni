@@ -268,7 +268,7 @@ const KULUT: [IsoDate, string, ToimittajaAvain, number, number, string, [string,
 ];
 
 /** Tältä päivältä kuitti on hukassa: Tarkistettavat näyttää, miten se etsitään sähköpostista. */
-const KUITITON_OSTO: IsoDate = '2026-10-08';
+const KUITITON_OSTO: IsoDate = '2026-09-24';
 
 /** Kuittilaatikon luonnokset (luettu valmiiksi, odottavat kirjausta). */
 // biome-ignore format: taulukko luetaan riveittäin

@@ -83,7 +83,7 @@ describe('valmisteleAlvTilitys', () => {
 
 describe('alvVirheViesti', () => {
   it('kuvaa spec §7:n koodit suomeksi', () => {
-    expect(alvVirheViesti(new ResourceError('JOILMOITETTU', 'x'))).toBe('Kausi on jo ilmoitettu');
+    expect(alvVirheViesti(new ResourceError('JOILMOITETTU', 'x'))).toBe('Kausi on jo lukittu');
     expect(alvVirheViesti(new ResourceError('EITILITYSTA', 'x'))).toBe(
       'Kaudella ei ole tilitettävää arvonlisäveroa',
     );

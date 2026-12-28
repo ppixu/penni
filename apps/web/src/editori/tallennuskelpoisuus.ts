@@ -20,7 +20,7 @@ export const SYYT: Record<VirheKoodi, string> = {
   EIAVOINTAKUTTA: 'päivälle ei ole avointa tilikautta',
   PVMLUKITTU: 'päivä osuu lukittuun kauteen',
   TILIPUUTTUU: 'tiliä ei ole tilikartassa',
-  PVMALV: 'alv-kausi on jo ilmoitettu',
+  PVMALV: 'alv-kausi on lukittu',
   SUMMAVIRHE: 'summa on virheellinen tai liian suuri',
   EITASMAA: 'ei täsmää',
   EITASMAAPVM: 'päiväkohtainen saldo ei täsmää',

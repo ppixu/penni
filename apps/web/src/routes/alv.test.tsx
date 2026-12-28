@@ -123,16 +123,14 @@ describe('ALV-sivu — laskelma ja kausikortti', () => {
     });
     const kortti = await screen.findByLabelText('kausikortti');
     await within(kortti).findByLabelText('alv-laskelma');
-    await user.click(within(kortti).getByRole('button', { name: 'Tilitä' }));
+    await user.click(within(kortti).getByRole('button', { name: 'Lukitse kausi' }));
 
-    const dialogi = await screen.findByRole('dialog', { name: 'Tilitä arvonlisävero' });
+    const dialogi = await screen.findByRole('dialog', { name: 'Lukitse alv-kausi' });
     await within(dialogi).findByText('Maksettava vero / Palautukseen oikeuttava vero');
-    await user.click(within(dialogi).getByRole('button', { name: 'Tilitä' }));
+    await user.click(within(dialogi).getByRole('button', { name: 'Lukitse kausi' }));
 
     await waitFor(() =>
-      expect(
-        screen.queryByRole('dialog', { name: 'Tilitä arvonlisävero' }),
-      ).not.toBeInTheDocument(),
+      expect(screen.queryByRole('dialog', { name: 'Lukitse alv-kausi' })).not.toBeInTheDocument(),
     );
     expect(
       await screen.findByText(
@@ -150,24 +148,24 @@ describe('ALV-sivu — laskelma ja kausikortti', () => {
     // Raja siirtyi (key-remount), mutta kortti jää juuri tilitetylle maaliskuulle: seuraava
     // askel on ilmoittaa se OmaVerossa, joten täyttöapu avautuu valmiiksi.
     // Huom: remount vaihtaa DOM-solmun — kortti haetaan uudelleen vasta sisällön jälkeen.
-    await waitFor(() =>
-      expect(screen.getByLabelText('kausikortti')).toHaveTextContent('Ilmoitettu'),
-    );
+    await waitFor(() => expect(screen.getByLabelText('kausikortti')).toHaveTextContent('Lukittu'));
     const uusiKortti = screen.getByLabelText('kausikortti');
     expect(uusiKortti).toHaveTextContent('1.3.2026 – 31.3.2026');
-    expect(within(uusiKortti).queryByRole('button', { name: 'Tilitä' })).not.toBeInTheDocument();
+    expect(
+      within(uusiKortti).queryByRole('button', { name: 'Lukitse kausi' }),
+    ).not.toBeInTheDocument();
     expect(within(uusiKortti).getByRole('button', { name: 'OmaVero-täyttöapu' })).toHaveAttribute(
       'aria-expanded',
       'true',
     );
     const apu = await within(uusiKortti).findByLabelText('omavero-tayttoapu');
     expect(apu).toHaveTextContent('3/2026');
-    expect(apu).not.toHaveTextContent('Tilitä kausi ennen ilmoittamista');
+    expect(apu).not.toHaveTextContent('Lukitse kausi ennen ilmoittamista');
 
     // Seuraava kausi on yhä tavoitettavissa, ja se on tilittämätön.
     await user.click(within(uusiKortti).getByRole('button', { name: 'Seuraava kausi' }));
     expect(await within(uusiKortti).findByText('1.4.2026 – 30.4.2026')).toBeInTheDocument();
-    expect(within(uusiKortti).queryByText('Ilmoitettu')).not.toBeInTheDocument();
+    expect(within(uusiKortti).queryByText('Lukittu')).not.toBeInTheDocument();
   });
 
   it('nollakausi: nollailmoitusteksti näkyy, mutta sivun Tilitä on käytössä — dialogin oma vartija torjuu aidosti tyhjän laskelman', async () => {
@@ -183,15 +181,15 @@ describe('ALV-sivu — laskelma ja kausikortti', () => {
         'Kaudella ei ole arvonlisäverollisia tapahtumia (nollailmoitus).',
       ),
     ).toBeInTheDocument();
-    const nappi = within(kortti).getByRole('button', { name: 'Tilitä' });
+    const nappi = within(kortti).getByRole('button', { name: 'Lukitse kausi' });
     expect(nappi).toBeEnabled();
 
     await user.click(nappi);
-    const dialogi = await screen.findByRole('dialog', { name: 'Tilitä arvonlisävero' });
+    const dialogi = await screen.findByRole('dialog', { name: 'Lukitse alv-kausi' });
     await waitFor(() =>
       expect(within(dialogi).queryByText('Valmistellaan laskelmaa…')).not.toBeInTheDocument(),
     );
-    expect(within(dialogi).getByRole('button', { name: 'Tilitä' })).toBeDisabled();
+    expect(within(dialogi).getByRole('button', { name: 'Lukitse kausi' })).toBeDisabled();
   });
 
   it('kauden vaihto taustalla dialogin ollessa auki remounttaa dialogin ja valmistelee uuden kauden (regressio, löydös 1)', async () => {
@@ -201,9 +199,9 @@ describe('ALV-sivu — laskelma ja kausikortti', () => {
     });
     const kortti = await screen.findByLabelText('kausikortti');
     await within(kortti).findByLabelText('alv-laskelma');
-    await user.click(within(kortti).getByRole('button', { name: 'Tilitä' }));
+    await user.click(within(kortti).getByRole('button', { name: 'Lukitse kausi' }));
 
-    const dialogiMaaliskuu = await screen.findByRole('dialog', { name: 'Tilitä arvonlisävero' });
+    const dialogiMaaliskuu = await screen.findByRole('dialog', { name: 'Lukitse alv-kausi' });
     const r301Maaliskuu = await within(dialogiMaaliskuu).findByText(
       '25,5 %:n vero kotimaan myynnistä',
     );
@@ -216,7 +214,7 @@ describe('ALV-sivu — laskelma ja kausikortti', () => {
     await user.click(within(kortti).getByRole('button', { name: 'Seuraava kausi' }));
 
     // key={kausi} remounttaa dialogin -> uusi instanssi, tuoreet refit, tuore valmistelu.
-    const dialogiHuhtikuu = await screen.findByRole('dialog', { name: 'Tilitä arvonlisävero' });
+    const dialogiHuhtikuu = await screen.findByRole('dialog', { name: 'Lukitse alv-kausi' });
     expect(within(dialogiHuhtikuu).getByText(/1\.4\.2026\s*–\s*30\.4\.2026/)).toBeInTheDocument();
     const r301Huhtikuu = await within(dialogiHuhtikuu).findByText(
       '25,5 %:n vero kotimaan myynnistä',
@@ -230,7 +228,7 @@ describe('ALV-sivu — laskelma ja kausikortti', () => {
       seed: { ...SEED, asetukset: { ...SEED.asetukset, AlvIlmoitettu: '2026-06-30' } },
     });
     const kortti = await screen.findByLabelText('kausikortti');
-    const nappi = await within(kortti).findByRole('button', { name: 'Tilitä' });
+    const nappi = await within(kortti).findByRole('button', { name: 'Lukitse kausi' });
     expect(nappi).toBeDisabled();
     expect(nappi).toHaveAttribute('title', 'Kausi on vielä kesken');
   });
@@ -375,11 +373,11 @@ describe('ALV-sivu — EU-myynti ja maksuperusteinen', () => {
 
     // Esikatselulaskelma on tyhjä, mutta maksuperusteisella Tilitä EI ole disabloitu
     // (poikkeama 2) — vanhennus tuottaa tilitettävän vasta valmistelussa.
-    const nappi = within(kortti).getByRole('button', { name: 'Tilitä' });
+    const nappi = within(kortti).getByRole('button', { name: 'Lukitse kausi' });
     expect(nappi).toBeEnabled();
     await user.click(nappi);
 
-    const dialogi = await screen.findByRole('dialog', { name: 'Tilitä arvonlisävero' });
+    const dialogi = await screen.findByRole('dialog', { name: 'Lukitse alv-kausi' });
     expect(
       await within(dialogi).findByText(
         /Valmistelu kirjasi tositteet: Maksuperusteisen alv:n vanhennus/,
@@ -451,8 +449,8 @@ describe('ALV-sivu — annetut ilmoitukset ja poisto', () => {
     expect(
       await within(kortti).findByRole('heading', { name: '1.1.2026 – 31.1.2026' }),
     ).toBeInTheDocument();
-    expect(within(kortti).getByText('Ilmoitettu')).toBeInTheDocument();
-    expect(within(kortti).queryByRole('button', { name: 'Tilitä' })).not.toBeInTheDocument();
+    expect(within(kortti).getByText('Lukittu')).toBeInTheDocument();
+    expect(within(kortti).queryByRole('button', { name: 'Lukitse kausi' })).not.toBeInTheDocument();
   });
 
   it('OmaVero-ohje avaa aiemman ilmoitetun kauden täyttöavun', async () => {
@@ -486,16 +484,14 @@ describe('ALV-sivu — annetut ilmoitukset ja poisto', () => {
       arrange: siemennaKaksiIlmoitusta,
     });
     const historia = await screen.findByLabelText('annetut-ilmoitukset');
-    const poistoNapit = within(historia).getAllByRole('button', { name: 'Poista ilmoitus' });
+    const poistoNapit = within(historia).getAllByRole('button', { name: 'Avaa uudelleen' });
     expect(poistoNapit).toHaveLength(2);
     // Vanhempi (alempi rivi) on disabloitu vihjeellä.
     expect(poistoNapit[1]).toBeDisabled();
-    expect(poistoNapit[1]).toHaveAttribute('title', 'Vain uusimman ilmoituksen voi poistaa');
+    expect(poistoNapit[1]).toHaveAttribute('title', 'Vain uusimman kauden voi avata');
 
     await user.click(poistoNapit[0] as HTMLElement);
-    expect(confirmSpy).toHaveBeenCalledWith(
-      'Poistetaanko tämä alv-ilmoitus?\nKausi avautuu taas muokattavaksi, ja siitä on tehtävä uusi ilmoitus.',
-    );
+    expect(confirmSpy).toHaveBeenCalledWith(expect.stringContaining('Avataanko kausi uudelleen?'));
 
     // Raja kelautui tammikuun loppuun (jäljelle jääneen ilmoituksen parsittu loppupvm).
     await waitFor(async () => {
@@ -509,7 +505,7 @@ describe('ALV-sivu — annetut ilmoitukset ja poisto', () => {
     );
     const kortti = screen.getByLabelText('kausikortti');
     await waitFor(() =>
-      expect(within(kortti).getByRole('button', { name: 'Tilitä' })).toBeEnabled(),
+      expect(within(kortti).getByRole('button', { name: 'Lukitse kausi' })).toBeEnabled(),
     );
     confirmSpy.mockRestore();
   });
@@ -530,7 +526,7 @@ describe('ALV-sivu — annetut ilmoitukset ja poisto', () => {
       },
     });
     const historia = await screen.findByLabelText('annetut-ilmoitukset');
-    await user.click(within(historia).getByRole('button', { name: 'Poista ilmoitus' }));
+    await user.click(within(historia).getByRole('button', { name: 'Avaa uudelleen' }));
 
     await waitFor(async () => {
       const init = await client.haeInit();
@@ -539,7 +535,7 @@ describe('ALV-sivu — annetut ilmoitukset ja poisto', () => {
     // Historia tyhjeni (remountin jälkeinen solmu haetaan sisällön kautta).
     await waitFor(() =>
       expect(screen.getByLabelText('annetut-ilmoitukset')).toHaveTextContent(
-        'Ei annettuja ilmoituksia.',
+        'Ei lukittuja kausia.',
       ),
     );
     confirmSpy.mockRestore();
@@ -566,7 +562,7 @@ describe('ALV-sivu — annetut ilmoitukset ja poisto', () => {
       },
     });
     const historia = await screen.findByLabelText('annetut-ilmoitukset');
-    const poistoNappi = within(historia).getByRole('button', { name: 'Poista ilmoitus' });
+    const poistoNappi = within(historia).getByRole('button', { name: 'Avaa uudelleen' });
     expect(poistoNappi).toBeEnabled();
 
     await user.click(poistoNappi);
@@ -598,8 +594,8 @@ describe('ALV-sivu — annetut ilmoitukset ja poisto', () => {
     expect(
       await within(kortti).findByRole('heading', { name: '1.1.2026 – 31.3.2026' }),
     ).toBeInTheDocument();
-    expect(within(kortti).getByText('Ilmoitettu')).toBeInTheDocument();
-    expect(within(kortti).queryByRole('button', { name: 'Tilitä' })).not.toBeInTheDocument();
+    expect(within(kortti).getByText('Lukittu')).toBeInTheDocument();
+    expect(within(kortti).queryByRole('button', { name: 'Lukitse kausi' })).not.toBeInTheDocument();
   });
 });
 
@@ -761,7 +757,7 @@ describe('ALV-sivu — taittuvat osiot', () => {
     expect(osio('Arvonlisäveroilmoituksen tiedot')).toHaveAttribute('aria-expanded', 'true');
     expect(osio('Erittely')).toHaveAttribute('aria-expanded', 'false');
     expect(osio('OmaVero-täyttöapu')).toHaveAttribute('aria-expanded', 'false');
-    expect(osio('Annetut ilmoitukset')).toHaveAttribute('aria-expanded', 'true');
+    expect(osio('Lukitut kaudet')).toHaveAttribute('aria-expanded', 'true');
 
     // Kiinni oleva erittely on DOMissa mutta piilossa, ja tulostuu silti kokonaan.
     const rivit = document.getElementById(
@@ -782,7 +778,7 @@ describe('ALV-sivu — taittuvat osiot', () => {
   it('Tilitä ja Tulosta ovat ilmoituksen tietojen alla, erittelyn yläpuolella', async () => {
     await renderRoute('/alv', { seed: SEED_MAALISKUU, arrange: siemennaMaaliskuu });
     const kortti = await screen.findByLabelText('kausikortti');
-    const tilita = await within(kortti).findByRole('button', { name: 'Tilitä' });
+    const tilita = await within(kortti).findByRole('button', { name: 'Lukitse kausi' });
     const tulosta = within(kortti).getByRole('button', { name: 'Tulosta' });
     const laskelma = within(kortti).getByRole('table', { name: 'alv-laskelma' });
     const erittely = within(kortti).getByRole('table', { name: 'alv-erittely' });
@@ -814,7 +810,7 @@ describe('ALV-sivu — tulostus', () => {
     const piilossa = (el: Element) => el.closest('.print\\:hidden') !== null;
     expect(piilossa(screen.getByRole('article', { name: 'arvonlisäverolaskelma' }))).toBe(false);
     expect(piilossa(within(kortti).getByRole('button', { name: 'Edellinen kausi' }))).toBe(true);
-    expect(piilossa(within(kortti).getByRole('button', { name: 'Tilitä' }))).toBe(true);
+    expect(piilossa(within(kortti).getByRole('button', { name: 'Lukitse kausi' }))).toBe(true);
     expect(piilossa(within(kortti).getByRole('button', { name: 'Tulosta' }))).toBe(true);
     expect(piilossa(screen.getByLabelText('omavero-tayttoapu'))).toBe(true);
     expect(piilossa(screen.getByLabelText('annetut-ilmoitukset'))).toBe(true);
@@ -831,8 +827,8 @@ describe('ALV-sivu — tulostus', () => {
     });
     const kortti = await screen.findByLabelText('kausikortti');
     await within(kortti).findByLabelText('alv-erittely');
-    await user.click(within(kortti).getByRole('button', { name: 'Tilitä' }));
-    const dialogi = await screen.findByRole('dialog', { name: 'Tilitä arvonlisävero' });
+    await user.click(within(kortti).getByRole('button', { name: 'Lukitse kausi' }));
+    const dialogi = await screen.findByRole('dialog', { name: 'Lukitse alv-kausi' });
     expect(dialogi).toHaveClass('print:hidden');
   });
 });

@@ -465,6 +465,47 @@ export function runResourceConformance(
       await expect(poistaTosite(s, 99_999, env)).rejects.toMatchObject({ code: 'EITOSITETTA' });
     });
 
+    it('ilmoitettu alv-kausi: alv:llistä kirjattua ei voi poistaa, demota eikä muuttaa alv:ttömäksi', async () => {
+      const s = await fresh();
+      const kirjaa = (alvKoodi: number, tila: number = TositeTila.KIRJANPIDOSSA) =>
+        tallennaTosite(
+          s,
+          {
+            pvm: '2026-03-01',
+            tyyppi: TositeTyyppi.MENO,
+            tila,
+            sarja: '',
+            viennit: bal(100, '2026-03-01').viennit.map((v, i) =>
+              i === 0 && alvKoodi ? { ...v, alvKoodi, alvProsentti: 25.5 } : v,
+            ),
+          },
+          env,
+        );
+      const alvillinen = await kirjaa(AlvKoodi.OSTOT_NETTO);
+      const alviton = await kirjaa(0);
+      const luonnos = await kirjaa(AlvKoodi.OSTOT_NETTO, TositeTila.LUONNOS);
+      await s.patchAsetukset({ AlvIlmoitettu: '2026-03-31' });
+
+      const estetty = { code: 'PVMALV' };
+      await expect(poistaTosite(s, alvillinen.id, env)).rejects.toMatchObject(estetty);
+      await expect(
+        muutaTositteenTila(s, alvillinen.id, TositeTila.LUONNOS, env),
+      ).rejects.toMatchObject(estetty);
+      await expect(
+        tallennaTosite(s, { ...alvillinen, ...bal(100, '2026-03-01') }, env),
+      ).rejects.toMatchObject(estetty);
+      expect((await s.getTosite(alvillinen.id))?.tila).toBe(TositeTila.KIRJANPIDOSSA);
+
+      for (const t of [alviton, luonnos]) {
+        await poistaTosite(s, t.id, env);
+        expect((await s.getTosite(t.id))?.tila).toBe(0);
+      }
+      // Kauden avaaminen uudelleen vapauttaa tositteen.
+      await s.patchAsetukset({ AlvIlmoitettu: null });
+      await poistaTosite(s, alvillinen.id, env);
+      expect((await s.getTosite(alvillinen.id))?.tila).toBe(0);
+    });
+
     it('lukittu kausi: kirjattua ei voi poistaa/demota/uudelleenpäivätä kun VIENTI osuu lukkoon vaikka tositepäivä ei', async () => {
       const s = await fresh();
       // Tositepäivä 2026 (auki), mutta viennit 2025 (lukitaan) — kausirajan yli kirjattu tosite.

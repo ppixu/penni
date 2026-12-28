@@ -32,6 +32,6 @@ describe('demon päivä', () => {
       vastaavaa: 0,
       vastattavaa: 0,
     });
-    expect(huomiot.map((h) => h.avain)).toEqual(['luonnokset']);
+    expect(huomiot.map((h) => h.avain)).toEqual(['alv', 'luonnokset']);
   });
 });

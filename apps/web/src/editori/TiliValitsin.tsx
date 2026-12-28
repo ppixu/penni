@@ -5,6 +5,7 @@ import { NAKYMAT, type Nakyma, alkunakyma, tilitNakymassa } from '@/tilikartta/t
 import { type Tili, nimi } from '@penni/engine';
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from 'cmdk';
 import { type Ref, useEffect, useRef, useState } from 'react';
+import { osuuArkisanaan } from './arkisanat.js';
 import { type ListanPaikka, listanPaikka } from './listanPaikka.js';
 import { type Etusija, etusijajarjestys, hakujarjestys } from './tilienEtusija.js';
 
@@ -29,7 +30,8 @@ function tasmaa(teksti: string, haku: string): boolean {
 /**
  * In-cell account combobox: cmdk Command in a self-positioned dropdown (no Radix popover).
  * Avattaessa (ei kirjoitettua hakua) lista näyttää välilehdet Suosikit / Viimeksi käytetyt /
- * Kaikki kuten tilikartta; kirjoitettu haku etsii aina kaikista tileistä numerolla ja nimellä.
+ * Kaikki kuten tilikartta; kirjoitettu haku etsii aina kaikista tileistä numerolla, nimellä ja
+ * arkisanalla (bensa → Polttoaineet).
  * Osumat ovat hakujarjestys-funktion järjestyksessä.
  * Enter ja Tab hyväksyvät haun korostetun osuman, Escape palauttaa valitun tilin.
  */
@@ -100,7 +102,7 @@ export function TiliValitsin({
   /** Kirjoitetun haun osumat, todennäköisin ensin. */
   const haunOsumat = (h: string) =>
     hakujarjestys(
-      lehdet.filter((t) => tasmaa(arvoksi(t), h)),
+      lehdet.filter((t) => tasmaa(arvoksi(t), h) || osuuArkisanaan(nimi(t), h)),
       h,
       { etusija, kaytetyt: kaytto },
     );

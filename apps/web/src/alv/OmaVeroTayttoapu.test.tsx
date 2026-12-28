@@ -37,7 +37,7 @@ describe('OmaVeroTayttoapu', () => {
     expect(within(apu).getByText('Palautukseen oikeuttava vero').closest('tr')).toHaveTextContent(
       '-123,45',
     );
-    expect(apu).toHaveTextContent('Tilitä kausi ennen ilmoittamista');
+    expect(apu).toHaveTextContent('Lukitse kausi ennen ilmoittamista');
     expect(within(apu).getByRole('button', { name: 'Lataa Ilmoitin.fi-tiedosto' })).toBeDisabled();
   });
 });

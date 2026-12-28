@@ -1,4 +1,5 @@
 import { verokausiHistoria, viimeisinIlmoitettu } from '@/alv/alvKaudet';
+import { maksamatonAlv } from '@/alv/maksamatonAlv';
 import { useEnsimmainenKirjaus } from '@/alv/useEnsimmainenKirjaus';
 import { useInit, useSaldot, useTositteet } from '@/app/kysely';
 import { KpiKortti } from '@/components/KpiKortti';
@@ -97,6 +98,8 @@ function Kojelauta() {
   // Tilittämätön alv: myynnin vero miinus vähennettävä. Pelkkä velkatili näyttäisi liikaa.
   const alv = Euro.sub(yksi(Luonne.ALVVELKA), yksi(Luonne.ALVSAATAVA));
 
+  const verovelka = summa(Luonne.VEROVELKA);
+
   // Saldotaulu: kaikki tilit, joilla on saldoa, numerojärjestyksessä ryhmittäin.
   const saldoRivit = useMemo(() => {
     const nimet = new Map(chart.map((t) => [t.numero, nimi(t)]));
@@ -131,6 +134,7 @@ function Kojelauta() {
       kausiKk: verokausiHistoria(init.asetukset),
       alvIlmoitettuAsti: ilmoitettuAsti,
       ensimmainenKirjaus: ensimmainen.pvm,
+      maksamatonAlv: maksamatonAlv(alvIlmoitukset, chart, verovelka),
       luonnoksia: luonnokset.length,
       puuttuviaKuitteja: kuitittomat.filter((t) => !onLukittu(t, init.asetukset.TilitPaatetty))
         .length,
@@ -143,6 +147,8 @@ function Kojelauta() {
     luonnokset,
     kuitittomat,
     alvIlmoitukset,
+    chart,
+    verovelka,
     ilmoitettuAsti,
     ensimmainen.pvm,
     ensimmainen.valmis,
@@ -190,7 +196,7 @@ function Kojelauta() {
             <KpiKortti otsikko="Pankki" arvo={pankki} />
             <KpiKortti otsikko="Myyntisaatavat" arvo={saatavat} />
             <KpiKortti
-              otsikko={alv < 0 ? 'Palautettava alv' : 'Maksettava alv'}
+              otsikko={alv < 0 ? 'Palautettava alv' : 'Kertynyt alv'}
               arvo={Euro.abs(alv)}
             />
           </div>

@@ -41,18 +41,16 @@ describe('demon sähköpostihaku', () => {
   it('siemenen puuttuva kuitti löytyy keksitystä viestistä eikä Gmailia avata', async () => {
     const { user, client } = await avaaDemo('/tarkistettavat?nayta=kuitit');
     await user.click(
-      await screen.findByRole('button', { name: 'Etsi sähköpostista: Verkkokamera ja mikrofoni' }),
+      await screen.findByRole('button', { name: 'Etsi sähköpostista: Alan kirjallisuus' }),
     );
     expect(document.querySelector('a[href*="mail.google"]')).toBeNull();
     const viesti = within(await screen.findByRole('region', { name: 'Löytynyt sähköposti' }));
     expect(viesti.getByText('Esimerkki: demossa sähköposti on keksitty.')).toBeInTheDocument();
-    expect(viesti.getByText(/kuitti\.pdf · 279,00 € · alv 25,5 %/)).toBeInTheDocument();
+    expect(viesti.getByText(/kuitti\.pdf · 45,90 € · alv 13,5 %/)).toBeInTheDocument();
     await user.click(viesti.getByRole('button', { name: 'Lisää tämä kuitti' }));
-    expect(
-      await screen.findByText('Kuitti lisätty: Verkkokamera ja mikrofoni.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Kuitti lisätty: Alan kirjallisuus.')).toBeInTheDocument();
     const kirjatut = await client.listaaTositteet({ bucket: 'kirjanpidossa' });
-    expect(kirjatut.find((t) => t.otsikko === 'Verkkokamera ja mikrofoni')?.liitteita).toBe(1);
+    expect(kirjatut.find((t) => t.otsikko === 'Alan kirjallisuus')?.liitteita).toBe(1);
   });
 
   it('kaikki tiliotteen tuonnista puuttuvat kuitit löytyvät ja täsmäävät', async () => {
@@ -68,7 +66,7 @@ describe('demon sähköpostihaku', () => {
       ['Junamatkat Pohjola Oy', ' Alv 13,5 % täytetty.'],
       ['Pysäköinti Keskusta Oy', ' Alv 25,5 % täytetty.'],
       ['Kuvapankki Lumo Oy', ' Alv 25,5 % täytetty.'],
-      ['Verkkokamera ja mikrofoni', ''],
+      ['Alan kirjallisuus', ''],
     ]) {
       await user.click(
         await screen.findByRole('button', { name: `Etsi sähköpostista: ${otsikko}` }),

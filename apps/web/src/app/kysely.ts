@@ -1228,7 +1228,7 @@ export function alvVirheViesti(e: unknown): string {
   if (e instanceof ResourceError) {
     switch (e.code) {
       case 'JOILMOITETTU':
-        return 'Kausi on jo ilmoitettu';
+        return 'Kausi on jo lukittu';
       case 'EITILITYSTA':
         return 'Kaudella ei ole tilitettävää arvonlisäveroa';
       case 'EIALVTILIA':

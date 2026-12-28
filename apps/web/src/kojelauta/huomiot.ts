@@ -1,6 +1,6 @@
-import { type KausiPituus, alvErapaiva, seuraavaAlvKausi } from '@/alv/alvKaudet';
+import { type AlvKausi, type KausiPituus, alvErapaiva, seuraavaAlvKausi } from '@/alv/alvKaudet';
 import { type Asetukset, type Tilikausi, onkoAlvVelvollinen } from '@penni/engine';
-import { muotoilePvm } from '@penni/euro';
+import { type Cents, muotoileEuro, muotoilePvm } from '@penni/euro';
 
 export type HuomionTaso = 'virhe' | 'varoitus' | 'vinkki';
 
@@ -22,6 +22,8 @@ export interface HuomioSyote {
   alvIlmoitettuAsti: string | undefined;
   /** Kirjan ensimmäisen kirjatun tositteen päivä. */
   ensimmainenKirjaus?: string | undefined;
+  /** Viimeksi lukittu alv-kausi, jonka vero on vielä velkana (alv/maksamatonAlv.ts). */
+  maksamatonAlv?: { kausi: AlvKausi; maksettava: Cents } | null | undefined;
   /** Valitun kauden luonnosten määrä (Kitsas: "Tiliöinti on kesken N tositteessa"). */
   luonnoksia: number;
   /** Valitun kauden ostot ilman kuittia; lukitun kauden kirjatut eivät ole mukana. */
@@ -59,7 +61,8 @@ export function kojelaudanHuomiot(s: HuomioSyote): Huomio[] {
     });
   }
 
-  // aloitusbrowser.cpp:227-299: seuraava ilmoittamaton kausi; myöhässä tai alle 12 pv eräpäivään.
+  // aloitusbrowser.cpp:227-299: seuraava ilmoittamaton kausi; myöhässä tai kaksi viikkoa
+  // eräpäivään (Kitsaksessa alle 12 pv).
   const alv = seuraavaAlvKausi(
     s.alvIlmoitettuAsti,
     s.kausiKk,
@@ -77,17 +80,32 @@ export function kojelaudanHuomiot(s: HuomioSyote): Huomio[] {
         taso: 'varoitus',
         otsikko: 'Alv-ilmoitus on myöhässä',
         teksti: `Kauden ${kausi} ilmoituksen eräpäivä oli ${muotoilePvm(erapvm)}.`,
-        linkki: { to: '/alv', label: 'Tee alv-tilitys' },
+        linkki: { to: '/alv', label: 'Avaa alv' },
       });
-    } else if (jaljella < 12) {
+    } else if (jaljella <= 14) {
       tulos.push({
         avain: 'alv',
         taso: 'vinkki',
         otsikko: 'Alv-ilmoitus erääntyy pian',
         teksti: `Kauden ${kausi} ilmoituksen eräpäivä on ${muotoilePvm(erapvm)}.`,
-        linkki: { to: '/alv', label: 'Tee alv-tilitys' },
+        linkki: { to: '/alv', label: 'Avaa alv' },
       });
     }
+  }
+
+  // Pennin oma huomio: lukitus ei ilmoita eikä maksa veroa. Eräpäivän jälkeen maksu näkyy
+  // tiliotteella, joten muistutus ei jää roikkumaan, vaikka velka kuitattaisiin muualla.
+  if (s.maksamatonAlv) {
+    const { kausi, maksettava } = s.maksamatonAlv;
+    const erapvm = alvErapaiva(kausi.loppupvm, s.kausiKk);
+    if (s.tanaan <= erapvm)
+      tulos.push({
+        avain: 'alvmaksu',
+        taso: 'vinkki',
+        otsikko: `Ilmoita ja maksa alv ${muotoileEuro(maksettava)}`,
+        teksti: `Kauden ${muotoilePvm(kausi.alkupvm)}–${muotoilePvm(kausi.loppupvm)} vero ilmoitetaan ja maksetaan OmaVerossa viimeistään ${muotoilePvm(erapvm)}.`,
+        linkki: { to: '/alv', label: 'Avaa luvut' },
+      });
   }
 
   // aloitusbrowser.cpp:132-139 — Pennissä keskeneräinen tosite on luonnos.

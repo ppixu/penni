@@ -256,7 +256,7 @@ function AlvNaytto({
           </Button>
           {ilmoitettu && (
             <span className="rounded-full bg-[var(--accent-soft)] px-2 py-[2px] text-[11px] font-semibold text-[var(--accent)]">
-              Ilmoitettu
+              Lukittu
             </span>
           )}
           {maksuperusteinen && (
@@ -313,7 +313,7 @@ function AlvNaytto({
                       title={kesken ? 'Kausi on vielä kesken' : undefined}
                       onClick={() => setDialogiAuki(true)}
                     >
-                      Tilitä
+                      Lukitse kausi
                     </Button>
                   )}
                   <Button

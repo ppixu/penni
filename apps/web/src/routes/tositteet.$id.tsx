@@ -100,6 +100,8 @@ function TilinNimi({ tili }: { tili: Tili | undefined }) {
 function poistoVirhe(e: unknown): string {
   if (e instanceof ResourceError && e.code === 'PVMLUKITTU')
     return 'Tosite osuu lukittuun tilikauteen, eikä sitä voi poistaa.';
+  if (e instanceof ResourceError && e.code === 'PVMALV')
+    return 'Tositteen alv-kausi on lukittu. Tee korjaus uudella tositteella tai avaa kausi uudelleen ALV-sivulla.';
   return e instanceof Error && e.message ? e.message : 'Tositteen poisto epäonnistui.';
 }
 
@@ -241,7 +243,12 @@ function TositeNaytto() {
 
   /** Pehmeä poisto vahvistuksen jälkeen; onnistuessa takaisin listalle, jolta tosite avattiin. */
   async function poistaTosite(nimi: string, tallennus?: TallennuksenPysaytys) {
-    if (!window.confirm(`Poistetaanko tosite ${nimi}? Poisto kirjataan tositelokiin.`)) return;
+    if (
+      !window.confirm(
+        `Poistetaanko tosite ${nimi}? Poistoa ei voi perua. Tosite jää näkyviin poistettuihin.`,
+      )
+    )
+      return;
     setToimintoVirhe(null);
     setPoistetaan(true);
     // Odottava automaattinen tallennus ei saa kirjoittaa poistettua tositetta takaisin.

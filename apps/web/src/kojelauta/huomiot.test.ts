@@ -1,4 +1,5 @@
 import type { Tilikausi } from '@penni/engine';
+import type { Cents } from '@penni/euro';
 import { describe, expect, it } from 'vitest';
 import { type HuomioSyote, kojelaudanHuomiot } from './huomiot.js';
 
@@ -45,11 +46,22 @@ describe('kojelaudanHuomiot', () => {
     });
   });
 
-  it('alv: alle 12 pv eräpäivään on vinkki, kauempana ei mitään', () => {
+  it('alv: kaksi viikkoa eräpäivään on vinkki, kauempana ei mitään', () => {
     // Q3 2026 erääntyy 12.11.2026.
     const alv = { asetukset: { AlvVelvollinen: 'true' }, alvIlmoitettuAsti: '2026-06-30' };
     expect(avaimet(syote({ ...alv, tanaan: '2026-11-05' }))).toContain('alv');
     expect(avaimet(syote({ ...alv, tanaan: '2026-10-25' }))).not.toContain('alv');
+  });
+
+  it('alv: lukittu mutta maksamaton kausi näkyy eräpäivään asti', () => {
+    const maksamatonAlv = {
+      kausi: { alkupvm: '2026-07-01', loppupvm: '2026-09-30' },
+      maksettava: 504_637 as Cents,
+    };
+    const h = kojelaudanHuomiot(syote({ maksamatonAlv })).find((x) => x.avain === 'alvmaksu');
+    expect(h?.otsikko).toMatch(/^Ilmoita ja maksa alv 5\s046,37\s€$/);
+    expect(h?.teksti).toContain('12.11.2026');
+    expect(avaimet(syote({ maksamatonAlv, tanaan: '2026-11-13' }))).not.toContain('alvmaksu');
   });
 
   it('alv: kesken vuotta aloitetulle ei väitetä aiempia kausia myöhästyneiksi', () => {

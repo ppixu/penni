@@ -145,11 +145,9 @@ describe('TilitaDialog', () => {
       <TilitaDialog kausi={KAUSI} kausiKk={1} onPeruuta={() => {}} onValmis={onValmis} />,
       { seed: siemennaMyynti },
     );
-    const dialogi = await screen.findByRole('dialog', { name: 'Tilitä arvonlisävero' });
+    const dialogi = await screen.findByRole('dialog', { name: 'Lukitse alv-kausi' });
     expect(
-      within(dialogi).getByText(
-        'Kaikki arvonlisäverolliset kirjaukset pitää tehdä ennen alv-ilmoituksen antamista.',
-      ),
+      within(dialogi).getByText(/Kirjaa ensin kaikki kauden tositteet.*Penni ei lähetä ilmoitusta/),
     ).toBeInTheDocument();
     // Valmistelu valmistuu → dialogi näyttää täsmälleen tilitettävät luvut ja eräpäivän.
     const maksettava = await within(dialogi).findByText(
@@ -160,7 +158,7 @@ describe('TilitaDialog', () => {
     // Ei esikirjaushuomautusta (ei maksuperusteinen, ei marginaalikirjauksia).
     expect(within(dialogi).queryByText(/Valmistelu kirjasi tositteet/)).not.toBeInTheDocument();
 
-    await user.click(within(dialogi).getByRole('button', { name: 'Tilitä' }));
+    await user.click(within(dialogi).getByRole('button', { name: 'Lukitse kausi' }));
     await waitFor(() => expect(onValmis).toHaveBeenCalledTimes(1));
 
     // Todennus oikean clientin kautta: tosite syntyi ja raja siirtyi.
@@ -176,11 +174,11 @@ describe('TilitaDialog', () => {
       <TilitaDialog kausi={KAUSI} kausiKk={1} onPeruuta={() => {}} onValmis={() => {}} />,
       { seed: perusta },
     );
-    const dialogi = await screen.findByRole('dialog', { name: 'Tilitä arvonlisävero' });
+    const dialogi = await screen.findByRole('dialog', { name: 'Lukitse alv-kausi' });
     await waitFor(() =>
       expect(within(dialogi).queryByText('Valmistellaan laskelmaa…')).not.toBeInTheDocument(),
     );
-    expect(within(dialogi).getByRole('button', { name: 'Tilitä' })).toBeDisabled();
+    expect(within(dialogi).getByRole('button', { name: 'Lukitse kausi' })).toBeDisabled();
   });
 
   it('jo ilmoitettu kausi: JOILMOITETTU näkyy dialogissa eikä onValmis kutsuta', async () => {
@@ -194,12 +192,12 @@ describe('TilitaDialog', () => {
         },
       },
     );
-    const dialogi = await screen.findByRole('dialog', { name: 'Tilitä arvonlisävero' });
+    const dialogi = await screen.findByRole('dialog', { name: 'Lukitse alv-kausi' });
     // Laskelma näkyy (tilitysviennit ovat summaukselle näkymättömiä), mutta moottorin
     // frontier torjuu uuden tilityksen.
     await within(dialogi).findByText('Maksettava vero / Palautukseen oikeuttava vero');
-    await user.click(within(dialogi).getByRole('button', { name: 'Tilitä' }));
-    expect(await within(dialogi).findByText('Kausi on jo ilmoitettu')).toBeInTheDocument();
+    await user.click(within(dialogi).getByRole('button', { name: 'Lukitse kausi' }));
+    expect(await within(dialogi).findByText('Kausi on jo lukittu')).toBeInTheDocument();
     expect(onValmis).not.toHaveBeenCalled();
   });
 
@@ -227,7 +225,7 @@ describe('TilitaDialog', () => {
         </QueryClientProvider>
       </StrictMode>,
     );
-    const dialogi = await screen.findByRole('dialog', { name: 'Tilitä arvonlisävero' });
+    const dialogi = await screen.findByRole('dialog', { name: 'Lukitse alv-kausi' });
     // Valmistelu valmis: laskelma näkyy (vanhennuksen tunnistama vero mukana).
     await within(dialogi).findByText('Maksettava vero / Palautukseen oikeuttava vero');
     const esikirjaukset = await client.listaaTositteet({
@@ -246,16 +244,16 @@ describe('TilitaDialog', () => {
       <TilitaDialog kausi={KAUSI} kausiKk={1} onPeruuta={() => {}} onValmis={onValmis} />,
       { seed: siemennaMarginaali },
     );
-    const dialogi = await screen.findByRole('dialog', { name: 'Tilitä arvonlisävero' });
+    const dialogi = await screen.findByRole('dialog', { name: 'Lukitse alv-kausi' });
     // Valmistelu kirjasi MARGINAALILASKELMA-tositteen — dialogi näyttää 301-perheen luvut.
     expect(
       await within(dialogi).findByText(/Valmistelu kirjasi tositteet: Marginaalivero/),
     ).toBeInTheDocument();
     const r301 = within(dialogi).getByText('25,5 %:n vero kotimaan myynnistä').closest('tr');
     expect(r301).toHaveTextContent('81,27 €');
-    expect(within(dialogi).getByRole('button', { name: 'Tilitä' })).toBeEnabled();
+    expect(within(dialogi).getByRole('button', { name: 'Lukitse kausi' })).toBeEnabled();
 
-    await user.click(within(dialogi).getByRole('button', { name: 'Tilitä' }));
+    await user.click(within(dialogi).getByRole('button', { name: 'Lukitse kausi' }));
     await waitFor(() => expect(onValmis).toHaveBeenCalledTimes(1));
 
     // Todennus oikean clientin kautta: post-sweep-laskelma täsmää dialogin näyttämään, tosite
@@ -291,7 +289,7 @@ describe('TilitaDialog', () => {
       <TilitaDialog kausi={KAUSI} kausiKk={1} onPeruuta={() => {}} onValmis={() => {}} />,
       { seed: siemennaMaksuperusteinen, queryClient },
     );
-    const dialogi = await screen.findByRole('dialog', { name: 'Tilitä arvonlisävero' });
+    const dialogi = await screen.findByRole('dialog', { name: 'Lukitse alv-kausi' });
     // Vanhennus kirjasi oikean, pysyvän JARJESTELMATOSITE-tositteen jo valmistelussa.
     await within(dialogi).findByText(/Valmistelu kirjasi tositteet/);
 

@@ -85,16 +85,17 @@ export function TilitaDialog({
       // biome-ignore lint/a11y/useSemanticElements: peittävä modaali vaatii oman overlay-<div>:n; natiivi <dialog> ei tyylity näin
       role="dialog"
       aria-modal="true"
-      aria-label="Tilitä arvonlisävero"
+      aria-label="Lukitse alv-kausi"
       className="fixed inset-0 z-10 flex items-center justify-center bg-black/30 p-4 print:hidden"
     >
       <div className="w-[560px] rounded-[var(--radius-panel)] bg-[var(--surface)] p-5 shadow-[var(--shadow-pop)]">
-        <h2 className="mb-1 text-[15px] font-[650]">Tilitä arvonlisävero</h2>
+        <h2 className="mb-1 text-[15px] font-[650]">Lukitse alv-kausi</h2>
         <p className="mb-4 text-[12.5px] tabular-nums text-[var(--text-muted)]">
           {muotoilePvm(kausi.alkupvm)} – {muotoilePvm(kausi.loppupvm)}
         </p>
         <p className="mb-3 text-[12.5px] text-[var(--warning)]">
-          Kaikki arvonlisäverolliset kirjaukset pitää tehdä ennen alv-ilmoituksen antamista.
+          Kirjaa ensin kaikki kauden tositteet. Lukituksen jälkeen niiden alv ei muutu, ja luvut
+          ovat valmiit ilmoitettavaksi OmaVerossa. Penni ei lähetä ilmoitusta.
         </p>
         {valmistelu === null && valmisteluVirhe === null && (
           <p className="text-[13px] text-[var(--text-muted)]">Valmistellaan laskelmaa…</p>
@@ -109,7 +110,7 @@ export function TilitaDialog({
               <p className="mt-2 text-[12.5px] text-[var(--text-muted)]">
                 Valmistelu kirjasi tositteet:{' '}
                 {valmistelu.esikirjaukset.map((t) => t.otsikko ?? `#${t.id}`).join(', ')}. Ne jäävät
-                voimaan, vaikka peruisit tilityksen (lakisääteisiä kauden päätöskirjauksia).
+                voimaan, vaikka peruisit lukituksen (lakisääteisiä kauden päätöskirjauksia).
               </p>
             )}
           </>
@@ -128,7 +129,7 @@ export function TilitaDialog({
             disabled={valmistelu === null || valmistelu.laskelma.koodit.size === 0 || tilittaa}
             onClick={() => void lahetaTilitys()}
           >
-            Tilitä
+            Lukitse kausi
           </Button>
         </div>
       </div>

@@ -108,11 +108,11 @@ export function OmaVeroTayttoapu({
           · ilmoita ja maksa viimeistään{' '}
           <span className="font-semibold">{muotoilePvm(erapvm)}</span>
         </p>
-        {!ilmoitettu && (
-          <p className="text-[12px] text-[var(--text-muted)]">
-            Tilitä kausi ennen ilmoittamista, jotta luvut vastaavat kirjanpitoa.
-          </p>
-        )}
+        <p className="text-[12px] text-[var(--text-muted)]">
+          {ilmoitettu
+            ? 'Kopioi luvut OmaVeroon ja maksa vero siellä. Penni ei lähetä ilmoitusta.'
+            : 'Lukitse kausi ennen ilmoittamista, niin luvut eivät enää muutu.'}
+        </p>
         {apu.eiToimintaa ? (
           <p className="text-[13px]">
             Ei arvonlisäverollista toimintaa: rastita OmaVerossa{' '}

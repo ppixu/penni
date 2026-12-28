@@ -95,7 +95,7 @@ describe('arvioiLuonnos', () => {
         { viennit: [v(7800, 1000, 21, 25.5), v(1910, -1000)] },
         { AlvIlmoitettu: '2026-03-31' },
       ),
-    ).toEqual({ tila: 'estetty', syy: 'Alv-kausi on jo ilmoitettu' });
+    ).toEqual({ tila: 'estetty', syy: 'Alv-kausi on lukittu' });
   });
 
   it('puuttuva kuitti pyytää katsomaan vain, kun kuittia odotetaan', () => {

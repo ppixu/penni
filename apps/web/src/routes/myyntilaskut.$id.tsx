@@ -1,5 +1,12 @@
 import { useKpClient } from '@/app/KpClientProvider';
-import { useInit, useKumppanit, useLisaaLiite, useMyyntilaskut, useTosite } from '@/app/kysely';
+import {
+  useInit,
+  useKumppanit,
+  useLiitteet,
+  useLisaaLiite,
+  useMyyntilaskut,
+  useTosite,
+} from '@/app/kysely';
 import { TopBar } from '@/components/shell/TopBar';
 import { Button } from '@/components/ui/button';
 import { LaskuDokumentti } from '@/laskutus/LaskuDokumentti';
@@ -57,6 +64,7 @@ function LaskuNaytto({ alkuHuomio }: { alkuHuomio: string | null }) {
   const { id } = Route.useParams();
   const navigate = useNavigate();
   const { data: tosite, isLoading } = useTosite(Number(id));
+  const { data: liitteet } = useLiitteet(Number(id));
   const { data: init } = useInit();
   const { data: kumppanit, isLoading: kumppanitLadataan } = useKumppanit();
   const { data: myyntirivit } = useMyyntilaskut({});
@@ -212,6 +220,11 @@ function LaskuNaytto({ alkuHuomio }: { alkuHuomio: string | null }) {
         aria-label="laskunaytto"
         className="flex-1 overflow-auto px-[22px] py-5 print:overflow-visible print:p-0"
       >
+        {lasku && lasku.avoin !== 0 && liitteet?.length === 0 && malli.pdfEste === null && (
+          <p className="mb-3 text-[12.5px] text-[var(--text-muted)] print:hidden">
+            Penni ei lähetä laskua. Lataa PDF ja lähetä se asiakkaalle esimerkiksi sähköpostilla.
+          </p>
+        )}
         <LaskuDokumentti malli={malli} tositeId={tosite.id} />
       </section>
 
