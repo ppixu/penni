@@ -300,7 +300,7 @@ describe('MCP:n yksityisyyssuoja', () => {
     });
   });
 
-  it('peitetystä rivistä tehdyn luonnoksen nimi ei näy myöhemmin', async () => {
+  it('peitetystä rivistä tehdyn luonnoksen nimi ja summa eivät näy myöhemmin', async () => {
     writeFileSync(
       join(kansio, 'rivi.pdf'),
       luoTestiPdf(TILIOTE.map((r) => r.replace('MEIKÄLÄINEN MATTI', 'M. MEIKÄLÄINEN'))),
@@ -317,9 +317,10 @@ describe('MCP:n yksityisyyssuoja', () => {
       ['tosite', { id: luonnos }],
       ['tositteet_haku', { bucket: 'luonnos' }],
       ['puuttuvat_kuitit', { alkaen: PVM, loppuen: PVM }],
+      ['viennit_haku', { tili: 1930 }],
       ['luonnos_muokkaus', { id: luonnos }],
     ] as const)
-      expect((await kutsu(nimi, syote)).teksti, nimi).not.toMatch(/meikäl/i);
+      expect((await kutsu(nimi, syote)).teksti, nimi).not.toMatch(/meikäl|345678|3[ .]?456,78/i);
   });
 
   it('ohje kertoo, että palkkojen yhteissummat näkyvät', async () => {

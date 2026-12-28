@@ -87,6 +87,9 @@ function peitaNimet(teksti: string, haku: RegExp | null): string {
 const osuu = (teksti: unknown, haku: RegExp | null): boolean =>
   typeof teksti === 'string' && peitaNimet(teksti, haku) !== teksti.normalize('NFC');
 
+/** Työntekijälle maksettu kulukorvaus ei ole palkkaa: summa saa näkyä, nimi ei. */
+const KULUKORVAUS = /kulukorva|matkalasku|päiväraha|kilometrikorva/i;
+
 /** Onko kyse palkasta? Yhteinen sääntö tiliotteen riveille ja kuiteille. */
 const onPalkkateksti = (tekstit: readonly unknown[], nimet: RegExp | null): boolean =>
   tekstit.some((t) => typeof t === 'string' && (PALKKASANA.test(t) || osuu(t, nimet)));
@@ -135,7 +138,7 @@ function palkkatilit(init: InitBundle): Set<number> {
 }
 
 interface Salaisuudet {
-  onPalkkaa(t: Pick<StoredTosite, 'tyyppi' | 'viennit' | 'palkka'>): boolean;
+  onPalkkaa(t: Pick<StoredTosite, 'tyyppi' | 'viennit' | 'palkka' | 'otsikko'>): boolean;
   palkkatilit: ReadonlySet<number>;
   /** Työntekijöiden nimet. */
   tyontekijat: RegExp | null;
@@ -171,19 +174,31 @@ async function keraaSalaisuudet(client: KpClient): Promise<Salaisuudet> {
     ...tositteet.flatMap((t) => t.palkka?.henkilot.map((h) => h.nimi) ?? []),
   ];
   const tilit = palkkatilit(init);
+  const maksunNimet = nimihaku([...tyontekijat, ...sukunimet(tyontekijat)]);
+  const rahatilit = new Set(
+    lataaKartta(init.tilit)
+      .filter((t) => onko(t.luonne, Luonne.RAHAVARAT))
+      .map((t) => t.numero),
+  );
+  // Maksu, jonka tiliotteen rivi olisi piilossa, on piilossa myös kirjattuna väärälle tilille.
+  const onPalkanMaksu = (t: Pick<StoredTosite, 'viennit' | 'otsikko'>): boolean => {
+    if (!t.viennit.some((v) => v.kredit > 0 && rahatilit.has(v.tili))) return false;
+    const tekstit = [t.otsikko, ...t.viennit.map((v) => v.selite)];
+    return onPalkkateksti(
+      tekstit,
+      tekstit.some((x) => x !== undefined && KULUKORVAUS.test(x)) ? null : maksunNimet,
+    );
+  };
   return {
     palkkatilit: tilit,
-    rahatilit: new Set(
-      lataaKartta(init.tilit)
-        .filter((t) => onko(t.luonne, Luonne.RAHAVARAT))
-        .map((t) => t.numero),
-    ),
+    rahatilit,
     onPalkkaa: (t) =>
       t.tyyppi === TositeTyyppi.PALKKA ||
       t.palkka !== undefined ||
-      t.viennit.some((v) => tilit.has(v.tili)),
+      t.viennit.some((v) => tilit.has(v.tili)) ||
+      onPalkanMaksu(t),
     tyontekijat: nimihaku(tyontekijat),
-    sukunimet: nimihaku([...tyontekijat, ...sukunimet(tyontekijat)]),
+    sukunimet: maksunNimet,
     // Yksisanainen asiakasnimi peitetään vain asiakkaan omilta tositteilta: se voi olla tavallinen sana.
     nimet: nimihaku([
       ...tyontekijat,
