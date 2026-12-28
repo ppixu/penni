@@ -74,7 +74,7 @@ export function reducer(tila: TositeEditoriTila, action: EditoriAction): TositeE
         rows: paivitaRivi(tila.rows, action.avain, (r) => ({ ...r, selite: action.selite })),
       };
     case 'setTili': {
-      const { alv, kohdennus } = action;
+      const { alv, edustus, kohdennus } = action;
       return {
         ...tila,
         rows: paivitaRivi(tila.rows, action.avain, (r0) => {
@@ -83,6 +83,9 @@ export function reducer(tila: TositeEditoriTila, action: EditoriAction): TositeE
           const r = kohdennus !== undefined ? { ...r0, kohdennus } : r0;
           // Tilin oletus esitäyttää vain rivin, jonka alv-koodia käyttäjä ei ole valinnut:
           // tyhjän (EIALV) tai aiemmin tililtä esitäytetyn. Käyttäjän valinta säilyy.
+          // AVL 114 §: edustuskulu kirjataan verollisena summana. Käänteinen vero jää suoritettavaksi.
+          if (edustus && r.bruttoSyotto)
+            return { ...r, tili: action.tili, alvKoodi: 0, alvProsentti: 0, alvTililta: false };
           const kayttajanValinta = r.alvKoodi !== 0 && r.alvTililta !== true;
           if (alv === undefined || kayttajanValinta) return { ...r, tili: action.tili };
           return {

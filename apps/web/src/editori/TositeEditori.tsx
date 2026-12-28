@@ -89,7 +89,7 @@ export interface LomakkeenTaytto {
     oletusPaiva: string,
     /** Käyttäjä kirjoittaa riviin parhaillaan (vahvistamaton syöte): rivejä ei saa korvata. */
     rivitKaytossa: boolean,
-  ) => { tila: TositeEditoriTila; kuvaus: string; lahde?: string } | null;
+  ) => { tila: TositeEditoriTila; kuvaus: string; lahde?: string; huomio?: string } | null;
 }
 
 export function TositeEditori({
@@ -190,6 +190,7 @@ export function TositeEditori({
     jalkeen: TositeEditoriTila;
     kuvaus: string;
     lahde: string;
+    huomio: string | undefined;
   } | null>(null);
   // Oletuspäivä seuraa pohjaa: "Tallenna ja uusi" säilyttää päivän, ja siitä tulee uusi oletus.
   const oletusPaiva = useRef(initial?.paiva ?? alkupaiva);
@@ -232,6 +233,7 @@ export function TositeEditori({
       jalkeen,
       kuvaus: tulos.kuvaus,
       lahde: tulos.lahde ?? 'kuitista',
+      huomio: tulos.huomio,
     });
     korvaaUlkoa(jalkeen);
   }, [tayttoAvain]);
@@ -465,6 +467,7 @@ export function TositeEditori({
               <span>
                 Täytetty {taytetty.lahde} ({taytetty.kuvaus}) — tarkista ennen tallennusta.
               </span>
+              {taytetty.huomio ? <span className="font-medium">{taytetty.huomio}</span> : null}
               <Button
                 variant="sec"
                 size="compact"

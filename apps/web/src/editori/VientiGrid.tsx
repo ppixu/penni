@@ -143,6 +143,7 @@ export function VientiGrid({
                       avain: r.avain,
                       tili: numero,
                       ...(alv !== undefined ? { alv } : {}),
+                      ...(uusi?.tyyppiKoodi === 'DH' ? { edustus: true } : {}),
                       ...(kohdennus !== undefined ? { kohdennus } : {}),
                     });
                   }}
