@@ -45,7 +45,7 @@ describe('vakioviiteEhdotus', () => {
 
   describe('alv', () => {
     const tili = (numero: number, data: Tili['data']): Tili =>
-      ({ numero, tyyppi: 'CL', otsikkotaso: 0, data }) as Tili;
+      ({ numero, tyyppi: 'CL', otsikkotaso: 0, data }) as unknown as Tili;
     const chart = [
       tili(3010, { alvlaji: 11, alvprosentti: 25.5 }),
       tili(3490, { alvlaji: 0, alvprosentti: 0 }),

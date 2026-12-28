@@ -523,7 +523,7 @@ export const tiliote = maaritaTyokalu({
     // alv:n, joilla luonnos tehdään.
     const kirja: Kirja = {
       chart,
-      asetukset: tyolistanTositeAsetukset(pankkitili, saannot),
+      asetukset: tyolistanTositeAsetukset(pankkitili, saannot, init.asetukset),
       kumppanit: await client.haeKumppanit(),
       alvVelvollinen: (pvm) => onkoAlvVelvollinen(init.asetukset, pvm),
     };

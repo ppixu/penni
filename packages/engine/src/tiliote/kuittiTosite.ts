@@ -24,6 +24,8 @@ export interface MenotiliSaanto {
 
 /** Oletustilit tositteen luontiin; kukin voi tulla asetuksista tai tilikartan luonteesta. */
 export interface TositeAsetukset {
+  /** Onko yritys alv-velvollinen päivänä; puuttuva = on. Velvoittamaton ei vähennä kuitin alv:tä. */
+  alvVelvollinen?: (pvm: IsoDate) => boolean;
   menotili?: number;
   myyntitili?: number;
   pankkitili?: number;

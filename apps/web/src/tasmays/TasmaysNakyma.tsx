@@ -628,7 +628,7 @@ function TasmaysSisalto(): React.ReactElement {
     const valitut = naytettavat.filter((r) => r.valittu);
     if (valitut.length === 0) return;
     const tositeAsetukset = {
-      ...tyolistanTositeAsetukset(pankkitili, saannot),
+      ...tyolistanTositeAsetukset(pankkitili, saannot, init?.asetukset ?? {}),
       ...(kohdennukset ? { kohdennukset } : {}),
     };
     setLuotuja(null);
@@ -743,7 +743,7 @@ function TasmaysSisalto(): React.ReactElement {
         rivi={kasinRivi}
         chart={chart}
         asetukset={{
-          ...tyolistanTositeAsetukset(pankkitili, saannot),
+          ...tyolistanTositeAsetukset(pankkitili, saannot, init?.asetukset ?? {}),
           ...(kohdennukset ? { kohdennukset } : {}),
         }}
         pankkitili={pankkitili}
