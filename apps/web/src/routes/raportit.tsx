@@ -20,7 +20,7 @@ import {
   onVoimassaValilla,
 } from '@penni/engine';
 import { muotoilePvm } from '@penni/euro';
-import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { Info } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 
@@ -112,14 +112,7 @@ function Raportit() {
 
   return (
     <>
-      <TopBar
-        otsikko="Raportit"
-        toiminnot={
-          <Button variant="sec" size="compact" asChild>
-            <Link to="/tilinpaatos">Tilinpäätös</Link>
-          </Button>
-        }
-      />
+      <TopBar otsikko="Raportit" />
       <section aria-label="raportti" className="flex-1 overflow-auto px-[22px] py-5">
         <div className="mb-5 flex flex-wrap items-end gap-5 print:hidden">
           <label className={VALITSIN_OTSIKKO}>

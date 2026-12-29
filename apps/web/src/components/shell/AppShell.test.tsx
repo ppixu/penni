@@ -80,13 +80,13 @@ describe('AppShell', () => {
       'Laskut',
       'Raportit',
       'ALV',
+      'Tilinpäätös',
       'Asetukset',
     ]);
   });
 
   it.each([
     ['/kumppanit', 'Laskut'],
-    ['/tilinpaatos', 'Raportit'],
     ['/tilikartta', 'Asetukset'],
     ['/tekoaly', 'Asetukset'],
     ['/tasmays', 'Tarkistettavat'],

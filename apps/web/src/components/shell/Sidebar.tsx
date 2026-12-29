@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { onkoTasmaysSilta } from '@/tasmays/silta';
 import { Link, useRouterState } from '@tanstack/react-router';
 import {
+  BookCheck,
   FileSpreadsheet,
   FileText,
   LayoutDashboard,
@@ -70,16 +71,14 @@ const AINEISTO: NavKohta[] = [
 ];
 const PALKAT: NavKohta = { to: '/palkat', label: 'Palkat', icon: UserRound };
 
-/** Mitä kirjanpidosta seuraa: luvut ja verot. Tilinpäätökseen mennään raporteista. */
+/** Mitä kirjanpidosta seuraa: luvut ja verot. */
 const TULOKSET: NavKohta[] = [
-  {
-    to: '/raportit',
-    label: 'Raportit',
-    icon: FileText,
-    myos: (o) => alla(o.polku, ['/tilinpaatos']),
-  },
+  { to: '/raportit', label: 'Raportit', icon: FileText },
   { to: '/alv', label: 'ALV', icon: Percent },
 ];
+
+/** Kerran vuodessa tehtävä tilinpäätös on alhaalla asetusten yläpuolella. */
+const TILINPAATOS: NavKohta = { to: '/tilinpaatos', label: 'Tilinpäätös', icon: BookCheck };
 
 /** Kerran säädettävät asiat ovat asetusten takana; kohta näyttää, missä niissä ollaan. */
 const ASETUKSET: NavKohta = {
@@ -244,6 +243,7 @@ export function Sidebar({
           </div>
         ))}
         <div className="mt-auto flex flex-col gap-[3px]">
+          <NavLinkki kohta={TILINPAATOS} onSiirry={onSulje} />
           <NavLinkki kohta={ASETUKSET} onSiirry={onSulje} />
           {DEMO && <DemoMerkki />}
         </div>
