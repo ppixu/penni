@@ -63,6 +63,34 @@ describe('Tositenäyttö', () => {
     expect(taulukko.getAllByText('50,00 €')).toHaveLength(2);
   });
 
+  it('alv-lukitun kauden tositetta ei tarjota muokattavaksi, ja sivu neuvoo mitä tehdä', async () => {
+    await renderRoute('/tositteet/1', {
+      seed: {
+        ...SEED,
+        tilit: [...SEED.tilit, { numero: 2939, tyyppi: 'BL', nimi: { fi: 'Alv-velka' } }],
+        asetukset: { Nimi: 'Demo Oy', AlvVelvollinen: 'true', AlvVelkatili: '2939' },
+      },
+      arrange: async (c) => {
+        const [pankki, myynti] = tasapainoinenViennit('2026-04-01');
+        if (!pankki || !myynti) throw new Error('viennit');
+        await c.luoTosite({
+          pvm: '2026-04-01',
+          tyyppi: 200,
+          sarja: '',
+          tila: 100,
+          viennit: [pankki, { ...myynti, alvKoodi: 11, alvProsentti: 25.5 }],
+        });
+        await c.paivitaAsetukset({ AlvIlmoitettu: '2026-04-30' });
+      },
+    });
+    expect(
+      await screen.findByText(/alv-kausi on lukittu, joten sitä ei voi muokata/),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: 'uudella tositteella' })).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: /Tili, rivi 1/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Tyyppi' })).not.toBeInTheDocument();
+  });
+
   it('vain luku -näkymä näyttää kirjauksen yhteenvedon taulukon alla', async () => {
     await renderRoute('/tositteet/1', {
       seed: SEED,

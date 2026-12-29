@@ -1,5 +1,4 @@
 import { renderRoute } from '@/test/renderRoute';
-import { lueTositeSuodattimet } from '@/tositteet/suodattimet';
 import type {
   CsvEsikatselu,
   CsvSarakkeet as CsvSarakejako,
@@ -114,12 +113,10 @@ describe('TasmaysNakyma', () => {
     await user.click(screen.getByRole('button', { name: 'Valitse kuittikansio' }));
 
     const tyolista = await screen.findByLabelText('työlista');
-    expect(within(tyolista).getByText('Valmiina kirjattavaksi (1)')).toBeInTheDocument();
+    expect(within(tyolista).getByText('Valmiina (1)')).toBeInTheDocument();
     expect(within(tyolista).getByText('Kuitti puuttuu (1)')).toBeInTheDocument();
     expect(within(tyolista).getByText('Summa ei täsmää (1)')).toBeInTheDocument();
-    // 'Valmiina kirjattavaksi' on oletuksena kasassa — vain nimitäsmäys ja kuittiPuuttuu
-    // renderöityvät auki suoraan.
-    await user.click(within(tyolista).getByRole('button', { name: 'Näytä' }));
+    // Kaikki työtä vaativat ryhmät ovat auki, joten mikään rivi ei ole piilossa.
     expect(within(tyolista).getByText('PILVIPALVELU OY')).toBeInTheDocument();
     expect(within(tyolista).getByText('TUNTEMATON KAHVILA')).toBeInTheDocument();
     expect(within(tyolista).getByText('CURSOR INC')).toBeInTheDocument();
@@ -173,8 +170,8 @@ describe('TasmaysNakyma', () => {
 
     const tyolista = await screen.findByLabelText('työlista');
     expect(within(tyolista).getByText('Luonnos tehty (1)')).toBeInTheDocument();
-    expect(within(tyolista).getByText('Jo kirjattu (0)')).toBeInTheDocument();
-    expect(within(tyolista).getByText('Kuitti puuttuu (0)')).toBeInTheDocument();
+    expect(within(tyolista).queryByText(/^Jo kirjattu/)).not.toBeInTheDocument();
+    expect(within(tyolista).queryByText(/^Kuitti puuttuu/)).not.toBeInTheDocument();
   });
 
   it('luo valituista riveistä luonnokset ja siirtää ne Luonnos tehty -ryhmään', async () => {
@@ -204,16 +201,18 @@ describe('TasmaysNakyma', () => {
     await user.click(screen.getByRole('button', { name: 'Valitse kuittikansio' }));
 
     const tyolista = await screen.findByLabelText('työlista');
-    await user.click(within(tyolista).getByRole('button', { name: 'Näytä' }));
     expect(within(tyolista).getByText('7690 Ostot')).toBeInTheDocument();
-    expect(within(tyolista).getByText('sääntö')).toBeInTheDocument();
+    // Tili on jo säännöstä, joten samaa sääntöä ei tarjota uudelleen.
+    await user.click(within(tyolista).getByText('PILVIPALVELU OY'));
+    expect(screen.getByText('Ehdotus: tallennettu sääntö myyjälle')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /aina tilille/i })).not.toBeInTheDocument();
     // Täsmätty rivi on valmiiksi valittuna (rakennaTyolista: valittu = ei vielä kirjattu).
     expect(within(tyolista).getByRole('checkbox', { name: /PILVIPALVELU OY/i })).toBeChecked();
-    await user.click(screen.getByRole('button', { name: 'Luo luonnokset (1)' }));
+    await user.click(screen.getByRole('button', { name: 'Vie tarkistettaviin (1)' }));
 
     expect(await within(tyolista).findByText('Luonnos tehty (1)')).toBeInTheDocument();
-    expect(within(tyolista).getByText('Jo kirjattu (0)')).toBeInTheDocument();
-    expect(within(tyolista).getByText('Valmiina kirjattavaksi (0)')).toBeInTheDocument();
+    expect(within(tyolista).queryByText(/^Jo kirjattu/)).not.toBeInTheDocument();
+    expect(within(tyolista).queryByText(/^Valmiina/)).not.toBeInTheDocument();
     const [luonnos] = await client.listaaTositteet({ bucket: 'luonnos' });
     expect(luonnos?.viennit.find((v) => v.tili === 7690)?.debet).toBe(2500);
 
@@ -228,9 +227,8 @@ describe('TasmaysNakyma', () => {
     expect(
       screen.getByText(/1 luonnos luotu\. Se näkyy raporteissa vasta kirjattuna\./),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole('link', { name: 'Näytä luonnokset' }));
-    expect(router.state.location.pathname).toBe('/tositteet');
-    expect(lueTositeSuodattimet().bucket).toBe('luonnos');
+    await user.click(screen.getByRole('link', { name: 'Tarkista ja kirjaa' }));
+    expect(router.state.location.pathname).toBe('/tarkistettavat');
   });
 
   it('näyttää LukuVirhe-viestin ilman Electronin IPC-etuliitettä', async () => {
@@ -319,14 +317,14 @@ describe('TasmaysNakyma', () => {
     await user.click(screen.getByRole('button', { name: 'Valitse kuittikansio' }));
 
     const tyolista = await screen.findByLabelText('työlista');
-    await user.click(within(tyolista).getAllByRole('button', { name: 'Näytä' })[0] as HTMLElement);
-    await user.click(screen.getByRole('button', { name: 'Luo luonnokset (1)' }));
+    await user.click(screen.getByRole('button', { name: 'Vie tarkistettaviin (1)' }));
 
     // Luonnos on kirjassa: rivi siirtyy Luonnos tehty -ryhmään eikä ole enää valittuna, joten
     // seuraava klikkaus ei voi luoda samaa tositetta uudelleen. Ryhmä avautuu, jotta liitteen
     // virhe näkyy.
     expect(await within(tyolista).findByText('Luonnos tehty (1)')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Luo luonnokset (0)' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /^Vie tarkistettaviin/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Tarkista ja kirjaa' })).toBeInTheDocument();
     expect(
       within(tyolista).getByText(/Luonnos luotiin, mutta liite jäi tallentamatta/),
     ).toBeInTheDocument();
@@ -392,7 +390,6 @@ describe('TasmaysNakyma', () => {
     await user.click(screen.getByRole('button', { name: 'Valitse kuittikansio' }));
 
     const tyolista = await screen.findByLabelText('työlista');
-    await user.click(within(tyolista).getByRole('button', { name: 'Näytä' }));
     await user.click(within(tyolista).getByText('PILVIPALVELU OY'));
 
     const rivinTiedot = screen.getByLabelText('rivin tiedot');
@@ -550,7 +547,6 @@ describe('TasmaysNakyma', () => {
     const tyolista = await screen.findByLabelText('työlista');
     expect(await within(tyolista).findByText('Kuitti puuttuu (2)')).toBeInTheDocument();
     expect(within(tyolista).getAllByText('7690 Ostot')).toHaveLength(2);
-    expect(within(tyolista).getAllByText('historiasta')).toHaveLength(2);
     await user.click(within(tyolista).getAllByText('PILVIPALVELU OY')[0] as HTMLElement);
     const rivinTiedot = screen.getByLabelText('rivin tiedot');
     expect(within(rivinTiedot).getByText(/Ehdotus kirjaushistoriasta/)).toHaveTextContent(
@@ -572,7 +568,6 @@ describe('TasmaysNakyma', () => {
       within(rivinTiedot).queryByRole('button', { name: /samannimisille/ }),
     ).not.toBeInTheDocument();
     expect(within(tyolista).getAllByText('6800 Muut kulut')).toHaveLength(2);
-    expect(within(tyolista).getAllByText('valittu')).toHaveLength(2);
   });
 
   it('rivi ilman ehdotusta pyytää tilin, ja valinta valitsee sen luonnosta varten', async () => {
@@ -603,7 +598,7 @@ describe('TasmaysNakyma', () => {
     expect(ruutu).toBeDisabled();
     expect(ruutu).not.toBeChecked();
     expect(screen.getByText(/Tili puuttuu 1 riviltä/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Luo luonnokset (1)' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Vie tarkistettaviin (1)' })).toBeEnabled();
 
     await user.click(within(tyolista).getByText('TUNTEMATON KAHVILA'));
     await user.click(screen.getByRole('combobox', { name: 'Tili' }));
@@ -611,10 +606,9 @@ describe('TasmaysNakyma', () => {
     expect(ruutu).toBeEnabled();
     expect(ruutu).toBeChecked();
     expect(within(tyolista).getByText('7800 Edustus')).toBeInTheDocument();
-    expect(within(tyolista).getByText('valittu')).toBeInTheDocument();
     expect(screen.queryByText(/Tili puuttuu/)).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Luo luonnokset (2)' }));
+    await user.click(screen.getByRole('button', { name: 'Vie tarkistettaviin (2)' }));
     expect(await within(tyolista).findByText('Luonnos tehty (2)')).toBeInTheDocument();
     expect(
       screen.getByText(/2 luonnosta luotu\. Ne näkyvät raporteissa vasta kirjattuina\./),
@@ -647,9 +641,9 @@ describe('TasmaysNakyma', () => {
     const { user } = await renderRoute('/tasmays', { seed: SEED });
     await user.click(await screen.findByRole('button', { name: 'Valitse tiliote' }));
     const tyolista = await screen.findByLabelText('työlista');
-    expect(await within(tyolista).findByText('Valmiina kirjattavaksi (1)')).toBeInTheDocument();
+    expect(await within(tyolista).findByText('Valmiina (1)')).toBeInTheDocument();
     expect(within(tyolista).getByText('Valitse tili')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Luo luonnokset (0)' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Vie tarkistettaviin (0)' })).toBeDisabled();
   });
 
   it('kirjattuun tositteeseen täsmäävä rivi on Jo kirjattu ja linkittää tositteeseen', async () => {
@@ -684,7 +678,7 @@ describe('TasmaysNakyma', () => {
     await user.click(await screen.findByRole('button', { name: 'Valitse tiliote' }));
     const tyolista = await screen.findByLabelText('työlista');
     expect(await within(tyolista).findByText('Jo kirjattu (1)')).toBeInTheDocument();
-    expect(within(tyolista).getByText('Luonnos tehty (0)')).toBeInTheDocument();
+    expect(within(tyolista).queryByText(/^Luonnos tehty/)).not.toBeInTheDocument();
     await user.click(within(tyolista).getByRole('button', { name: 'Näytä' }));
     expect(within(tyolista).getByRole('link', { name: /^Avaa tosite/ })).toHaveAttribute(
       'href',
@@ -742,13 +736,13 @@ describe('TasmaysNakyma — kuitin lisäys riville', () => {
     const { user, client, tyolista, rivinTiedot } = await avaa();
     await user.click(within(rivinTiedot).getByRole('button', { name: /Liitä cursor\.pdf/ }));
 
-    expect(within(tyolista).getByText('Kuitti puuttuu (0)')).toBeInTheDocument();
-    expect(within(tyolista).getByText('Valmiina kirjattavaksi (1)')).toBeInTheDocument();
+    expect(within(tyolista).queryByText(/^Kuitti puuttuu/)).not.toBeInTheDocument();
+    expect(within(tyolista).getByText('Valmiina (1)')).toBeInTheDocument();
     expect(within(rivinTiedot).getByText('cursor.pdf')).toBeInTheDocument();
     expect(within(rivinTiedot).getByText('Anysphere')).toBeInTheDocument();
 
     await valitseTili(user, rivinTiedot);
-    await user.click(screen.getByRole('button', { name: 'Luo luonnokset (1)' }));
+    await user.click(screen.getByRole('button', { name: 'Vie tarkistettaviin (1)' }));
     expect(await within(tyolista).findByText('Luonnos tehty (1)')).toBeInTheDocument();
     const [tosite] = await client.listaaTositteet({ bucket: 'luonnos' });
     expect(await client.haeLiitteet(tosite?.id ?? 0)).toEqual([
@@ -774,10 +768,10 @@ describe('TasmaysNakyma — kuitin lisäys riville', () => {
     );
     const omat = await within(rivinTiedot).findByRole('list', { name: 'omat liitteet' });
     expect(within(omat).getByText('oma.pdf')).toBeInTheDocument();
-    expect(within(tyolista).getByText('Kuitti puuttuu (0)')).toBeInTheDocument();
+    expect(within(tyolista).queryByText(/^Kuitti puuttuu/)).not.toBeInTheDocument();
 
     await valitseTili(user, rivinTiedot);
-    await user.click(screen.getByRole('button', { name: 'Luo luonnokset (1)' }));
+    await user.click(screen.getByRole('button', { name: 'Vie tarkistettaviin (1)' }));
     expect(await within(tyolista).findByText('Luonnos tehty (1)')).toBeInTheDocument();
     const [tosite] = await client.listaaTositteet({ bucket: 'luonnos' });
     expect(await client.haeLiitteet(tosite?.id ?? 0)).toEqual([
@@ -831,11 +825,11 @@ describe('TasmaysNakyma — kuitin lisäys riville', () => {
     });
     expect(within(tyolista).getByText('Valitse tili')).toBeInTheDocument();
     await user.click(within(rivinTiedot).getByRole('button', { name: /Liitä cursor\.pdf/ }));
-    expect(screen.getByRole('button', { name: 'Luo luonnokset (1)' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Vie tarkistettaviin (1)' })).toBeEnabled();
     expect(within(rivinTiedot).getByRole('combobox', { name: 'Tili' })).toHaveValue('7690 Ostot');
     await user.click(within(rivinTiedot).getByRole('button', { name: 'Irrota kuitti' }));
     expect(within(tyolista).getByText('Valitse tili')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Luo luonnokset (0)' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Vie tarkistettaviin (0)' })).toBeDisabled();
   });
 
   it('Takaisin palaa käsikirjauksesta työlistaan kirjaamatta', async () => {
@@ -1354,7 +1348,7 @@ describe('TasmaysNakyma — tiliotetiedoston pudotus ja CSV-sarakkeet', () => {
     await renderRoute('/tasmays', { seed: SEED });
     expect(
       await screen.findByText(
-        'Pankin tiliote PDF:nä, camt-XML:nä, TITO-tiedostona tai CSV:nä. Jokaisesta tilitapahtumasta tulee työlistalle rivi.',
+        'Lataa kuukauden tiliote verkkopankista. PDF, camt-XML, TITO ja CSV käyvät.',
       ),
     ).toBeInTheDocument();
   });

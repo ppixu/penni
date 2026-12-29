@@ -198,19 +198,31 @@ function yksikonLoppu(iso: IsoDate, kausiKk: KausiKk): IsoDate {
  * laillinen (AlvAlkaa 15.3. → 15.3.–31.3.) ja jatko kalenteriin ankkuroitu (tietoinen
  * parannus legacyyn, joka laski alkaa + kk − 1 pv ilman ankkurointia — spec §3.1).
  * Kaikkien lähteiden puuttuessa null (ei kirjanpitoa).
+ *
+ * `ensimmainenKirjaus` = kirjan ensimmäisen tositteen päivä. Kun mitään ei ole ilmoitettu Pennissä
+ * eikä AlvAlkaa kerro alkua, sitä aiempien kausien ilmoitukset on tehty muualla: kesken vuotta
+ * aloittaneelle ei väitetä, että tammikuu on myöhässä.
  */
 export function seuraavaAlvKausi(
   raja: IsoDate | undefined,
   kausiKk: KausiPituus,
   alvAlkaa: IsoDate | undefined,
   tilikaudet: readonly Tilikausi[],
+  ensimmainenKirjaus?: IsoDate | undefined,
 ): AlvKausi | null {
+  const tilikaudenAlku = tilikaudet[0]?.alkaa;
+  const kirjanAlku =
+    tilikaudenAlku !== undefined &&
+    ensimmainenKirjaus !== undefined &&
+    alvKausiPaivalle(tilikaudenAlku, kausiKk).loppupvm < ensimmainenKirjaus
+      ? alvKausiPaivalle(ensimmainenKirjaus, kausiKk).alkupvm
+      : tilikaudenAlku;
   const alkupvm =
     raja !== undefined && raja !== ''
       ? lisaaPaivia(raja, 1)
       : alvAlkaa !== undefined && alvAlkaa !== ''
         ? alvAlkaa
-        : tilikaudet[0]?.alkaa;
+        : kirjanAlku;
   if (alkupvm === undefined) return null;
   return { alkupvm, loppupvm: alvKausiPaivalle(alkupvm, kausiKk).loppupvm };
 }

@@ -140,7 +140,7 @@ describe('muodostaTyolista', () => {
     if (!pilvi) throw new Error('rivi puuttuu');
     await tallennaTosite(
       storage,
-      riviTositteeksi(pilvi, CHART, tyolistanTositeAsetukset(1910, lueTasmaysSaannot({}))),
+      riviTositteeksi(pilvi, CHART, tyolistanTositeAsetukset(1910, lueTasmaysSaannot({}), {})),
       env,
     );
     const tulos2 = await muodostaTyolista(lahde(storage), TILIOTE, [], {
@@ -176,7 +176,12 @@ describe('muodostaTyolista: vakioviite', () => {
       { pvm: '2026-07-21', nimi: 'ASIAKAS OY', maara: c(5000) },
     ],
   };
-  const optiot = { pankkitili: 1910, chart: CHART, saannot: lueTasmaysSaannot({}) };
+  const optiot = {
+    pankkitili: 1910,
+    chart: CHART,
+    saannot: lueTasmaysSaannot({}),
+    asetukset: {},
+  };
 
   it('ehdottaa vakioviitteen tiliä, vaikka nimihistoria osoittaa muualle', async () => {
     const storage = await kirja();

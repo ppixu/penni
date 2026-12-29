@@ -1,4 +1,5 @@
 import { useKayttaja } from '@/auth/kayttajaKonteksti';
+import { Pudotusvalikko } from '@/components/Pudotusvalikko';
 import { DemoMerkki, DemoTunnus } from '@/demo/DemoMerkki';
 import { DEMO } from '@/demo/tila';
 import { cn } from '@/lib/utils';
@@ -6,18 +7,14 @@ import { onkoTasmaysSilta } from '@/tasmays/silta';
 import { Link, useRouterState } from '@tanstack/react-router';
 import {
   BookCheck,
-  FilePlus2,
   FileSpreadsheet,
   FileText,
-  Landmark,
   LayoutDashboard,
+  ListChecks,
   Percent,
   Receipt,
   Settings,
-  SquarePlus,
-  Table2,
   UserRound,
-  Users,
   X,
 } from 'lucide-react';
 import type { ComponentType, RefObject } from 'react';
@@ -44,44 +41,51 @@ interface NavKohta {
 const alla = (polku: string, juuret: readonly string[]) =>
   juuret.some((j) => polku === j || polku.startsWith(`${j}/`));
 
-const LASKUPOLUT = ['/myyntilaskut', '/ostolaskut', '/toistot', '/tuotteet', '/vakioviitteet'];
+const LASKUPOLUT = [
+  '/myyntilaskut',
+  '/ostolaskut',
+  '/toistot',
+  '/tuotteet',
+  '/vakioviitteet',
+  '/kumppanit',
+];
 
 /** Laskusivut; laskulista on tositelistan Tulot/Menot-rajaus, johon /myyntilaskut ohjaa. */
 const onLaskuissa = ({ polku, laji }: Osoite) =>
   alla(polku, LASKUPOLUT) ||
   (alla(polku, ['/tositteet']) && (laji === 'tulot' || laji === 'menot'));
 
-const NAV_ALKU: NavKohta[] = [
-  { to: '/', label: 'Kojelauta', icon: LayoutDashboard },
-  { to: '/tositteet/uusi', label: 'Uusi tosite', icon: SquarePlus },
-  {
-    to: '/tositteet',
-    label: 'Tositteet',
-    icon: Receipt,
-    paitsi: (o) => alla(o.polku, ['/tositteet/uusi']) || onLaskuissa(o),
-  },
+/** Kuukauden työ. Tiliotteen tuonti vie rivit tarkistettaviin, joten se kuuluu samaan kohtaan. */
+const KOJELAUTA: NavKohta = { to: '/', label: 'Kojelauta', icon: LayoutDashboard };
+const TARKISTETTAVAT: NavKohta = {
+  to: '/tarkistettavat',
+  label: 'Tarkistettavat',
+  icon: ListChecks,
+  myos: (o) => alla(o.polku, ['/tasmays']),
+};
+
+/** Kirjanpidon aineisto. */
+const AINEISTO: NavKohta[] = [
+  { to: '/tositteet', label: 'Tositteet', icon: Receipt, paitsi: onLaskuissa },
   { to: '/myyntilaskut', label: 'Laskut', icon: FileSpreadsheet, myos: onLaskuissa },
 ];
-
 const PALKAT: NavKohta = { to: '/palkat', label: 'Palkat', icon: UserRound };
 
-const NAV_LOPPU: NavKohta[] = [
-  { to: '/kumppanit', label: 'Kumppanit', icon: Users },
+/** Mitä kirjanpidosta seuraa: luvut ja verot. */
+const TULOKSET: NavKohta[] = [
   { to: '/raportit', label: 'Raportit', icon: FileText },
   { to: '/alv', label: 'ALV', icon: Percent },
-  { to: '/tilikartta', label: 'Tilikartta', icon: Table2 },
 ];
 
-// Harvemmin käytetyt kohdat painuvat alas kirjanvaihdon viereen.
-const NAV_ALA: NavKohta[] = [
-  { to: '/tilinpaatos', label: 'Tilinpäätös', icon: BookCheck },
-  { to: '/asetukset', label: 'Asetukset', icon: Settings },
-];
+/** Kerran vuodessa tehtävä tilinpäätös on alhaalla asetusten yläpuolella. */
+const TILINPAATOS: NavKohta = { to: '/tilinpaatos', label: 'Tilinpäätös', icon: BookCheck };
 
-const UUSI_KIRJANPITO: NavKohta = {
-  to: '/uusikirjanpito',
-  label: 'Uusi kirjanpito',
-  icon: FilePlus2,
+/** Kerran säädettävät asiat ovat asetusten takana; kohta näyttää, missä niissä ollaan. */
+const ASETUKSET: NavKohta = {
+  to: '/asetukset',
+  label: 'Asetukset',
+  icon: Settings,
+  myos: (o) => alla(o.polku, ['/tilikartta', '/tekoaly', '/kohdennukset', '/tietoja']),
 };
 
 function Erotin() {
@@ -95,9 +99,12 @@ const AKTIIVINEN = cn(
 
 function NavLinkki({
   kohta: { to, label, icon: Icon, paitsi, myos },
+  maara = 0,
   onSiirry,
 }: {
   kohta: NavKohta;
+  /** Kirjattavien määrä kohdan perässä; nollaa ei näytetä. */
+  maara?: number;
   onSiirry: () => void;
 }) {
   const polku = useRouterState({ select: (s) => s.location.pathname });
@@ -112,6 +119,7 @@ function NavLinkki({
       onClick={onSiirry}
       className={cn(
         'flex items-center gap-[9px] rounded-[8px] px-[10px] py-[7px] text-[12.5px] text-[var(--text-muted)] hover:bg-[var(--track)]',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
         'puhelin:py-[9px] puhelin:text-[14px]',
         mukana && AKTIIVINEN,
       )}
@@ -124,11 +132,17 @@ function NavLinkki({
         <>
           <Icon
             className={cn(
-              'h-4 w-4',
+              'h-4 w-4 shrink-0',
               isActive || mukana ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]',
             )}
           />
           {label}
+          {maara > 0 ? (
+            <span className="ml-auto rounded-full bg-[var(--accent-soft)] px-[6px] text-[11px] font-semibold tabular-nums text-[var(--accent)]">
+              {maara}
+              <span className="sr-only"> {maara === 1 ? 'kirjattava' : 'kirjattavaa'}</span>
+            </span>
+          ) : null}
         </>
       )}
     </Link>
@@ -138,6 +152,7 @@ function NavLinkki({
 export function Sidebar({
   kirjanpito,
   palkat,
+  kirjattavia = 0,
   auki,
   onSulje,
   sulkunappi,
@@ -145,6 +160,8 @@ export function Sidebar({
   kirjanpito: string;
   /** Palkanmaksu on käytössä: näytetään Palkat-kohta. */
   palkat: boolean;
+  /** Kirjausta odottavien luonnosten määrä valitulla tilikaudella (Tarkistettavat). */
+  kirjattavia?: number;
   /** Puhelimen levyisellä näytöllä: palkki on avattu sisällön päälle. */
   auki: boolean;
   onSulje: () => void;
@@ -153,17 +170,17 @@ export function Sidebar({
   const kayttaja = useKayttaja();
   // Täsmäytys lukee tiedostoja levyltä työpöytäsillan kautta — piilossa pelkässä selaimessa
   // (sama ehto kuin itse näkymän suojauksessa, ks. tasmays/silta.ts).
-  const nav: NavKohta[] = [
-    ...NAV_ALKU,
-    ...(palkat ? [PALKAT] : []),
-    ...(onkoTasmaysSilta() ? [{ to: '/tasmays', label: 'Tuo tiliote', icon: Landmark }] : []),
-    ...NAV_LOPPU,
+  const tiliote = onkoTasmaysSilta();
+  const ryhmat: NavKohta[][] = [
+    [KOJELAUTA, TARKISTETTAVAT],
+    [...AINEISTO, ...(palkat ? [PALKAT] : [])],
+    TULOKSET,
   ];
   return (
     <nav
       id="paavalikko"
       className={cn(
-        'print:hidden flex w-[158px] shrink-0 flex-col gap-[3px] border-r border-[var(--border)] bg-[var(--bg-subtle)] px-[11px] py-4',
+        'print:hidden flex w-[178px] shrink-0 flex-col gap-[3px] border-r border-[var(--border)] bg-[var(--bg-subtle)] px-[11px] py-4',
         'puhelin:fixed puhelin:inset-y-0 puhelin:left-0 puhelin:z-40 puhelin:w-[280px] puhelin:overflow-y-auto puhelin:shadow-[var(--shadow-pop)]',
         !auki && 'puhelin:hidden',
       )}
@@ -195,19 +212,44 @@ export function Sidebar({
         <NavigointiNapit />
       </div>
       <TilikausiValitsin />
-      {nav.map((kohta) => (
-        <NavLinkki key={kohta.to} kohta={kohta} onSiirry={onSulje} />
-      ))}
-      <div className="mt-auto flex flex-col gap-[3px]">
-        {NAV_ALA.map((kohta) => (
-          <NavLinkki key={kohta.to} kohta={kohta} onSiirry={onSulje} />
-        ))}
-        <Erotin />
-        {/* Demossa ei luoda uutta kirjaa: muistissa oleva demokirja palautetaan latauksella. */}
-        {DEMO ? <DemoMerkki /> : <NavLinkki kohta={UUSI_KIRJANPITO} onSiirry={onSulje} />}
-        <Erotin />
-        <KirjanVaihto kirjanpito={kirjanpito} />
+      <div className="mb-3">
+        <Pudotusvalikko nimi="+ Lisää" koko>
+          <Link to="/tositteet/uusi" onClick={onSulje}>
+            Kuitti tai tosite
+          </Link>
+          {tiliote && (
+            <Link to="/tasmays" onClick={onSulje}>
+              Tiliote
+            </Link>
+          )}
+          <Link to="/myyntilaskut/uusi" onClick={onSulje}>
+            Lasku asiakkaalle
+          </Link>
+        </Pudotusvalikko>
       </div>
+      {/* Matalassa ikkunassa vain linkit vierivät: kirjan vaihdon valikko on sivupalkkia leveämpi,
+          joten se ei saa jäädä vierivän alueen sisään. */}
+      <div className="-mx-[3px] flex min-h-0 flex-1 flex-col overflow-y-auto px-[3px] puhelin:flex-none puhelin:overflow-visible">
+        {ryhmat.map((kohdat) => (
+          <div key={kohdat[0]?.to} className="mb-3 flex flex-col gap-[2px]">
+            {kohdat.map((kohta) => (
+              <NavLinkki
+                key={kohta.to}
+                kohta={kohta}
+                maara={kohta === TARKISTETTAVAT ? kirjattavia : 0}
+                onSiirry={onSulje}
+              />
+            ))}
+          </div>
+        ))}
+        <div className="mt-auto flex flex-col gap-[3px]">
+          <NavLinkki kohta={TILINPAATOS} onSiirry={onSulje} />
+          <NavLinkki kohta={ASETUKSET} onSiirry={onSulje} />
+          {DEMO && <DemoMerkki />}
+        </div>
+      </div>
+      <Erotin />
+      <KirjanVaihto kirjanpito={kirjanpito} />
       {kayttaja && (
         <div className="mt-2 px-[5px] text-[10.5px] text-[var(--text-subtle)]">
           <div className="truncate">{kayttaja.kayttaja.nimi ?? kayttaja.kayttaja.email}</div>

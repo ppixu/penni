@@ -317,7 +317,11 @@ describe('rakennaVienti', () => {
   it('työntekijärekisteri jää pois oletuksena, ja LUEMINUT kertoo kummankin tilanteen', async () => {
     const { client } = await luoKirja();
     const lue = async (tyontekijatMukaan?: boolean) => {
-      const { tiedostonimi, zip } = await rakennaVienti({ client, nyt: NYT, tyontekijatMukaan });
+      const { tiedostonimi, zip } = await rakennaVienti({
+        client,
+        nyt: NYT,
+        ...(tyontekijatMukaan !== undefined ? { tyontekijatMukaan } : {}),
+      });
       const juuri = tiedostonimi.replace(/\.zip$/, '');
       const teksti = (nimi: string) =>
         new TextDecoder().decode(pura(zip).get(`${juuri}/${nimi}`) as Uint8Array);

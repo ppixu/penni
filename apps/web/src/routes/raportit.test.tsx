@@ -69,8 +69,9 @@ describe('Raportit-näkymä', () => {
       'Tuloslaskelma kuukausittain',
       'Tase-erittely',
     ]);
-    // Tase opens by default, on the general layout rather than PMA.
-    expect(valitsin).toHaveValue('tase');
+    // Oletuksena tuloslaskelma; tase tulee yleisellä kaavalla, ei PMA:lla.
+    expect(valitsin).toHaveValue('tulos');
+    await userEvent.selectOptions(valitsin, 'tase');
     expect(await screen.findByText('Yleinen tase-rivi')).toBeInTheDocument();
     expect(screen.queryByText('PMA-rivi')).not.toBeInTheDocument();
   });
@@ -192,6 +193,7 @@ describe('Raportit-näkymä', () => {
     const valitsin = await screen.findByLabelText('Raportti');
     await within(valitsin).findByRole('option', { name: 'Tase kuukausittain' });
     const otsikko = () => screen.getByRole('heading', { level: 1, hidden: true });
+    await user.selectOptions(valitsin, 'Tase');
     expect(otsikko()).toHaveTextContent(/^Demo Oy – Tase 31\.12\.2026$/);
     await user.selectOptions(valitsin, 'Tase-erittely');
     expect(otsikko()).toHaveTextContent(/^Demo Oy – Tase-erittely 31\.12\.2026$/);

@@ -2,6 +2,7 @@ import { viimeisinIlmoitettu } from '@/alv/alvKaudet';
 import { useInit, useTositteet } from '@/app/kysely';
 import { useValittuTilikausi } from '@/tilikausi/valittuTilikausi';
 import { TositeTyyppi } from '@penni/engine';
+import { useState } from 'react';
 import {
   KUUKAUSIVALINNAT,
   type Kuukausi,
@@ -71,7 +72,7 @@ const KENTTA =
 /**
  * Aikavälin valinta valitun tilikauden sisällä: pikavalintanapit (Q-napeista merkitään
  * kuluva tai jo päättynyt mutta alv:ltaan ilmoittamaton neljännes; "Tämä vuosi" = koko kausi, joka on myös
- * oletus) sekä Alkaen/Asti-kentät, jotka eivät päästä kauden ulkopuolelle. Kuukausittain alv:n
+ * oletus) sekä "Muu aika" -napin takana Alkaen/Asti-kentät, jotka eivät päästä kauden ulkopuolelle. Kuukausittain alv:n
  * ilmoittavalle näytetään lisäksi kuukausirivi, josta merkitään samoin työn alla oleva kuukausi.
  * Päivän muokkaus irrottaa pikavalinnasta (kutsuja asettaa valinnaksi null), jottei aktiivinen
  * nappi valehtele näytetystä välistä. Palauttaa fragmentin — kutsujan flex-rivi asettelee osat.
@@ -90,6 +91,9 @@ export function Aikavalitsin({
   const { data: init } = useInit();
   const { kausi } = useValittuTilikausi();
   const tanaan = paikallinenTanaan();
+  // Päiväkentät ovat piilossa, kunnes omaa aikaa tarvitaan; käsin syötetty väli pitää ne auki.
+  const [omaAuki, setOmaAuki] = useState(false);
+  const kentat = omaAuki || valinta === null;
   // Työn alla oleva neljännes/kuukausi: ensimmäinen päättynyt, jonka alv:ta ei ole vielä
   // ilmoitettu (sama raja kuin alv-sivulla), muuten kuluva. Merkintä kertoo kumpi: "Q3
   // (ilmoittamatta)" / "Syyskuu (ilmoittamatta)" tai "(tämä neljännes)" / "(tämä kuukausi)".
@@ -153,6 +157,17 @@ export function Aikavalitsin({
                   : v.label,
             ),
           )}
+          <button
+            type="button"
+            aria-expanded={kentat}
+            onClick={() => {
+              if (valinta === null) onValinta('tilikausi');
+              setOmaAuki(!kentat);
+            }}
+            className={`${NAPPI} ${valinta === null ? VALITTU : VALITSEMATON}`}
+          >
+            Muu aika
+          </button>
         </div>
         {kuukausittain && (
           <fieldset className={RIVI}>
@@ -167,28 +182,32 @@ export function Aikavalitsin({
           </fieldset>
         )}
       </fieldset>
-      <label className={KENTTA}>
-        Alkaen
-        <input
-          type="date"
-          value={vali.alkupvm}
-          min={kausi?.alkaa}
-          max={kausi?.loppuu}
-          onChange={(e) => onPaiva('alkupvm', e.target.value)}
-          className="rounded-[6px] border border-[var(--border-strong)] px-[10px] py-2 text-[13px] tabular-nums"
-        />
-      </label>
-      <label className={KENTTA}>
-        Asti
-        <input
-          type="date"
-          value={vali.loppupvm}
-          min={kausi?.alkaa}
-          max={kausi?.loppuu}
-          onChange={(e) => onPaiva('loppupvm', e.target.value)}
-          className="rounded-[6px] border border-[var(--border-strong)] px-[10px] py-2 text-[13px] tabular-nums"
-        />
-      </label>
+      {kentat && (
+        <>
+          <label className={KENTTA}>
+            Alkaen
+            <input
+              type="date"
+              value={vali.alkupvm}
+              min={kausi?.alkaa}
+              max={kausi?.loppuu}
+              onChange={(e) => onPaiva('alkupvm', e.target.value)}
+              className="rounded-[6px] border border-[var(--border-strong)] px-[10px] py-2 text-[13px] tabular-nums"
+            />
+          </label>
+          <label className={KENTTA}>
+            Asti
+            <input
+              type="date"
+              value={vali.loppupvm}
+              min={kausi?.alkaa}
+              max={kausi?.loppuu}
+              onChange={(e) => onPaiva('loppupvm', e.target.value)}
+              className="rounded-[6px] border border-[var(--border-strong)] px-[10px] py-2 text-[13px] tabular-nums"
+            />
+          </label>
+        </>
+      )}
     </>
   );
 }

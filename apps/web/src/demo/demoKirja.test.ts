@@ -31,6 +31,19 @@ describe('demokirja', () => {
     expect(luonnokset.every((t) => t.liitteita === 1)).toBe(true);
   });
 
+  it('ei vähennä alv:tä asiakaslounaista (edustus, AVL 114 §)', async () => {
+    const { client } = await luoDemokirja();
+    const kaikki = [
+      ...(await client.listaaTositteet({ bucket: 'kirjanpidossa' })),
+      ...(await client.listaaTositteet({ bucket: 'luonnos' })),
+    ].filter((t) => /lounas/i.test(t.otsikko ?? ''));
+    expect(kaikki).toHaveLength(3);
+    for (const t of kaikki) {
+      expect(t.viennit.map((v) => v.tili).sort()).toEqual([1930, 7530]);
+      expect(t.viennit.every((v) => v.alvKoodi === 0)).toBe(true);
+    }
+  });
+
   it('pitää pankkitilin plussalla ja Q3:n alv:n ilmoittamatta', async () => {
     const { client } = await luoDemokirja();
     const asetukset = await client.haeAsetukset();

@@ -39,6 +39,7 @@ import type {
   SaldotTulos,
   StoredTosite,
   SuoritusSyote,
+  Tili,
   Tilikausi,
   TilinpaatosDoc,
   TilinpaatosParams,
@@ -56,7 +57,7 @@ import type {
   Vakioviite,
   VakioviiteSyote,
 } from '@penni/engine';
-import { ResourceError, type TiliData, TositeTyyppi } from '@penni/engine';
+import { ResourceError, type TiliData, TositeTyyppi, lataaKartta } from '@penni/engine';
 import {
   keepPreviousData,
   useMutation,
@@ -64,7 +65,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 /** Stable query keys (one place, so invalidation in 0E-2b matches). */
 export const avaimet = {
@@ -98,6 +99,16 @@ export const avaimet = {
 export function useInit() {
   const client = useKpClient();
   return useQuery<InitBundle>({ queryKey: avaimet.init, queryFn: () => client.haeInit() });
+}
+
+/** Tilikartta numeron mukaan; tyhjä, kunnes kirja on latautunut. */
+export function useTilitNumeroittain(): ReadonlyMap<number, Tili> {
+  const { data: init } = useInit();
+  const tilit = init?.tilit;
+  return useMemo(
+    () => new Map((tilit ? lataaKartta(tilit) : []).map((t) => [t.numero, t])),
+    [tilit],
+  );
 }
 
 export function useSaldot(params: SaldotParams, enabled = true) {
@@ -163,14 +174,20 @@ export function useLiitteet(tositeId: number, enabled = true) {
   });
 }
 
-/** Tallenna uusi liite tositteelle. Mitätöi tositteen liitelistan. */
+/** Liitemuutoksen jälkeen: tositteen liitelista ja listat, joiden rivillä on liitemäärä. */
+function mitatoiLiitteenKyselyt(qc: ReturnType<typeof useQueryClient>, tositeId: number) {
+  for (const queryKey of [avaimet.liitteet(tositeId), ['tositteet'], ['menot'], ['tulot']])
+    void qc.invalidateQueries({ queryKey });
+}
+
+/** Tallenna uusi liite tositteelle. Mitätöi tositteen liitelistan ja listojen liitemäärät. */
 export function useTallennaLiite() {
   const client = useKpClient();
   const qc = useQueryClient();
   const mutaatio = useMutation<LiiteMeta, unknown, UusiLiite>({
     mutationFn: (liite) => client.tallennaLiite(liite),
     onSuccess: (_r, liite) => {
-      void qc.invalidateQueries({ queryKey: avaimet.liitteet(liite.tosite) });
+      mitatoiLiitteenKyselyt(qc, liite.tosite);
     },
   });
   return { tallenna: (l: UusiLiite) => mutaatio.mutateAsync(l), tallentaa: mutaatio.isPending };
@@ -186,7 +203,7 @@ export function useLisaaLiite() {
   const mutaatio = useMutation<LiiteMeta, unknown, UusiLiite>({
     mutationFn: (liite) => client.lisaaLiite(liite),
     onSuccess: (_r, liite) => {
-      void qc.invalidateQueries({ queryKey: avaimet.liitteet(liite.tosite) });
+      mitatoiLiitteenKyselyt(qc, liite.tosite);
     },
   });
   return { lisaa: (l: UusiLiite) => mutaatio.mutateAsync(l), lisaamassa: mutaatio.isPending };
@@ -199,7 +216,7 @@ export function usePoistaLiite(tositeId: number) {
   const mutaatio = useMutation<void, unknown, number>({
     mutationFn: (id) => client.poistaLiite(id),
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: avaimet.liitteet(tositeId) });
+      mitatoiLiitteenKyselyt(qc, tositeId);
     },
   });
   return { poista: (id: number) => mutaatio.mutateAsync(id), poistaa: mutaatio.isPending };
@@ -648,7 +665,7 @@ export function useTallennaRyhmalasku() {
   return { tallenna, virheviesti, tallentaa: mutaatio.isPending };
 }
 
-/** Kirjaa suoritus laskun erälle. Invalidoi laskulistan, tositteet ja saldot. */
+/** Kirjaa maksu laskun erälle. Invalidoi laskulistan, tositteet ja saldot. */
 /** Laskuluonnokset (tila 50–99: myyntilasku ja maksumuistutus) Tulot-näkymän Lähtevät-välilehteen. */
 export function useLaskuluonnokset(enabled = true) {
   const client = useKpClient();
@@ -1211,7 +1228,7 @@ export function alvVirheViesti(e: unknown): string {
   if (e instanceof ResourceError) {
     switch (e.code) {
       case 'JOILMOITETTU':
-        return 'Kausi on jo ilmoitettu';
+        return 'Kausi on jo lukittu';
       case 'EITILITYSTA':
         return 'Kaudella ei ole tilitettävää arvonlisäveroa';
       case 'EIALVTILIA':

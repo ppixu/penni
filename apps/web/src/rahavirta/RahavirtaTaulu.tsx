@@ -1,5 +1,5 @@
 import { useInit } from '@/app/kysely';
-import { LajiteltavaOtsikko } from '@/components/LajiteltavaOtsikko';
+import { LajiteltavaOtsikko, sarakeLuokka } from '@/components/LajiteltavaOtsikko';
 import { Button } from '@/components/ui/button';
 import { MuistutusDialog } from '@/laskutus/MuistutusDialog';
 import { SuoritusDialog } from '@/laskutus/SuoritusDialog';
@@ -68,6 +68,9 @@ export const voiMuistuttaa = (r: RahavirtaRivi, tanaan: string): boolean =>
   r.erapvm !== undefined &&
   r.erapvm < tanaan;
 
+/** Puhelimella rivi pinotaan: selite ja summa, alla päivä ja avoin, viimeisenä toiminnot. */
+const PUHELIN_RIVI = 'puhelin:grid puhelin:grid-cols-[minmax(0,1fr)_auto]';
+
 const onLuonnos = (r: RahavirtaRivi): boolean =>
   r.tila >= TositeTila.LUONNOS && r.tila < TositeTila.KIRJANPIDOSSA;
 
@@ -123,6 +126,7 @@ export function RahavirtaTaulu({
       ? [
           {
             id: 'valinta',
+            meta: { puhelimella: false },
             header: () => <span className="sr-only">Valitse muistutettavaksi</span>,
             cell: ({ row }) => {
               const r = row.original;
@@ -141,7 +145,12 @@ export function RahavirtaTaulu({
           } satisfies ColumnDef<RahavirtaRivi>,
         ]
       : []),
-    { id: 'pvm', header: 'Pvm', accessorFn: (r) => muotoilePvm(r.pvm) },
+    {
+      id: 'pvm',
+      header: 'Pvm',
+      accessorFn: (r) => muotoilePvm(r.pvm),
+      meta: { puhelinLuokka: 'puhelin:col-start-1 puhelin:row-start-2 puhelin:pt-0' },
+    },
     {
       id: 'otsikko',
       header: 'Selite',
@@ -152,11 +161,18 @@ export function RahavirtaTaulu({
         if (tunniste && r.otsikko) return `${tunniste} · ${r.otsikko}`;
         return tunniste ?? r.otsikko ?? '—';
       },
+      meta: { puhelinLuokka: 'puhelin:col-start-1 puhelin:row-start-1 puhelin:break-words' },
     },
-    { id: 'kumppani', header: 'Kumppani', accessorFn: (r) => r.kumppaniNimi ?? '—' },
+    {
+      id: 'kumppani',
+      header: 'Kumppani',
+      accessorFn: (r) => r.kumppaniNimi ?? '—',
+      meta: { puhelimella: false },
+    },
     {
       id: 'laji',
       header: 'Laji',
+      meta: { puhelimella: false },
       cell: ({ row }) => (
         <span className="inline-flex items-center gap-1.5">
           {row.original.muistutus ? 'Muistutus' : onkoLasku(row.original) ? 'Lasku' : 'Suora'}
@@ -177,30 +193,33 @@ export function RahavirtaTaulu({
       id: 'netto',
       header: 'Netto',
       accessorFn: (r) => muotoileEuro(r.netto),
-      meta: { oikealle: true },
+      meta: { oikealle: true, puhelimella: false },
     },
     {
       id: 'alv',
       header: 'ALV',
       accessorFn: (r) => muotoileEuro(r.alv),
-      meta: { oikealle: true },
+      meta: { oikealle: true, puhelimella: false },
     },
     {
       id: 'summa',
       header: 'Summa',
       accessorFn: (r) => muotoileEuro(r.summa),
-      meta: { oikealle: true },
+      meta: { oikealle: true, puhelinLuokka: 'puhelin:col-start-2 puhelin:row-start-1' },
     },
     {
       id: 'erapvm',
       header: 'Eräpvm',
       accessorFn: (r) => (r.erapvm ? muotoilePvm(r.erapvm) : '—'),
-      meta: { oikealle: true },
+      meta: { oikealle: true, puhelimella: false },
     },
     {
       id: 'avoin',
       header: 'Avoin',
-      meta: { oikealle: true },
+      meta: {
+        oikealle: true,
+        puhelinLuokka: 'puhelin:col-start-2 puhelin:row-start-2 puhelin:pt-0',
+      },
       cell: ({ row }) => {
         const r = row.original;
         // Muistutusrivillä ei ole omaa tilaa: yhteinen erä kuuluu alkuperäisen laskun riville.
@@ -234,10 +253,14 @@ export function RahavirtaTaulu({
     },
     {
       id: 'merkit',
+      meta: { puhelimella: false },
       header: () => <span className="sr-only">Kuitti ja alkuperä</span>,
       cell: ({ row }) => (
         <span className="inline-flex items-center gap-2">
-          <LiiteMerkki liitteita={row.original.liitteita} />
+          <LiiteMerkki
+            liitteita={row.original.liitteita}
+            odottaaKuittia={row.original.kuittiPuuttuu === true}
+          />
           <AlkuperaLippu alkupera={row.original.alkupera} />
         </span>
       ),
@@ -245,38 +268,42 @@ export function RahavirtaTaulu({
     {
       id: 'maksu',
       header: '',
+      meta: {
+        puhelinLuokka: 'puhelin:col-span-2 puhelin:row-start-3 puhelin:pt-0 puhelin:empty:hidden',
+      },
       // Napit saavat rivittyä, jotta taulukko mahtuu 1280 pikselin ikkunaan.
-      cell: ({ row }) => (
-        <span className="flex flex-wrap items-center gap-1.5">
-          {voiMuistuttaa(row.original, tanaan) && (
-            <Button
-              variant="sec"
-              size="compact"
-              type="button"
-              aria-label={`Muistuta laskusta ${row.original.numero ?? row.original.tosite}`}
-              onClick={(e) => {
-                e.stopPropagation(); // ei rivinavigointia
-                setMuistutettavat([row.original]);
-              }}
-            >
-              Muistuta
-            </Button>
-          )}
-          {row.original.avoin !== 0 && (
-            <Button
-              variant="sec"
-              size="compact"
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation(); // ei rivinavigointia
-                setMaksuRivi(row.original);
-              }}
-            >
-              Kirjaa maksu
-            </Button>
-          )}
-        </span>
-      ),
+      cell: ({ row }) =>
+        !voiMuistuttaa(row.original, tanaan) && row.original.avoin === 0 ? null : (
+          <span className="flex flex-wrap items-center gap-1.5">
+            {voiMuistuttaa(row.original, tanaan) && (
+              <Button
+                variant="sec"
+                size="compact"
+                type="button"
+                aria-label={`Muistuta laskusta ${row.original.numero ?? row.original.tosite}`}
+                onClick={(e) => {
+                  e.stopPropagation(); // ei rivinavigointia
+                  setMuistutettavat([row.original]);
+                }}
+              >
+                Muistuta
+              </Button>
+            )}
+            {row.original.avoin !== 0 && (
+              <Button
+                variant="sec"
+                size="compact"
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation(); // ei rivinavigointia
+                  setMaksuRivi(row.original);
+                }}
+              >
+                Kirjaa maksu
+              </Button>
+            )}
+          </span>
+        ),
     },
   ];
 
@@ -312,15 +339,18 @@ export function RahavirtaTaulu({
           </span>
         </div>
       )}
-      <table className="w-full border-collapse text-[12.5px]">
-        <thead>
+      <table className="w-full border-collapse text-[12.5px] puhelin:block">
+        <thead className="puhelin:block">
           {table.getHeaderGroups().map((hg) => (
-            <tr key={hg.id}>
+            <tr key={hg.id} className={PUHELIN_RIVI}>
               {hg.headers.map((h) => {
                 const kentta = h.column.id;
                 if (!onRahavirtaLajittelukentta(kentta)) {
                   return (
-                    <th key={h.id} className="px-[10px] pb-[7px]">
+                    <th
+                      key={h.id}
+                      className={`px-[10px] pb-[7px] puhelin:px-[5px] ${sarakeLuokka(h.column.columnDef.meta)}`}
+                    >
                       {flexRender(h.column.columnDef.header, h.getContext())}
                     </th>
                   );
@@ -332,6 +362,7 @@ export function RahavirtaTaulu({
                     nouseva={lajittelu.suunta === 'nouseva'}
                     saavutettavaNimi={`Lajittele ${RAHAVIRTA_KENTAN_NIMI[kentta as RahavirtaLajittelukentta]} mukaan`}
                     oikealle={h.column.columnDef.meta?.oikealle}
+                    luokka={sarakeLuokka(h.column.columnDef.meta)}
                     onLajittele={() => onLajittelu(seuraavaRahavirtaLajittelu(lajittelu, kentta))}
                   >
                     {flexRender(h.column.columnDef.header, h.getContext())}
@@ -341,7 +372,7 @@ export function RahavirtaTaulu({
             </tr>
           ))}
         </thead>
-        <tbody>
+        <tbody className="puhelin:block">
           {table.getRowModel().rows.map((row) => {
             const r = row.original;
             // Tositteeksi avattu rivi selataan listan järjestyksessä (ks. listanJarjestys.ts).
@@ -358,20 +389,21 @@ export function RahavirtaTaulu({
                 key={row.id}
                 onClick={avaa}
                 onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return; // rivin linkit ja painikkeet
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
                     avaa();
                   }
                 }}
                 tabIndex={0}
-                className="cursor-pointer border-t border-[var(--border)] hover:bg-[var(--bg-subtle)]"
+                className={`cursor-pointer border-t border-[var(--border)] hover:bg-[var(--bg-subtle)] ${PUHELIN_RIVI}`}
               >
                 {row.getVisibleCells().map((cell) => (
                   <td
                     key={cell.id}
-                    className={`px-[10px] py-[9px] tabular-nums ${
+                    className={`px-[10px] py-[9px] tabular-nums puhelin:px-[5px] ${
                       cell.column.columnDef.meta?.oikealle ? 'text-right' : ''
-                    }`}
+                    } ${sarakeLuokka(cell.column.columnDef.meta)}`}
                   >
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}
                   </td>

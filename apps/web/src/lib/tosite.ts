@@ -1,4 +1,10 @@
-import { type Tosite, TositeTyyppi, type TositeVienti } from '@penni/engine';
+import {
+  type IsoDate,
+  type Tosite,
+  TositeTila,
+  TositeTyyppi,
+  type TositeVienti,
+} from '@penni/engine';
 import type { Cents } from '@penni/euro';
 
 /** A voucher's gross magnitude = Σ debet (a balanced voucher has Σdebet === Σkredit). Integer cents. */
@@ -81,4 +87,13 @@ export function onLasku(t: LaskuKentat): boolean {
  */
 export function tyypinVoiVaihtaa(t: LaskuKentat): boolean {
   return t.tyyppi < TositeTyyppi.JARJESTELMATOSITE && !onLasku(t);
+}
+
+/** Osuuko kirjattu tosite lukittuun kauteen (sama sääntö kuin moottorissa). */
+export function onLukittu(
+  tosite: Pick<Tosite, 'tila' | 'pvm' | 'viennit'>,
+  raja: IsoDate | undefined,
+): boolean {
+  if (raja === undefined || raja === '' || tosite.tila < TositeTila.KIRJANPIDOSSA) return false;
+  return tosite.pvm <= raja || tosite.viennit.some((v) => v.pvm <= raja);
 }

@@ -195,7 +195,11 @@ describe('/palkat', () => {
 
   /** Huhtikuun ajo ja sen OmaVero-maksu kirjattuna tiliotteelta ilman erää. */
   const ajoJaTiliotemaksu = (client: KpClient) => ajoJaMaksu(client, 66_168);
-  async function ajoJaMaksu(client: KpClient, summa: number, tila = TositeTila.KIRJANPIDOSSA) {
+  async function ajoJaMaksu(
+    client: KpClient,
+    summa: number,
+    tila: number = TositeTila.KIRJANPIDOSSA,
+  ) {
     await huhtikuunAjo(client);
     const v = (tili: number, debet: number, kredit: number) => ({
       tili,

@@ -1,35 +1,32 @@
 import { verokausiHistoria, viimeisinIlmoitettu } from '@/alv/alvKaudet';
-import { useInit, useSaldot, useTositteet } from '@/app/kysely';
+import { maksamatonAlv } from '@/alv/maksamatonAlv';
+import { useEnsimmainenKirjaus } from '@/alv/useEnsimmainenKirjaus';
+import { useAlvLaskelma, useInit, useSaldot, useTositteet } from '@/app/kysely';
 import { KpiKortti } from '@/components/KpiKortti';
 import { TositeSumma } from '@/components/TositeSumma';
 import { TositeTyyppiIkoni } from '@/components/TositeTyyppiIkoni';
 import { TopBar } from '@/components/shell/TopBar';
-import { Button } from '@/components/ui/button';
 import { Tervetuloa } from '@/kirjanpito/Tervetuloa';
 import { useKayttamatonKirja } from '@/kirjanpito/useKayttamatonKirja';
+import { Aloitus } from '@/kojelauta/Aloitus';
+import { Paatoiminnot } from '@/kojelauta/Paatoiminnot';
 import { RengasKaavio } from '@/kojelauta/RengasKaavio';
 import { TuloslaskelmaKortti } from '@/kojelauta/TuloslaskelmaKortti';
 import { TulosvirtaKaavio } from '@/kojelauta/TulosvirtaKaavio';
-import { type Huomio, kojelaudanHuomiot } from '@/kojelauta/huomiot';
+import { type Huomio, eraantyvaAlvKausi, kojelaudanHuomiot } from '@/kojelauta/huomiot';
 import { tulosjako } from '@/kojelauta/tulosjako';
-import { tositeTyyppiLabel } from '@/lib/tosite';
+import { onLukittu, tositeTyyppiLabel } from '@/lib/tosite';
 import { cn } from '@/lib/utils';
+import { usePuuttuvatKuitit } from '@/tarkistettavat/useTarkistettavat';
 import { useValittuTilikausi } from '@/tilikausi/valittuTilikausi';
 import { paikallinenTanaan } from '@/tositteet/pikavalinnat';
-import { lueTositeSuodattimet, tallennaTositeSuodattimet } from '@/tositteet/suodattimet';
-import { onkoTyopoyta } from '@/tuonti/silta';
 import { Luonne, TositeTyyppi, lataaKartta, nimi, onko, tiliTyypilla } from '@penni/engine';
-import { type Cents, muotoileEuro, muotoilePvm } from '@penni/euro';
+import { type Cents, Euro, muotoileEuro, muotoilePvm } from '@penni/euro';
 import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { ArrowRight, Lightbulb, OctagonAlert, TriangleAlert } from 'lucide-react';
 import { useMemo } from 'react';
 
 export const Route = createFileRoute('/')({ component: Etusivu });
-
-// /tositteet/uusi arrives in 0E-2b; a string-typed target (as Sidebar does for its nav) keeps
-// the typed router from rejecting the not-yet-generated path.
-const UUSI_TOSITE: string = '/tositteet/uusi';
-const TUONTI: string = '/tuonti';
 
 const OTSIKKO =
   'mb-2 text-[9.5px] font-semibold uppercase tracking-[0.6px] text-[var(--text-subtle)]';
@@ -68,6 +65,18 @@ function Kojelauta() {
   );
   const { data: luonnokset } = useTositteet({ bucket: 'luonnos', ...kaudelta }, init !== undefined);
   const { data: alvIlmoitukset } = useTositteet({ tyyppi: TositeTyyppi.ALVLASKELMA });
+  const { rivit: kuitittomat } = usePuuttuvatKuitit(kausi);
+  // Uusi kirja: ei tositteita eikä saldoja aiemmiltakaan kausilta.
+  const tyhjaKirja =
+    tositteet?.length === 0 &&
+    luonnokset?.length === 0 &&
+    saldot !== undefined &&
+    [...saldot.values()].every((s) => s === 0);
+  const ilmoitettuAsti =
+    init && alvIlmoitukset
+      ? viimeisinIlmoitettu(init.asetukset.AlvIlmoitettu, alvIlmoitukset)
+      : undefined;
+  const ensimmainen = useEnsimmainenKirjaus(alvIlmoitukset !== undefined && !ilmoitettuAsti);
 
   const chart = useMemo(() => (init ? lataaKartta(init.tilit) : []), [init]);
   const summa = (mask: number): Cents =>
@@ -82,7 +91,10 @@ function Kojelauta() {
   const tulos = yksi(Luonne.KAUDENTULOS);
   const pankki = summa(Luonne.PANKKITILI);
   const saatavat = summa(Luonne.MYYNTISAATAVA);
-  const alvVelka = yksi(Luonne.ALVVELKA);
+  // Tilittämätön alv: myynnin vero miinus vähennettävä. Pelkkä velkatili näyttäisi liikaa.
+  const alv = Euro.sub(yksi(Luonne.ALVVELKA), yksi(Luonne.ALVSAATAVA));
+
+  const verovelka = summa(Luonne.VEROVELKA);
 
   // Saldotaulu: kaikki tilit, joilla on saldoa, numerojärjestyksessä ryhmittäin.
   const saldoRivit = useMemo(() => {
@@ -103,8 +115,26 @@ function Kojelauta() {
     [chart, saldot],
   );
 
+  const alvPohja =
+    init && alvIlmoitukset && ensimmainen.valmis
+      ? {
+          tanaan,
+          asetukset: init.asetukset,
+          tilikaudet: kaudet,
+          kausiKk: verokausiHistoria(init.asetukset),
+          alvIlmoitettuAsti: ilmoitettuAsti,
+          ensimmainenKirjaus: ensimmainen.pvm,
+        }
+      : undefined;
+  const eraantyva = alvPohja && eraantyvaAlvKausi(alvPohja);
+  const { data: alvLaskelma } = useAlvLaskelma(
+    eraantyva?.kausi ?? { alkupvm: '', loppupvm: '' },
+    Boolean(eraantyva),
+  );
+  const alvMaksettava = eraantyva ? alvLaskelma?.maksettava : undefined;
+
   const huomiot = useMemo<Huomio[]>(() => {
-    if (!init || !saldot || !luonnokset || !alvIlmoitukset) return [];
+    if (!init || !saldot || !luonnokset || !alvIlmoitukset || !ensimmainen.valmis) return [];
     let vastaavaa = 0;
     let vastattavaa = 0;
     for (const [numero, s] of saldot) {
@@ -116,12 +146,31 @@ function Kojelauta() {
       asetukset: init.asetukset,
       tilikaudet: kaudet,
       kausiKk: verokausiHistoria(init.asetukset),
-      alvIlmoitettuAsti: viimeisinIlmoitettu(init.asetukset.AlvIlmoitettu, alvIlmoitukset),
+      alvIlmoitettuAsti: ilmoitettuAsti,
+      ensimmainenKirjaus: ensimmainen.pvm,
+      alvMaksettava,
+      maksamatonAlv: maksamatonAlv(alvIlmoitukset, chart, verovelka),
       luonnoksia: luonnokset.length,
+      puuttuviaKuitteja: kuitittomat.filter((t) => !onLukittu(t, init.asetukset.TilitPaatetty))
+        .length,
       vastaavaa,
       vastattavaa,
     });
-  }, [init, saldot, luonnokset, alvIlmoitukset, kaudet, tanaan]);
+  }, [
+    init,
+    saldot,
+    luonnokset,
+    kuitittomat,
+    alvMaksettava,
+    alvIlmoitukset,
+    chart,
+    verovelka,
+    ilmoitettuAsti,
+    ensimmainen.pvm,
+    ensimmainen.valmis,
+    kaudet,
+    tanaan,
+  ]);
 
   const recent = [...(tositteet ?? [])]
     .sort((a, b) => (a.pvm < b.pvm ? 1 : a.pvm > b.pvm ? -1 : b.id - a.id))
@@ -136,129 +185,126 @@ function Kojelauta() {
             ? `${init.asetukset.Nimi ?? ''} · Tilikausi ${muotoilePvm(kausi.alkaa)}–${muotoilePvm(kausi.loppuu)}`
             : init?.asetukset.Nimi
         }
-        toiminnot={
-          <>
-            {/* Tuonti lukee tiedoston suoraan levyltä työpöytäsillan kautta — piilossa pelkässä
-                selaimessa (sama ehto kuin itse näkymän suojauksessa, ks. tuonti/silta.ts). */}
-            {onkoTyopoyta() && (
-              <Button asChild variant="sec">
-                <Link to={TUONTI}>Tuo Kitsas-kirjanpito</Link>
-              </Button>
-            )}
-            <Button asChild>
-              <Link to={UUSI_TOSITE}>+ Uusi tosite</Link>
-            </Button>
-          </>
-        }
       />
-      <section aria-label="kojelauta" className="flex-1 overflow-auto px-[22px] py-5">
-        {huomiot.length > 0 && (
-          <ul aria-label="huomiot" className="mb-4 flex flex-col gap-2">
-            {huomiot.map((h) => (
-              <HuomioKortti key={h.avain} huomio={h} />
-            ))}
-          </ul>
-        )}
+      {tyhjaKirja ? (
+        <section aria-label="kojelauta" className="flex-1 overflow-auto px-[22px] py-5">
+          <Aloitus />
+        </section>
+      ) : (
+        <section aria-label="kojelauta" className="flex-1 overflow-auto px-[22px] py-5">
+          <Paatoiminnot />
+          {huomiot.length > 0 && (
+            <ul aria-label="huomiot" className="mb-4 flex flex-col gap-2">
+              {huomiot.map((h) => (
+                <HuomioKortti key={h.avain} huomio={h} />
+              ))}
+            </ul>
+          )}
 
-        <div className="mb-5 grid grid-cols-4 gap-[10px] puhelin:grid-cols-2">
-          <KpiKortti otsikko="Tilikauden tulos" arvo={tulos} positiivinenVihrea />
-          <KpiKortti otsikko="Pankki" arvo={pankki} />
-          <KpiKortti otsikko="Myyntisaatavat" arvo={saatavat} />
-          <KpiKortti otsikko="ALV-velka" arvo={alvVelka} />
-        </div>
+          <div className="mb-5 grid grid-cols-4 gap-[10px] puhelin:grid-cols-2">
+            <KpiKortti otsikko="Tilikauden tulos" arvo={tulos} positiivinenVihrea />
+            <KpiKortti otsikko="Pankki" arvo={pankki} />
+            <KpiKortti otsikko="Myyntisaatavat" arvo={saatavat} />
+            <KpiKortti
+              otsikko={alv < 0 ? 'Palautettava alv' : 'Kertynyt alv'}
+              arvo={Euro.abs(alv)}
+            />
+          </div>
 
-        {virta && tileittain && (
-          <div className="mb-6 grid grid-cols-1 items-start gap-[10px] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-            <section
-              aria-label="tulot ja kulut"
-              className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-4"
-            >
-              <h2 className={OTSIKKO}>Tulot ja kulut</h2>
-              <TulosvirtaKaavio jako={virta} keskiNimi={init?.asetukset.Nimi || 'Yritys'} />
-            </section>
-            <div className="flex flex-col gap-[10px]">
-              {kausi && (
-                <TuloslaskelmaKortti
-                  alkaa={kausi.alkaa}
-                  loppuu={kausi.loppuu}
-                  tanaan={tanaan}
-                  chart={chart}
-                />
-              )}
+          {virta && tileittain && (
+            <div className="mb-6 grid grid-cols-1 items-start gap-[10px] xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
               <section
-                aria-label="jakauma"
-                className="flex flex-col gap-5 rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-4"
+                aria-label="tulot ja kulut"
+                className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-4"
               >
-                <h2 className={cn(OTSIKKO, '-mb-3')}>Suurimmat erät</h2>
-                <RengasKaavio otsikko="Tulot" erat={tileittain.tulot} />
-                <RengasKaavio otsikko="Kulut" erat={tileittain.kulut} />
+                <h2 className={OTSIKKO}>Tulot ja kulut</h2>
+                <TulosvirtaKaavio jako={virta} keskiNimi={init?.asetukset.Nimi || 'Yritys'} />
               </section>
+              <div className="flex flex-col gap-[10px]">
+                {kausi && (
+                  <TuloslaskelmaKortti
+                    alkaa={kausi.alkaa}
+                    loppuu={kausi.loppuu}
+                    tanaan={tanaan}
+                    chart={chart}
+                  />
+                )}
+                <section
+                  aria-label="jakauma"
+                  className="flex flex-col gap-5 rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-4"
+                >
+                  <h2 className={cn(OTSIKKO, '-mb-3')}>Suurimmat erät</h2>
+                  <RengasKaavio otsikko="Tulot" erat={tileittain.tulot} />
+                  <RengasKaavio otsikko="Kulut" erat={tileittain.kulut} />
+                </section>
+              </div>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 items-start gap-8 puhelin:[&>div]:overflow-x-auto lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+            <div>
+              <h2 className={OTSIKKO}>Viimeisimmät tositteet</h2>
+              {tositteet === undefined ? (
+                <p className="text-[13.5px] text-[var(--text-muted)]">Ladataan…</p>
+              ) : recent.length === 0 ? (
+                <p className="text-[13.5px] text-[var(--text-muted)]">
+                  Ei tositteita tällä tilikaudella.
+                </p>
+              ) : (
+                <table className="w-full border-collapse text-[12.5px]">
+                  <tbody>
+                    {recent.map((t) => {
+                      const avaa = () =>
+                        void navigate({ to: '/tositteet/$id', params: { id: String(t.id) } });
+                      return (
+                        <tr
+                          key={t.id}
+                          onClick={avaa}
+                          onKeyDown={(e) => {
+                            if (e.target !== e.currentTarget) return; // rivin linkit ja painikkeet
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              avaa();
+                            }
+                          }}
+                          tabIndex={0}
+                          className="cursor-pointer border-t border-[var(--border-faint)] hover:bg-[var(--bg-subtle)]"
+                        >
+                          <td className="w-[88px] py-[7px] pr-3 text-[var(--text-subtle)] tabular-nums">
+                            {muotoilePvm(t.pvm)}
+                          </td>
+                          <td className="py-[7px] pr-3">
+                            <div className="flex items-center gap-[10px]">
+                              <TositeTyyppiIkoni tyyppi={t.tyyppi} />
+                              {tositeTyyppiLabel(t.tyyppi)}
+                              {t.otsikko ? ` · ${t.otsikko}` : ''}
+                            </div>
+                          </td>
+                          <td className="py-[7px] text-right tabular-nums">
+                            <TositeSumma tosite={t} />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
+              <Link
+                to="/tositteet"
+                className="mt-3 inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--accent)] hover:underline"
+              >
+                Kaikki tositteet
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+
+            <div>
+              <h2 className={OTSIKKO}>Saldot {kausi ? muotoilePvm(kausi.loppuu) : ''}</h2>
+              <SaldoTaulu rivit={saldoRivit} tulos={tulos} />
             </div>
           </div>
-        )}
-
-        <div className="grid grid-cols-1 items-start gap-8 puhelin:[&>div]:overflow-x-auto lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-          <div>
-            <h2 className={OTSIKKO}>Viimeisimmät tositteet</h2>
-            {tositteet === undefined ? (
-              <p className="text-[13.5px] text-[var(--text-muted)]">Ladataan…</p>
-            ) : recent.length === 0 ? (
-              <p className="text-[13.5px] text-[var(--text-muted)]">
-                Ei tositteita tällä tilikaudella.
-              </p>
-            ) : (
-              <table className="w-full border-collapse text-[12.5px]">
-                <tbody>
-                  {recent.map((t) => {
-                    const avaa = () =>
-                      void navigate({ to: '/tositteet/$id', params: { id: String(t.id) } });
-                    return (
-                      <tr
-                        key={t.id}
-                        onClick={avaa}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            avaa();
-                          }
-                        }}
-                        tabIndex={0}
-                        className="cursor-pointer border-t border-[var(--border-faint)] hover:bg-[var(--bg-subtle)]"
-                      >
-                        <td className="w-[88px] py-[7px] pr-3 text-[var(--text-subtle)] tabular-nums">
-                          {muotoilePvm(t.pvm)}
-                        </td>
-                        <td className="py-[7px] pr-3">
-                          <div className="flex items-center gap-[10px]">
-                            <TositeTyyppiIkoni tyyppi={t.tyyppi} />
-                            {tositeTyyppiLabel(t.tyyppi)}
-                            {t.otsikko ? ` · ${t.otsikko}` : ''}
-                          </div>
-                        </td>
-                        <td className="py-[7px] text-right tabular-nums">
-                          <TositeSumma tosite={t} />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-            <Link
-              to="/tositteet"
-              className="mt-3 inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--accent)] hover:underline"
-            >
-              Kaikki tositteet
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-
-          <div>
-            <h2 className={OTSIKKO}>Saldot {kausi ? muotoilePvm(kausi.loppuu) : ''}</h2>
-            <SaldoTaulu rivit={saldoRivit} tulos={tulos} />
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
     </>
   );
 }
@@ -298,12 +344,7 @@ function HuomioKortti({ huomio }: { huomio: Huomio }) {
       </div>
       <Link
         to={huomio.linkki.to}
-        // Luonnokset avautuvat tositelistan Luonnokset-välilehdelle (muistettu valinta).
-        onClick={
-          huomio.avain === 'luonnokset'
-            ? () => tallennaTositeSuodattimet({ ...lueTositeSuodattimet(), bucket: 'luonnos' })
-            : undefined
-        }
+        search={huomio.linkki.search ?? {}}
         className="shrink-0 self-center text-[12.5px] font-medium text-[var(--accent)] hover:underline"
       >
         {huomio.linkki.label}

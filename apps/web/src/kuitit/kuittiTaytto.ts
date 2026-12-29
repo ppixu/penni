@@ -7,6 +7,7 @@ import {
   type TositeAsetukset,
   TositeTyyppi,
   luoTositeMatchista,
+  paatteleMenotili,
 } from '@penni/engine';
 import { type Cents, Euro } from '@penni/euro';
 
@@ -14,6 +15,8 @@ import { type Cents, Euro } from '@penni/euro';
 export interface KuittiTaytto {
   tila: TositeEditoriTila;
   kuvaus: string;
+  /** Mitä käyttäjän pitää erityisesti tarkistaa. */
+  huomio?: string;
 }
 
 export interface TayttoOptiot {
@@ -107,6 +110,7 @@ export function kuittiTaytto(
     kentat.push('myyjä');
   }
   let rows = nykyinen.rows;
+  let huomio: string | undefined;
   const brutto = kuitti.bruttoSumma;
   // Kuitin summa ei ole pankin euromääräinen veloitus: vierasta valuuttaa ei muunnettaisi
   // oikein ilman maksun kurssia. Rivit ovat menon rivejä, joten muulle tositelajille niitä ei
@@ -123,8 +127,15 @@ export function kuittiTaytto(
     if (rivit && rivit.length > 0) {
       rows = rivit;
       kentat.push('summa');
+      const { menotiliSaannot = [], menotili } = optiot.asetukset;
+      if (menotili === undefined && !paatteleMenotili(kuitti.myyja, menotiliSaannot, undefined))
+        huomio = 'Penni ei tunne myyjää, joten valitse oikea kulutili riville 1.';
     }
   }
   if (kentat.length === 0) return null;
-  return { tila: { ...nykyinen, paiva, selite, rows }, kuvaus: kentat.join(', ') };
+  return {
+    tila: { ...nykyinen, paiva, selite, rows },
+    kuvaus: kentat.join(', '),
+    ...(huomio ? { huomio } : {}),
+  };
 }

@@ -33,6 +33,21 @@ describe('listan järjestys', () => {
     expect(lueListanJarjestys()).toEqual({ bucket: 'luonnos', idt: [3, 1] });
   });
 
+  it('muistaa sivun, jolta selaus alkoi, ja kaikkien tositteiden ryhmän', () => {
+    tallennaListanJarjestys('kaikki', [3, 1], 'kuitit');
+    const raaka = window.sessionStorage.getItem(JARJESTYKSEN_AVAIN) as string;
+    tyhjennaListanJarjestys();
+    window.sessionStorage.setItem(JARJESTYKSEN_AVAIN, raaka);
+    expect(lueListanJarjestys()).toEqual({ bucket: 'kaikki', idt: [3, 1], sivu: 'kuitit' });
+    // Tuntematon sivu ei hävitä järjestystä.
+    tyhjennaListanJarjestys();
+    window.sessionStorage.setItem(
+      JARJESTYKSEN_AVAIN,
+      JSON.stringify({ bucket: 'luonnos', idt: [1], sivu: 'muu' }),
+    );
+    expect(lueListanJarjestys()).toEqual({ bucket: 'luonnos', idt: [1] });
+  });
+
   it('vioittunut tallenne ei kaada, vaan järjestystä ei ole', () => {
     for (const roska of [
       '{ ei jsonia',

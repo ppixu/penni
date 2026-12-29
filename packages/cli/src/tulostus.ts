@@ -1,79 +1,5 @@
-import type { Tyokalu } from '@penni/tyokalut';
-import {
-  kirjoitusTyokalut,
-  lueTyokalut,
-  muutLueTyokalut,
-  tyokalutJsonSchema,
-} from '@penni/tyokalut';
-import { KOMENNOT, TYOKALU_KOMENNOT } from './komennot.js';
+import { selkokielella } from './selkokieli.js';
 import type { Io } from './suorita.js';
-
-/** The command a human types for a tool, e.g. `tilit_haku` -> `tilit`. Every registered tool is
- * reachable through exactly one KOMENNOT entry, so this always resolves; the `?? t.nimi` fallback
- * only guards against a future tool that isn't wired into a command yet. */
-function komentoNimi(t: Tyokalu): string {
-  return TYOKALU_KOMENNOT[t.nimi] ?? t.nimi;
-}
-
-/** Kuvaukset viittaavat toisiinsa rekisterin työkalunimillä (esim. "hae ensin
- * tilit_haku-työkalulla"); ihmisen ohjeessa nimet käännetään CLI-komennoiksi, jotta ohje ei
- * mainitse nimiä joita ei voi kirjoittaa komentoriville. */
-function kuvausKomennoin(kuvaus: string): string {
-  return Object.entries(TYOKALU_KOMENNOT).reduce(
-    (s, [tyokalu, komento]) => s.replaceAll(tyokalu, komento),
-    kuvaus,
-  );
-}
-
-/** Usage line of the command behind a tool, or undefined if the tool has no command. */
-function kaytto(t: Tyokalu): string | undefined {
-  return KOMENNOT[komentoNimi(t)]?.kaytto;
-}
-
-function ohjeRivit(t: Tyokalu): string[] {
-  const k = kaytto(t);
-  return [
-    `  ${komentoNimi(t)} — ${kuvausKomennoin(t.kuvaus)}`,
-    ...(k !== undefined ? [`      käyttö: ${k}`] : []),
-  ];
-}
-
-/** `penni ohje`: list every registered tool by its invocable command name, grouped by
- * read/write, with its description and CLI usage line. */
-export function tulostaOhje(io: Io): void {
-  const rivit: string[] = [
-    'Käyttö: penni --kirja <polku.penni> <komento> [valinnat]',
-    '',
-    'Lukukomennot:',
-    ...[...lueTyokalut, ...muutLueTyokalut].flatMap(ohjeRivit),
-    '',
-    'Kirjoittavat komennot (vain luonnokset ja liitteet; mikään ei kirjaa kirjanpitoon asti):',
-    ...kirjoitusTyokalut.flatMap(ohjeRivit),
-    '',
-    'MCP-palvelin (samat työkalut esim. Claudelle):',
-    '      käyttö: penni mcp --kirja <polku.penni> [--kansio <kuittikansio> ...] [--vain-luku]',
-  ];
-  io.stdout(`${rivit.join('\n')}\n`);
-}
-
-/** `penni ohje --json`: the registry's own schema dump (@penni/tyokalut, CLI-agnostic), with each
- * tool entry enriched with the `komento` field a human/agent actually types on this CLI and its
- * `kaytto` usage line (`syote` is the tool's input schema, which for file/stdin commands is not
- * the CLI's argument list). */
-export function ohjeJson(): unknown {
-  const dump = tyokalutJsonSchema();
-  return {
-    ...dump,
-    tyokalut: dump.tyokalut.map((t) => ({
-      nimi: t.nimi,
-      komento: TYOKALU_KOMENNOT[t.nimi] ?? t.nimi,
-      kaytto: KOMENNOT[TYOKALU_KOMENNOT[t.nimi] ?? t.nimi]?.kaytto ?? null,
-      kuvaus: t.kuvaus,
-      kirjoittava: t.kirjoittava,
-      syote: t.syote,
-    })),
-  };
-}
 
 function onRahaOlio(arvo: unknown): arvo is { sentit: number; eur: string } {
   return (
@@ -154,6 +80,8 @@ function tulostaAvainArvo(olio: Record<string, unknown>, io: Io): void {
   }
 }
 
+const OTSIKOITAVAT = new Set(['tosite', 'tiliote']);
+
 /**
  * Generic human rendering for a tool's JSON result: whenever exactly one property's value is an
  * array of objects, that array renders as an aligned column table and any remaining scalar
@@ -162,14 +90,17 @@ function tulostaAvainArvo(olio: Record<string, unknown>, io: Io): void {
  * properties print first as `avain: arvo` lines, then each array as its own table under an
  * `avain:` heading. With none, everything renders as `avain: arvo` lines. `{sentit, eur}` money
  * objects flatten to their euro string; empty values (null, undefined, '') are omitted from
- * `avain: arvo` lines. No table library, no per-tool formatting — deliberately dumb.
+ * `avain: arvo` lines. No table library and deliberately dumb: what a tool's codes mean in plain
+ * Finnish is resolved before this, in selkokieli.ts. `OTSIKOITAVAT` always get headings, so the
+ * rows of a voucher or statement are never mistaken for something else.
  */
-export function tulostaIhmiselle(_nimi: string, tulos: unknown, io: Io): void {
+export function tulostaIhmiselle(nimi: string, raaka: unknown, io: Io): void {
+  const tulos = selkokielella(nimi, raaka);
   if (tulos !== null && typeof tulos === 'object' && !Array.isArray(tulos)) {
     const olio = tulos as Record<string, unknown>;
     const avaimet = Object.keys(olio);
     const taulukkoAvaimet = avaimet.filter((a) => onRivit(olio[a]));
-    if (taulukkoAvaimet.length === 1) {
+    if (taulukkoAvaimet.length === 1 && !OTSIKOITAVAT.has(nimi)) {
       const taulukkoAvain = taulukkoAvaimet[0] as string;
       tulostaTaulukko(olio[taulukkoAvain] as Record<string, unknown>[], io);
       const loput = avaimet.filter((a) => a !== taulukkoAvain);
@@ -178,7 +109,7 @@ export function tulostaIhmiselle(_nimi: string, tulos: unknown, io: Io): void {
       }
       return;
     }
-    if (taulukkoAvaimet.length > 1) {
+    if (taulukkoAvaimet.length > 0) {
       const skalaarit = avaimet.filter((a) => !taulukkoAvaimet.includes(a));
       tulostaAvainArvo(Object.fromEntries(skalaarit.map((a) => [a, olio[a]])), io);
       for (const avain of taulukkoAvaimet) {

@@ -23,7 +23,7 @@ import {
   tyypinVaihtoSyote,
   useTositeTallennus,
 } from '@/editori/useTositeTallennus';
-import { onLasku, tositeTyyppiLabel, tyypinVoiVaihtaa } from '@/lib/tosite';
+import { onLasku, onLukittu, tositeTyyppiLabel, tyypinVoiVaihtaa } from '@/lib/tosite';
 import { JAETTU_ASETTELU, JAETTU_PAA, LiitePaneeli } from '@/liitteet/LiitePaneeli.js';
 import type { LadattavaLiite } from '@/liitteet/LiitteidenLataus.js';
 import { LiitteidenLataus } from '@/liitteet/LiitteidenLataus.js';
@@ -37,11 +37,11 @@ import {
 } from '@/tallennus/useAutomaattinenTallennus';
 import { useTallentamatonVaroitus } from '@/tallentamaton/useTallentamatonVaroitus';
 import { tositeVertailuun } from '@/tallentamaton/vertailu';
+import { tarkistettaviin } from '@/tarkistettavat/osoite';
 import { lueTositteenTiliote } from '@/tiliote/tiliotetiedot';
 import { EdellinenSeuraava, useTositeNaapurit } from '@/tositteet/EdellinenSeuraava.js';
-import { LISTALTA, onListalta } from '@/tositteet/listanJarjestys.js';
+import { LISTALTA, lueListanJarjestys, onListalta } from '@/tositteet/listanJarjestys.js';
 import {
-  type IsoDate,
   ResourceError,
   type StoredTosite,
   type Tili,
@@ -56,6 +56,7 @@ import {
 import { muotoileEuro, muotoilePvm } from '@penni/euro';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, createFileRoute, useLocation, useNavigate } from '@tanstack/react-router';
+import { ListChecks } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
 
 export const Route = createFileRoute('/tositteet/$id')({ component: TositeReitti });
@@ -75,12 +76,6 @@ const RUUDUKKOTYYPIT: ReadonlySet<number> = new Set([
   TositeTyyppi.MUU,
   ...TYYPPIVAIHTOEHDOT.map((t) => t.arvo),
 ]);
-
-/** Osuuko kirjattu tosite lukittuun kauteen (sama sääntö kuin moottorissa). */
-function onLukittu(tosite: StoredTosite, raja: IsoDate | undefined): boolean {
-  if (raja === undefined || raja === '' || tosite.tila < TositeTila.KIRJANPIDOSSA) return false;
-  return tosite.pvm <= raja || tosite.viennit.some((v) => v.pvm <= raja);
-}
 
 /**
  * Miksi tosite näytetään vain luku -muodossa (ei lukittu kausi): kerrotaan todellinen syy, ei
@@ -105,6 +100,8 @@ function TilinNimi({ tili }: { tili: Tili | undefined }) {
 function poistoVirhe(e: unknown): string {
   if (e instanceof ResourceError && e.code === 'PVMLUKITTU')
     return 'Tosite osuu lukittuun tilikauteen, eikä sitä voi poistaa.';
+  if (e instanceof ResourceError && e.code === 'PVMALV')
+    return 'Tositteen alv-kausi on lukittu. Tee korjaus uudella tositteella tai avaa kausi uudelleen ALV-sivulla.';
   return e instanceof Error && e.message ? e.message : 'Tositteen poisto epäonnistui.';
 }
 
@@ -122,6 +119,7 @@ function TositeMuokkaus({
   lisatoiminnot,
   ilmoitukset,
   sivupaneeli,
+  liitteita,
   onKirjattu,
 }: {
   tosite: StoredTosite;
@@ -132,6 +130,7 @@ function TositeMuokkaus({
   lisatoiminnot: (tallennus: TallennuksenPysaytys) => ReactNode;
   ilmoitukset: ReactNode;
   sivupaneeli: ReactNode;
+  liitteita: number | undefined;
   /** Luonnos kirjattiin: reitti näyttää kirjatun tositteen. */
   onKirjattu: (kirjattu: StoredTosite) => void;
 }) {
@@ -211,6 +210,7 @@ function TositeMuokkaus({
         }
         ilmoitukset={ilmoitukset}
         sivupaneeli={sivupaneeli}
+        liitteita={liitteita}
         lomakkeenNimi="tosite"
       />
       {varoitus}
@@ -239,10 +239,16 @@ function TositeNaytto() {
   // Listalta avattu tosite selataan listan järjestyksessä; merkintä kulkee selauksen mukana.
   const listalta = useLocation({ select: (l) => onListalta(l.state) });
   const naapurit = useTositeNaapurit(tosite, listalta);
+  const tarkistus = listalta ? lueListanJarjestys()?.sivu : undefined;
 
-  /** Pehmeä poisto vahvistuksen jälkeen; onnistuessa takaisin tositeluetteloon. */
+  /** Pehmeä poisto vahvistuksen jälkeen; onnistuessa takaisin listalle, jolta tosite avattiin. */
   async function poistaTosite(nimi: string, tallennus?: TallennuksenPysaytys) {
-    if (!window.confirm(`Poistetaanko tosite ${nimi}? Poisto kirjataan tositelokiin.`)) return;
+    if (
+      !window.confirm(
+        `Poistetaanko tosite ${nimi}? Poistoa ei voi perua. Tosite jää näkyviin poistettuihin.`,
+      )
+    )
+      return;
     setToimintoVirhe(null);
     setPoistetaan(true);
     // Odottava automaattinen tallennus ei saa kirjoittaa poistettua tositetta takaisin.
@@ -260,7 +266,10 @@ function TositeNaytto() {
         qc.invalidateQueries({ queryKey: ['budjettivertailu'] }),
       ]);
       // Poisto on jo vahvistettu: keskeneräiset muokkaukset poistetulle tositteelle eivät estä.
-      await navigate({ to: '/tositteet', ignoreBlocker: true });
+      await navigate({
+        ...(tarkistus ? tarkistettaviin(tarkistus) : { to: '/tositteet' }),
+        ignoreBlocker: true,
+      });
     } catch (e) {
       tallennus?.jatka();
       setToimintoVirhe(poistoVirhe(e));
@@ -334,6 +343,13 @@ function TositeNaytto() {
   const nro = tosite.tunniste > 0 ? `${tosite.sarja} ${tosite.tunniste}`.trim() : 'Luonnos';
   const raja = init?.asetukset.TilitPaatetty;
   const lukittu = onLukittu(tosite, typeof raja === 'string' ? raja : undefined);
+  // Moottori ei tallenna mitään muutosta kirjattuun tositteeseen, jonka alv on lukitulla
+  // alv-kaudella (PVMALV), joten sitä ei tarjota muokattavaksi. Kuitin voi yhä lisätä.
+  const alvRaja = init?.asetukset.AlvIlmoitettu;
+  const alvLukittu =
+    onKirjanpidossa(tosite.tila) &&
+    alvRaja !== undefined &&
+    tosite.viennit.some((v) => v.alvKoodi !== 0 && v.pvm <= alvRaja);
   // Poistettu (Poistetut-lista) näytetään vain luku -tilassa: sitä ei muokata eikä poisteta uudelleen.
   const poistettu = tosite.tila === TositeTila.POISTETTU;
   // Viennitön lasku (esim. eräpäivällinen laskun runko) jää vain luku -näkymään: editorin
@@ -350,6 +366,16 @@ function TositeNaytto() {
 
   const toiminnot = (tallennus?: TallennuksenPysaytys) => (
     <>
+      {tarkistus ? (
+        <Link
+          {...tarkistettaviin(tarkistus)}
+          aria-label="Tarkistettavat, takaisin listalle"
+          className={buttonVariants({ variant: 'sec', size: 'compact' })}
+        >
+          <ListChecks className="size-4" aria-hidden />
+          Tarkistettavat
+        </Link>
+      ) : null}
       <EdellinenSeuraava
         naapurit={naapurit}
         onSiirry={(seuraavaId) =>
@@ -403,7 +429,7 @@ function TositeNaytto() {
   );
 
   // Muokattava tosite avautuu suoraan ruudukkoeditoriin kuitin esikatselun viereen.
-  if (alkutila && !lukittu && !poistettu)
+  if (alkutila && !lukittu && !alvLukittu && !poistettu)
     return (
       <TositeMuokkaus
         key={`${tosite.id}:${versio}`}
@@ -419,6 +445,7 @@ function TositeNaytto() {
         lisatoiminnot={toiminnot}
         ilmoitukset={toimintoVirheViesti}
         sivupaneeli={liitePaneeli}
+        liitteita={liitteet?.length}
       />
     );
 
@@ -441,10 +468,25 @@ function TositeNaytto() {
               {typeof raja === 'string' ? muotoilePvm(raja) : ''}), eikä sitä voi muokata tai
               poistaa.
             </p>
+          ) : alvLukittu &&
+            !tosite.palkka &&
+            !onLasku(tosite) &&
+            RUUDUKKOTYYPIT.has(tosite.tyyppi) ? (
+            <p className="mb-3 text-[12.5px]">
+              Tositteen alv-kausi on lukittu, joten sitä ei voi muokata. Tee korjaus{' '}
+              <Link to="/tositteet/uusi" className="text-[var(--accent)] hover:underline">
+                uudella tositteella
+              </Link>{' '}
+              tai avaa kausi uudelleen{' '}
+              <Link to="/alv" className="text-[var(--accent)] hover:underline">
+                ALV-sivulla
+              </Link>
+              . Kuitin voit silti lisätä.
+            </p>
           ) : (
             <p className="mb-3 text-[12.5px] text-[var(--text-muted)]">{vainLukuSyy(tosite)}</p>
           )}
-          {!lukittu && !tosite.palkka && tyypinVoiVaihtaa(tosite) ? (
+          {!lukittu && !alvLukittu && !tosite.palkka && tyypinVoiVaihtaa(tosite) ? (
             <div className="mb-3">
               <SegmentedControl
                 nimi="Tyyppi"

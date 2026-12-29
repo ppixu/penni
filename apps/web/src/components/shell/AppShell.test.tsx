@@ -5,7 +5,7 @@ import {
   createRoute,
   createRouter,
 } from '@tanstack/react-router';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import { AppShell } from './AppShell.js';
@@ -36,6 +36,11 @@ function renderShell(polku = '/', palkat = false) {
         '/toistot',
         '/tuotteet',
         '/vakioviitteet',
+        '/kumppanit',
+        '/tilinpaatos',
+        '/tilikartta',
+        '/tekoaly',
+        '/tasmays',
         '/palkat',
         '/palkat/uusi',
         '/palkat/tyontekijat',
@@ -54,18 +59,58 @@ describe('AppShell', () => {
     expect(screen.getByText('Testi Oy')).toBeInTheDocument();
   });
 
-  it('highlights Uusi tosite, not Tositteet, on the new-voucher form', async () => {
-    renderShell('/tositteet/uusi');
-    const uusi = await screen.findByRole('link', { name: 'Uusi tosite' });
-    expect(uusi).toHaveAttribute('href', '/tositteet/uusi');
-    expect(uusi).toHaveClass('font-semibold');
-    expect(screen.getByRole('link', { name: 'Tositteet' })).not.toHaveClass('font-semibold');
+  it.each(['/tositteet/uusi', '/tositteet/12'])(
+    'Tositteet on aktiivinen osoitteessa %s',
+    async (polku) => {
+      renderShell(polku);
+      expect(await screen.findByRole('link', { name: 'Tositteet' })).toHaveClass('font-semibold');
+    },
+  );
+
+  it('valikossa on vain päivittäiset kohdat', async () => {
+    renderShell();
+    await screen.findByText('Penni');
+    const valikko = within(document.getElementById('paavalikko') as HTMLElement);
+    // jsdom ei piilota suljetun <details>-listan linkkejä, toisin kuin selain.
+    const nakyvat = valikko.getAllByRole('link').filter((l) => !l.closest('details'));
+    expect(nakyvat.map((l) => l.textContent)).toEqual([
+      'Kojelauta',
+      'Tarkistettavat',
+      'Tositteet',
+      'Laskut',
+      'Raportit',
+      'ALV',
+      'Tilinpäätös',
+      'Asetukset',
+    ]);
   });
 
-  it('keeps Tositteet highlighted on an opened voucher', async () => {
-    renderShell('/tositteet/12');
-    expect(await screen.findByRole('link', { name: 'Tositteet' })).toHaveClass('font-semibold');
-    expect(screen.getByRole('link', { name: 'Uusi tosite' })).not.toHaveClass('font-semibold');
+  it.each([
+    ['/kumppanit', 'Laskut'],
+    ['/tilikartta', 'Asetukset'],
+    ['/tekoaly', 'Asetukset'],
+    ['/tasmays', 'Tarkistettavat'],
+  ])('valikosta siirretty sivu %s näkyy kohdassa %s', async (polku, kohta) => {
+    renderShell(polku);
+    const linkki = await screen.findByRole('link', { name: kohta });
+    expect(linkki).toHaveAttribute('aria-current', 'page');
+    expect(screen.getAllByRole('link', { current: 'page' })).toHaveLength(1);
+  });
+
+  it('Lisää-painike tarjoaa kuitin ja laskun, ja valinta sulkee listan', async () => {
+    const user = userEvent.setup();
+    renderShell();
+    const nappi = await screen.findByRole('button', { name: '+ Lisää' });
+    await user.click(nappi);
+    expect(nappi).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('link', { name: 'Lasku asiakkaalle' })).toHaveAttribute(
+      'href',
+      '/myyntilaskut/uusi',
+    );
+    // Tiliotteen tuonti lukee levyltä, joten selaimessa sitä ei tarjota.
+    expect(screen.queryByRole('link', { name: 'Tiliote' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: 'Kuitti tai tosite' }));
+    expect(nappi).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('näyttää Laskut heti Tositteiden jälkeen', async () => {

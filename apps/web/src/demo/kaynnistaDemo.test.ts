@@ -28,9 +28,10 @@ describe('demon päivä', () => {
       kausiKk: verokausiHistoria(asetukset),
       alvIlmoitettuAsti: viimeisinIlmoitettu(asetukset.AlvIlmoitettu, []),
       luonnoksia: 3,
+      puuttuviaKuitteja: 0,
       vastaavaa: 0,
       vastattavaa: 0,
     });
-    expect(huomiot.map((h) => h.avain)).toEqual(['luonnokset']);
+    expect(huomiot.map((h) => h.avain)).toEqual(['alv', 'luonnokset']);
   });
 });

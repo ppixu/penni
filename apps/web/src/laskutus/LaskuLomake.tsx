@@ -241,6 +241,13 @@ export function LaskuLomake({
     luonnos.onPoistettu();
   }
 
+  // AVL 209 e §: yli 400 euron laskussa on ostajan osoite. Ei estä: kuluttajalle sitä ei vaadita.
+  const asiakas = ryhmalasku ? undefined : kumppanit?.find((k) => k.id === tila.kumppani);
+  const osoitePuuttuu =
+    asiakas !== undefined &&
+    summat.brutto > 400_00 &&
+    !asiakas.osoite?.trim() &&
+    !asiakas.postinumero?.trim();
   const virhe = lomakeVirhe ?? virheviesti ?? ryhmaVirhe ?? kirjausVirhe ?? poistoVirhe;
 
   return (
@@ -396,6 +403,12 @@ export function LaskuLomake({
           }
         />
 
+        {osoitePuuttuu ? (
+          <p className="text-[12.5px] text-[var(--warning)]">
+            Asiakkaalta puuttuu osoite. Yritykselle lähetettävässä yli 400 euron laskussa pitää olla
+            ostajan osoite.
+          </p>
+        ) : null}
         {virhe ? (
           <p role="alert" className="text-[12.5px] text-[var(--danger)]">
             {virhe}

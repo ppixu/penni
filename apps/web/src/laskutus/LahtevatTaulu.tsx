@@ -15,6 +15,24 @@ function alkupera(r: LaskuluonnosRivi): string | null {
   return null;
 }
 
+/**
+ * Puhelimella rivi pinotaan: asiakas ja summa, alla selite ja eräpäivä, viimeisenä tyyppi
+ * (pvm jää pois).
+ */
+const PUHELIN_RIVI = 'puhelin:grid puhelin:grid-cols-[minmax(0,1fr)_auto]';
+const SARAKKEET = [
+  { otsikko: 'Pvm', puhelin: 'puhelin:hidden' },
+  { otsikko: 'Tyyppi', puhelin: 'puhelin:col-span-2 puhelin:row-start-3 puhelin:pt-0' },
+  { otsikko: 'Asiakas', puhelin: 'puhelin:col-start-1 puhelin:row-start-1 puhelin:break-words' },
+  {
+    otsikko: 'Selite',
+    puhelin: 'puhelin:col-start-1 puhelin:row-start-2 puhelin:pt-0 puhelin:break-words',
+  },
+  { otsikko: 'Eräpvm', puhelin: 'puhelin:col-start-2 puhelin:row-start-2 puhelin:pt-0' },
+  { otsikko: 'Summa', puhelin: 'puhelin:col-start-2 puhelin:row-start-1' },
+] as const;
+const solu = (i: number) => `px-[10px] py-[9px] puhelin:px-[5px] ${SARAKKEET[i]?.puhelin ?? ''}`;
+
 /** Näytettävä yksikkö: yksittäinen luonnos tai ryhmälaskun (vähintään kaksi luonnosta) luonnokset. */
 type Yksikko =
   | { ryhma: string; rivit: LaskuluonnosRivi[] }
@@ -73,16 +91,17 @@ export function LahtevatTaulu({ rivit }: { rivit: LaskuluonnosRivi[] }) {
         key={r.tosite}
         onClick={avaa}
         onKeyDown={(e) => {
+          if (e.target !== e.currentTarget) return; // rivin linkit ja painikkeet
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault();
             avaa();
           }
         }}
         tabIndex={0}
-        className="cursor-pointer border-t border-[var(--border)] hover:bg-[var(--bg-subtle)]"
+        className={`cursor-pointer border-t border-[var(--border)] hover:bg-[var(--bg-subtle)] ${PUHELIN_RIVI}`}
       >
-        <td className="px-[10px] py-[9px] tabular-nums">{muotoilePvm(r.pvm)}</td>
-        <td className="px-[10px] py-[9px]">
+        <td className={`${solu(0)} tabular-nums`}>{muotoilePvm(r.pvm)}</td>
+        <td className={solu(1)}>
           <span className="inline-flex items-center gap-2">
             <TositeTyyppiIkoni tyyppi={r.tyyppi} className="h-5 w-5" />
             {tositeTyyppiLabel(r.tyyppi)}
@@ -93,12 +112,12 @@ export function LahtevatTaulu({ rivit }: { rivit: LaskuluonnosRivi[] }) {
             )}
           </span>
         </td>
-        <td className="px-[10px] py-[9px]">{r.asiakas ?? '—'}</td>
-        <td className="px-[10px] py-[9px]">{r.otsikko ?? '—'}</td>
-        <td className="px-[10px] py-[9px] text-right tabular-nums">
+        <td className={solu(2)}>{r.asiakas ?? '—'}</td>
+        <td className={solu(3)}>{r.otsikko ?? '—'}</td>
+        <td className={`${solu(4)} text-right tabular-nums`}>
           {r.erapvm ? muotoilePvm(r.erapvm) : '—'}
         </td>
-        <td className="px-[10px] py-[9px] text-right tabular-nums">{muotoileEuro(r.summa)}</td>
+        <td className={`${solu(5)} text-right tabular-nums`}>{muotoileEuro(r.summa)}</td>
       </tr>
     );
   };
@@ -110,29 +129,29 @@ export function LahtevatTaulu({ rivit }: { rivit: LaskuluonnosRivi[] }) {
           {virhe}
         </p>
       )}
-      <table className="w-full border-collapse text-[12.5px]">
-        <thead>
-          <tr>
-            {['Pvm', 'Tyyppi', 'Asiakas', 'Selite', 'Eräpvm', 'Summa'].map((otsikko, i) => (
+      <table className="w-full border-collapse text-[12.5px] puhelin:block">
+        <thead className="puhelin:block">
+          <tr className={PUHELIN_RIVI}>
+            {SARAKKEET.map(({ otsikko, puhelin }, i) => (
               <th
                 key={otsikko}
-                className={`px-[10px] pb-[7px] text-[11px] font-semibold text-[var(--text-subtle)] ${
+                className={`px-[10px] pb-[7px] puhelin:px-[5px] text-[11px] font-semibold text-[var(--text-subtle)] ${
                   i >= 4 ? 'text-right' : 'text-left'
-                }`}
+                } ${puhelin}`}
               >
                 {otsikko}
               </th>
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody className="puhelin:block">
           {yksikot(rivit).map((y) => {
             if (y.ryhma === undefined) return luonnosRivi(y.rivi, false);
             const nimi = y.rivit.find((r) => r.otsikko !== undefined)?.otsikko;
             return (
               <Fragment key={`ryhma-${y.ryhma}`}>
-                <tr className="border-t border-[var(--border)] bg-[var(--bg-subtle)]">
-                  <td colSpan={6} className="px-[10px] py-[7px]">
+                <tr className="border-t border-[var(--border)] bg-[var(--bg-subtle)] puhelin:block">
+                  <td colSpan={6} className="px-[10px] py-[7px] puhelin:block puhelin:px-[5px]">
                     <div className="flex items-center justify-between gap-3">
                       <span className="text-[12px] font-semibold">
                         {`Ryhmälasku · ${y.rivit.length} laskua${nimi ? ` · ${nimi}` : ''}`}

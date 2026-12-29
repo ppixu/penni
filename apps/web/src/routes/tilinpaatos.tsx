@@ -11,6 +11,7 @@ import { ArkistoiNappi } from '@/arkisto/ArkistoiNappi';
 import { TarkistaArkisto } from '@/arkisto/TarkistaArkisto';
 import { TopBar } from '@/components/shell/TopBar';
 import { Button } from '@/components/ui/button';
+import { paikallinenTanaan } from '@/lib/tanaan';
 import { useValittuTilikausi } from '@/tilikausi/valittuTilikausi';
 import { LiitetiedotEditori } from '@/tilinpaatos/LiitetiedotEditori';
 import { TilinpaatosDokumentti } from '@/tilinpaatos/TilinpaatosDokumentti';
@@ -142,7 +143,13 @@ function TilinpaatosSisalto({
           {bannerTeksti}
         </span>
         {tila === 'avoin' && (
-          <Button type="button" disabled={kesken} onClick={onLukitse}>
+          // Kesken tilikauden lukitus on mahdollinen mutta ei se, mitä sivulla yleensä tehdään.
+          <Button
+            type="button"
+            variant={paikallinenTanaan() > doc.tilikausi.loppuu ? 'pri' : 'sec'}
+            disabled={kesken}
+            onClick={onLukitse}
+          >
             Lukitse tilikausi
           </Button>
         )}

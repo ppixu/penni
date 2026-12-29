@@ -33,7 +33,7 @@ describe('riviTositteeksi', () => {
     const tosite = riviTositteeksi(rivi({}), CHART, { pankkitili: 1910, menotili: 7690 });
     expect(tosite.tila).toBe(TositeTila.LUONNOS);
     expect(tosite.tyyppi).toBe(TositeTyyppi.MENO);
-    expect(tosite.otsikko).toBe('K-MARKET');
+    expect(tosite.otsikko).toBe('K-Market');
     // Kaksi vientiä: kulu brutto + pankki. Ei alv-vientiä.
     expect(tosite.viennit).toHaveLength(2);
     expect(tosite.viennit.some((v) => v.tili === 1763 || v.tili === 2939)).toBe(false);
@@ -47,6 +47,30 @@ describe('riviTositteeksi', () => {
       menotili: 7690,
     });
     expect(tosite.viennit.some((v) => v.tili === 7660)).toBe(true);
+  });
+
+  it.each([
+    { velvollinen: true, vientia: 3 },
+    { velvollinen: false, vientia: 2 },
+  ])('vähentää kuitin alv:n vain alv-velvolliselle ($velvollinen)', ({ velvollinen, vientia }) => {
+    const kuitti = {
+      valuutta: 'EUR',
+      brutto: 1255,
+      netto: 1000,
+      vero: 255,
+      alv: [{ kanta: 25.5, netto: 1000, vero: 255, brutto: 1255 }],
+    };
+    const tosite = riviTositteeksi(
+      rivi({
+        tapahtuma: { pvm: '2026-04-04', nimi: 'KAUPPA', maara: c(-1255) },
+        kuitti: { tiedosto: '/a/k.pdf', kuitti },
+      } as unknown as Partial<TyolistaRivi>),
+      CHART,
+      { pankkitili: 1910, menotili: 7690, alvVelvollinen: () => velvollinen },
+    );
+    expect(tosite.viennit).toHaveLength(vientia);
+    expect(tosite.viennit.some((v) => v.alvKoodi !== 0)).toBe(velvollinen);
+    expect(tosite.viennit.find((v) => v.tili === 7690)?.debet).toBe(velvollinen ? 1000 : 1255);
   });
 
   it('purkaa kuitin alv-erittelyn omiksi vienneikseen', () => {
@@ -155,7 +179,7 @@ describe('riviTositteeksi', () => {
       CHART,
       { pankkitili: 1910 },
     );
-    expect(tosite.otsikko).toBe('K-MARKET');
+    expect(tosite.otsikko).toBe('K-Market');
     expect(tosite.viennit).toHaveLength(2);
     expect(tosite.viennit.find((v) => v.tili === 7660)?.debet).toBe(1240);
   });

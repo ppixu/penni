@@ -3,6 +3,7 @@ import { Luonne } from '../accounts/luonne.js';
 import { type Tili, tiliTyypilla } from '../accounts/tili.js';
 import type { Vakioviite } from '../laskutus/vakioviite.js';
 import type { Kumppani } from '../partners/kumppani.js';
+import { onkoAlvVelvollinen } from '../resources/context.js';
 import { tiliAsetuksesta } from '../resources/myyntilaskuResource.js';
 import type { SaldotParams, SaldotTulos } from '../resources/saldot.js';
 import type { Asetukset, StoredTosite, TositeFilter } from '../resources/storage.js';
@@ -61,8 +62,10 @@ export function tasmayksenPankkitili(
 export function tyolistanTositeAsetukset(
   pankkitili: number | undefined,
   saannot: TasmaysSaannot,
+  kirjanAsetukset: Asetukset,
 ): TositeAsetukset {
   return {
+    alvVelvollinen: (pvm) => onkoAlvVelvollinen(kirjanAsetukset, pvm),
     ...(pankkitili !== undefined ? { pankkitili } : {}),
     menotiliSaannot: saannot.menotiliSaannot,
   };

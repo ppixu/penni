@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { luoTestiPdf } from '@penni/luku/testi';
+import { luoEml } from '@penni/sahkoposti/testi';
 import { createSqliteStorage } from '@penni/storage-sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { suorita } from './suorita.js';
@@ -98,6 +99,47 @@ describe('tiliote', () => {
     }
   });
 
+  it('--kuitit takes the PDFs out of saved emails and attaches the right one', async () => {
+    const kuitit = mkdtempSync(join(hakemisto, 'eml-'));
+    const viesti = (rivit: string[]) =>
+      luoEml({
+        liitteet: [{ nimi: 'invoice.pdf', tyyppi: 'application/pdf', data: luoTestiPdf(rivit) }],
+      });
+    // two senders, same attachment name; only the second one matches the statement row
+    writeFileSync(
+      join(kuitit, '1.eml'),
+      viesti(['Kuvapankki Lumo Oy', 'Päivämäärä 3.02.2026', 'Yhteensä 77,00 EUR']),
+    );
+    const oikea = ['Pilvipalvelu Oy', 'Päivämäärä 15.02.2026', 'Yhteensä 20,00 EUR'];
+    writeFileSync(join(kuitit, '2.eml'), viesti(oikea));
+    writeFileSync(join(kuitit, '3.eml'), luoEml({ html: '<p>Kiitos</p>' }));
+    writeFileSync(join(kuitit, '4.eml'), viesti(HELMIKUU)); // a statement is not a receipt
+
+    const { out, io: streams } = io();
+    const koodi = await suorita(
+      ['--kirja', kirja, 'tiliote', pdf, '--json', '--luonnokset', '--kuitit', kuitit],
+      streams,
+    );
+    expect(koodi).toBe(0);
+    const tulos = JSON.parse(out.join(''));
+    expect(tulos.rivit[1]).toMatchObject({
+      kuitti: { nimi: 'invoice (2).pdf', tasmays: 'summa' },
+      kuittiLiitetty: true,
+    });
+    expect(tulos.kuititIlmanTapahtumaa).toMatchObject([
+      { nimi: 'invoice.pdf', syy: 'eiTapahtumaa' },
+      { nimi: '3.eml', syy: 'Viestissä ei ole PDF- tai kuvaliitettä. Tulosta viesti PDF:ksi.' },
+    ]);
+    const lista = io();
+    await suorita(
+      ['--kirja', kirja, 'liitteet', String(tulos.rivit[1].luonnos), '--json'],
+      lista.io,
+    );
+    expect(JSON.parse(lista.out.join('')).liitteet).toMatchObject([
+      { nimi: 'invoice (2).pdf', tyyppi: 'application/pdf', koko: luoTestiPdf(oikea).length },
+    ]);
+  });
+
   it('--rivit picks and corrects rows, --kuitit attaches receipts, --tallenna-tiliote stores the file', async () => {
     const kuitit = mkdtempSync(join(hakemisto, 'kuitit-'));
     writeFileSync(
@@ -143,7 +185,44 @@ describe('tiliote', () => {
     expect(teksti).toContain('PILVIPALVELU');
     expect(teksti).toContain('pankkitili: numero=1935, nimi=Toinen pankkitili');
     expect(teksti).toContain('tasmaa=true');
-    expect(teksti).not.toContain('{"');
+    expect(teksti).not.toContain('{"sentit');
+    // ei ehdotusta: oletustili näkyy, ja rivit luetellaan numeron, nimen ja summan kanssa
+    expect(teksti).toMatch(/PILVIPALVELU .*4010 Aine- ja tavaraostot 25,5 % \(OLETUS\) +ei alv:tä/);
+    expect(teksti).toMatch(/^kuitti puuttuu: .*rivi 2 PILVIPALVELU .20,00\s€$/m);
+    expect(teksti).toMatch(/^tili puuttuu: .*rivi 2 PILVIPALVELU/m);
+    expect(teksti).toContain('ei luotu, tämä on esikatselu');
+  });
+
+  it('text mode tells drafts from booked vouchers on a second run', async () => {
+    const aja = async (...lisa: string[]) => {
+      const { out, io: streams } = io();
+      expect(await suorita(['--kirja', kirja, 'tiliote', pdf, ...lisa], streams)).toBe(0);
+      return out.join('');
+    };
+    expect(await aja('--luonnokset')).toMatch(
+      /^luonnokset: 1 uutta, tositteiden id:t 3 \(eivät vielä kirjanpidossa\)$/m,
+    );
+    const toinen = await aja('--luonnokset');
+    expect(toinen).toContain('rivien tilat: jo kirjattu 1 kpl, luonnos olemassa 1 kpl');
+    expect(toinen).toMatch(/PILVIPALVELU .*luonnos olemassa +3$/m);
+    expect(toinen).toMatch(/ASIAKAS OY .*jo kirjattu +2026-1 +1$/m);
+    expect(toinen).toContain('luonnokset: ei uusia');
+  });
+
+  it('text mode explains an opening balance the book does not have', async () => {
+    const ero = tiliotePdf(
+      'ero.pdf',
+      HELMIKUU.map((r) =>
+        r.replace(/(Saldo |100,00 |-20,00 )(\S+)$/, (_m, alku: string, saldo: string) =>
+          alku === 'Saldo ' || /^\d/.test(saldo) ? `${alku}1.${saldo.padStart(6, '0')}` : _m,
+        ),
+      ),
+    );
+    const { out, io: streams } = io();
+    expect(await suorita(['--kirja', kirja, 'tiliote', ero], streams)).toBe(0);
+    expect(out.join('')).toMatch(
+      /^kirjanpito: Tiliotteen mukaan tilillä oli 31\.1\.2026 1\s000,00\s€, mutta kirjanpidossa 0,00\s€: .*tilinavaus/m,
+    );
   });
 
   it('reports a PDF without the expected content and a missing file', async () => {

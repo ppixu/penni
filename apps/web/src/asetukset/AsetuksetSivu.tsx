@@ -3,8 +3,11 @@ import { useInit, useKohdennukset, usePaivitaAsetukset, useTallennaTilikausi } f
 import { seuraavaKausi } from '@/asetukset/asetukset';
 import { SalasananVaihto } from '@/auth/SalasananVaihto';
 import { useKayttaja } from '@/auth/kayttajaKonteksti';
+import { Linkkilaatat, type Linkkilaatta } from '@/components/Linkkilaatat';
 import { TopBar } from '@/components/shell/TopBar';
 import { Button } from '@/components/ui/button';
+import { DEMO } from '@/demo/tila';
+import { onkoKirjatSilta } from '@/kirjat/silta';
 import { VieKirjanpito } from '@/vienti/VieKirjanpito';
 import type { AsetuksetPatch } from '@penni/asiakas';
 import {
@@ -19,6 +22,7 @@ import {
 import { muotoilePvm } from '@penni/euro';
 import { tarkistaIban } from '@penni/validator';
 import { Link } from '@tanstack/react-router';
+import { FilePlus2, Sparkles, Table2 } from 'lucide-react';
 import { useState } from 'react';
 
 const LABEL_LUOKKA =
@@ -52,7 +56,20 @@ function muotoVaihtoehdot(asetukset: Asetukset): ReadonlyArray<readonly [string,
   return VARA_MUODOT;
 }
 
+const SIVUT: Linkkilaatta[] = [
+  { to: '/tilikartta', otsikko: 'Tilikartta', teksti: 'Kirjanpidon tilit', ikoni: Table2 },
+  { to: '/tekoaly', otsikko: 'Tekoäly', teksti: 'Yhdistä Claude tai Codex', ikoni: Sparkles },
+];
+/** Työpöydällä uusi kirja luodaan sivupalkin kirjavalikosta, jota selaimessa ei ole. */
+const UUSI_KIRJANPITO: Linkkilaatta = {
+  to: '/uusikirjanpito',
+  otsikko: 'Uusi kirjanpito',
+  teksti: 'Aloita uusi kirjanpito',
+  ikoni: FilePlus2,
+};
+
 export function AsetuksetSivu() {
+  const sivut = DEMO || onkoKirjatSilta() ? SIVUT : [...SIVUT, UUSI_KIRJANPITO];
   const { data: init } = useInit();
   const kayttaja = useKayttaja();
 
@@ -72,6 +89,7 @@ export function AsetuksetSivu() {
         aria-label="asetukset"
         className="flex flex-1 flex-col gap-8 overflow-auto px-[22px] py-5"
       >
+        <Linkkilaatat nimi="Muut asetussivut" laatat={sivut} className="max-w-2xl" />
         <OrganisaatioLomake asetukset={init.asetukset} />
         <TilikausiOsio tilikaudet={init.tilikaudet} />
         <PalkatOsio />

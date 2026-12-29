@@ -1,15 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { suorita } from './suorita.js';
+import { KOMENNOT } from './komennot.js';
+import { onkoKomento, suorita } from './suorita.js';
 import { io } from './testi/io.js';
 
 describe('suorita', () => {
+  it('onkoKomento tunnistaa vain komentosanat', () => {
+    for (const k of ['mcp', 'ohje', 'perustiedot', 'puuttuvat-kuitit'])
+      expect(onkoKomento(k), k).toBe(true);
+    for (const k of ['', 'toString', '-psn_0_123', 'kirja.penni', '/a/mcp'])
+      expect(onkoKomento(k), k).toBe(false);
+  });
+
   it('ohje --json prints the registry schema dump, enriched with the invocable komento', async () => {
     const { out, io: streams } = io();
     const koodi = await suorita(['ohje', '--json'], streams);
     expect(koodi).toBe(0);
     const dump = JSON.parse(out.join(''));
     expect(dump.versio).toBe(1);
-    expect(dump.tyokalut).toHaveLength(15);
+    expect(dump.tyokalut).toHaveLength(16);
+    expect(dump.alvKoodit).toContainEqual({ koodi: 21, selite: expect.stringContaining('osto') });
     for (const tyokalu of dump.tyokalut) expect(typeof tyokalu.komento).toBe('string');
     const tilitHaku = dump.tyokalut.find((t: { nimi: string }) => t.nimi === 'tilit_haku');
     expect(tilitHaku.komento).toBe('tilit');
@@ -26,10 +35,47 @@ describe('suorita', () => {
     const koodi = await suorita(['ohje'], streams);
     expect(koodi).toBe(0);
     const teksti = out.join('');
-    expect(teksti).toContain('tilit —');
+    expect(teksti).toMatch(/^ {2}tilit +Hae tilejä/m);
     expect(teksti).not.toContain('tilit_haku');
-    expect(teksti).toContain('käyttö: penni tiliote <tiliote.pdf|.xml|.csv|.txt>');
-    expect(teksti).toContain('liitteet —');
+    // yksi rivi komentoa kohden, ei kuvauskappaleita
+    for (const rivi of teksti.split('\n')) expect(rivi.length).toBeLessThan(100);
+    for (const komento of Object.keys(KOMENNOT))
+      expect(teksti.match(new RegExp(`^ {2}${komento} `, 'gm')), komento).toHaveLength(1);
+  });
+
+  it('ohje <komento> and <komento> --help explain one command, without a book', async () => {
+    const aja = async (...argv: string[]) => {
+      const { out, io: streams } = io();
+      expect(await suorita(argv, streams), argv.join(' ')).toBe(0);
+      return out.join('');
+    };
+    const tiliote = await aja('ohje', 'tiliote');
+    expect(tiliote).toContain('Käyttö: penni tiliote <tiliote.pdf|.xml|.csv|.txt>');
+    expect(tiliote).toContain('--rivit \'[{"nro":1,"tili":7300,"alvProsentti":25.5}');
+    expect(tiliote).toMatch(/^ {2}21 {2}osto Suomesta/m);
+    expect(await aja('tiliote', '--help')).toBe(tiliote);
+    expect(await aja('tiliote', '-h')).toBe(tiliote);
+    for (const komento of [...Object.keys(KOMENNOT), 'mcp'])
+      expect(await aja(komento, '--help')).toContain(`Käyttö: penni ${komento}`);
+    expect(await aja('--help')).toBe(await aja('ohje'));
+    const dump = JSON.parse(await aja('ohje', 'tiliote', '--json'));
+    expect(dump.tyokalut.map((t: { nimi: string }) => t.nimi)).toEqual(['tiliote']);
+    const { err, io: streams } = io();
+    expect(await suorita(['ohje', 'toString'], streams)).toBe(1);
+    expect(err.join('')).toContain('Tuntematon komento: toString');
+  });
+
+  it.each([
+    [['tiliote', '--foo'], 'Tuntematon valinta: --foo. Komennon tiliote valinnat: --tili, '],
+    [['tiliote', '--tili'], 'Valinnalta --tili puuttuu arvo'],
+    [['tiliote', '--tili', '--json'], 'Valinnalta --tili puuttuu arvo'],
+    [['tiliote', '--luonnokset=x'], 'Valinnalle --luonnokset ei anneta arvoa'],
+    [['perustiedot', '-x'], 'Tuntematon valinta: -x. Komennon perustiedot valinnat: ei omia'],
+  ])('explains bad options in Finnish: %j', async (argv, viesti) => {
+    const { err, io: streams } = io();
+    expect(await suorita(argv, streams)).toBe(1);
+    expect(err.join('')).toContain(viesti);
+    expect(err.join('')).not.toMatch(/option|argument/i);
   });
 
   it('fails with usage when the command is unknown', async () => {

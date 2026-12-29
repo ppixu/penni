@@ -59,6 +59,14 @@ describe('kuittiTaytto', () => {
     ]);
   });
 
+  it('pyytää valitsemaan kulutilin, kun myyjälle ei ole sääntöä', () => {
+    const huomio = (asetukset: TayttoOptiot['asetukset']) =>
+      kuittiTaytto(kuitti(), tyhja(), optiot({ asetukset: { pankkitili: 1900, ...asetukset } }))
+        ?.huomio;
+    expect(huomio({})).toMatch(/valitse oikea kulutili/);
+    expect(huomio({ menotiliSaannot: [{ hae: 'kahvila', tili: 7800 }] })).toBeUndefined();
+  });
+
   it('menorivi saa menotilin oletuskohdennuksen', () => {
     const chart = CHART.map((t) =>
       t.numero === 4000 && t.otsikkotaso === 0 ? { ...t, data: { ...t.data, kohdennus: 5 } } : t,

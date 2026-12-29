@@ -4,6 +4,7 @@ import type {
   KirjatSilta,
   MalliSilta,
   SuodatinSilta,
+  TekoalySilta,
   TuontiEdistyminen,
   TuontiSilta,
 } from '@penni/tuonti';
@@ -21,6 +22,7 @@ const silta: TuontiSilta &
   KirjatSilta &
   MalliSilta &
   SuodatinSilta &
+  TekoalySilta &
   NavigointiSilta & { readonly appStore: boolean } = {
   // Vain luettava lippu: true App Store -koonnissa (Electron asettaa process.mas).
   appStore: process.mas === true,
@@ -81,6 +83,9 @@ const silta: TuontiSilta &
   annaMalliLupa: () => ipcRenderer.invoke('malli:annaLupa'),
   suodattimet: () => ipcRenderer.invoke('suodattimet:lue'),
   tallennaSuodatin: (nakyma, arvo) => ipcRenderer.invoke('suodattimet:tallenna', nakyma, arvo),
+  tekoalyTiedot: () => ipcRenderer.invoke('tekoaly:tiedot'),
+  valitseTekoalynKansio: () => ipcRenderer.invoke('tekoaly:valitseKansio'),
+  yhdistaClaude: (valinnat) => ipcRenderer.invoke('tekoaly:yhdistaClaude', valinnat),
 };
 
 contextBridge.exposeInMainWorld('penni', silta);

@@ -7,6 +7,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { luoTestiPdf } from '@penni/luku/testi';
+import { luoEml } from '@penni/sahkoposti/testi';
 import { createSqliteStorage } from '@penni/storage-sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type McpAsetukset, luoMcpPalvelin, sallittuPolku } from './mcp.js';
@@ -64,6 +65,7 @@ describe('penni mcp', () => {
         'luonnos_muokkaus',
         'luonnos_poisto',
         'perustiedot',
+        'puuttuvat_kuitit',
         'raportti',
         'saldot',
         'tilikaudet',
@@ -88,6 +90,25 @@ describe('penni mcp', () => {
     expect(booked).toMatchObject({ virhe: true, tulos: { koodi: 'LUONNOSVAIN' } });
     expect((await kutsu(client, 'eiole')).tulos.koodi).toBe('TYOKALU');
     expect((await kutsu(client, 'tosite', { id: 'x' })).tulos.koodi).toBe('SYOTE');
+  });
+
+  it('attaches the file inside an .eml, only from an allowed folder', async () => {
+    const eml = luoEml({
+      liitteet: [{ nimi: 'pilvi.pdf', tyyppi: 'application/pdf', data: luoTestiPdf(KUITTI) }],
+    });
+    writeFileSync(join(kansio, 'viesti.eml'), eml);
+    const ulkona = mkdtempSync(join(tmpdir(), 'penni-mcp-ulkona-'));
+    writeFileSync(join(ulkona, 'viesti.eml'), eml);
+    const client = await yhdista({ kirja, kansiot: [kansio] });
+    const { tulos } = await kutsu(client, 'tositteet_haku', { bucket: 'luonnos' });
+    const tosite = tulos.tositteet[0].id;
+    expect(await kutsu(client, 'liite_lisays', { tosite, polku: 'viesti.eml' })).toMatchObject({
+      virhe: false,
+      tulos: { nimi: 'pilvi.pdf', tyyppi: 'application/pdf' },
+    });
+    expect(
+      await kutsu(client, 'liite_lisays', { tosite, polku: join(ulkona, 'viesti.eml') }),
+    ).toMatchObject({ virhe: true, tulos: { koodi: 'KANSIO' } });
   });
 
   it('drafts a statement with its receipts and tags the client in the audit log', async () => {

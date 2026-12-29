@@ -71,8 +71,8 @@ describe('Ostolaskunäkymä', () => {
     expect(within(sivu).getByText('4000 Ostot')).toBeInTheDocument();
     expect(within(sivu).getByText('2871 Ostovelat')).toBeInTheDocument();
 
-    // Kirjaa suoritus: osittainen maksu (20,00 €) → avoin pienenee.
-    await user.click(screen.getByRole('button', { name: 'Kirjaa suoritus' }));
+    // Kirjaa maksu: osittainen maksu (20,00 €) → avoin pienenee.
+    await user.click(screen.getByRole('button', { name: 'Kirjaa maksu' }));
     const dialogi1 = await screen.findByRole('dialog', { name: 'Kirjaa maksu' });
     const summaKentta1 = within(dialogi1).getByLabelText('Summa');
     await user.clear(summaKentta1);
@@ -83,17 +83,17 @@ describe('Ostolaskunäkymä', () => {
       expect(screen.queryByRole('dialog', { name: 'Kirjaa maksu' })).not.toBeInTheDocument(),
     );
     await waitFor(() => expect(within(sivu).getByText('30,00 €')).toBeInTheDocument());
-    expect(screen.getByRole('button', { name: 'Kirjaa suoritus' })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Kirjaa maksu' })).not.toBeDisabled();
 
-    // Loppusumman maksu (30,00 €) → avoin nollaan, Kirjaa suoritus disabloituu.
-    await user.click(screen.getByRole('button', { name: 'Kirjaa suoritus' }));
+    // Loppusumman maksu (30,00 €) → avoin nollaan, Kirjaa maksu disabloituu.
+    await user.click(screen.getByRole('button', { name: 'Kirjaa maksu' }));
     const dialogi2 = await screen.findByRole('dialog', { name: 'Kirjaa maksu' });
     await user.click(within(dialogi2).getByRole('button', { name: 'Tallenna' }));
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Kirjaa maksu' })).not.toBeInTheDocument(),
     );
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Kirjaa suoritus' })).toBeDisabled(),
+      expect(screen.getByRole('button', { name: 'Kirjaa maksu' })).toBeDisabled(),
     );
   });
 
@@ -122,24 +122,24 @@ describe('Ostolaskunäkymä', () => {
     expect(within(sivu).getByText('Avoinna').nextElementSibling).toHaveTextContent('60,00 €');
 
     // Osittain maksettu: avoin (60,00 €) ≠ summa (100,00 €) → Hyvitä disabloitu.
-    // Kirjaa suoritus pysyy käytössä (avoin > 0).
+    // Kirjaa maksu pysyy käytössä (avoin > 0).
     expect(screen.getByRole('button', { name: 'Hyvitä' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Kirjaa suoritus' })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Kirjaa maksu' })).not.toBeDisabled();
 
-    // Loppuosan maksu (60,00 €) UI:sta → avoin nollaan → Kirjaa suoritus disabloituu
+    // Loppuosan maksu (60,00 €) UI:sta → avoin nollaan → Kirjaa maksu disabloituu
     // (Hyvitä pysyy disabloituna, koska avoin edelleen ≠ summa).
-    await user.click(screen.getByRole('button', { name: 'Kirjaa suoritus' }));
+    await user.click(screen.getByRole('button', { name: 'Kirjaa maksu' }));
     const dialogi = await screen.findByRole('dialog', { name: 'Kirjaa maksu' });
     await user.click(within(dialogi).getByRole('button', { name: 'Tallenna' }));
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Kirjaa maksu' })).not.toBeInTheDocument(),
     );
     await waitFor(() => expect(within(sivu).getByText('0,00 €')).toBeInTheDocument());
-    expect(screen.getByRole('button', { name: 'Kirjaa suoritus' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Kirjaa maksu' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Hyvitä' })).toBeDisabled();
   });
 
-  it('hyvittää laskun kokonaan ja disabloi Hyvitä- ja Kirjaa suoritus -painikkeet', async () => {
+  it('hyvittää laskun kokonaan ja disabloi Hyvitä- ja Kirjaa maksu -painikkeet', async () => {
     const { user } = await renderRoute('/ostolaskut/1', {
       seed: SEED,
       arrange: async (c) => {
@@ -164,7 +164,7 @@ describe('Ostolaskunäkymä', () => {
     // Avoinna nollautuu ja molemmat toiminnot disabloituvat (täysi hyvitys).
     await waitFor(() => expect(within(sivu).getByText('0,00 €')).toBeInTheDocument());
     expect(screen.getByRole('button', { name: 'Hyvitä' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Kirjaa suoritus' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Kirjaa maksu' })).toBeDisabled();
   });
 
   it('vieras tositetyyppi ohjaa tositelistan Menot-rajaukseen', async () => {

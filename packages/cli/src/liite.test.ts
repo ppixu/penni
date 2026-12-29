@@ -2,6 +2,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { InProcessClient } from '@penni/asiakas';
+import { luoEml } from '@penni/sahkoposti/testi';
 import { createSqliteStorage } from '@penni/storage-sqlite';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { suorita } from './suorita.js';
@@ -66,6 +67,35 @@ describe('liite + liitteet', () => {
     expect(JSON.parse(lista.out.join('')).liitteet).toContainEqual(
       expect.objectContaining({ id: tulos.id, nimi: 'kuitti-2026-03.pdf', koko: PDF.length }),
     );
+  });
+
+  it('attaches the PDF inside a saved email, not the email', async () => {
+    const data = new TextEncoder().encode(PDF);
+    const pdf = (nimi: string, sisalto = data) => ({
+      nimi,
+      tyyppi: 'application/pdf',
+      data: sisalto,
+    });
+    const liita = async (viesti: Uint8Array) => {
+      const { out, err, io: streams } = io();
+      const eml = tiedosto('viesti.eml', viesti);
+      const koodi = await suorita(
+        ['--kirja', polku, 'liite', String(luonnos), eml, '--json'],
+        streams,
+      );
+      return { koodi, ...JSON.parse((koodi === 0 ? out : err).join('')) };
+    };
+    expect(await liita(luoEml({ liitteet: [pdf('lasku 10.pdf')] }))).toMatchObject({
+      koodi: 0,
+      nimi: 'lasku 10.pdf',
+      tyyppi: 'application/pdf',
+      koko: PDF.length,
+    });
+    const toinen = new TextEncoder().encode('%PDF-1.4 toinen');
+    const monta = await liita(luoEml({ liitteet: [pdf('lasku.pdf'), pdf('ehdot.pdf', toinen)] }));
+    expect(monta).toMatchObject({ koodi: 'MONTA_LIITETTA' });
+    expect(monta.virhe).toContain('lasku.pdf, ehdot.pdf');
+    expect(await liita(luoEml())).toMatchObject({ koodi: 'EI_LIITETTA' });
   });
 
   it('--nimi overrides the stored file name; text mode prints avain: arvo lines', async () => {

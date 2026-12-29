@@ -12,9 +12,18 @@ import { BUCKETIT, type ListaBucket } from './suodattimet';
  * jokainen käsittely on try/catchin sisällä; silloin järjestys pätee vain tämän sivun ajan.
  */
 export interface ListanJarjestys {
-  bucket: ListaBucket;
+  bucket: SelausRyhma;
   idt: readonly number[];
+  /** Tarkistettavien välilehti, jolta selaus alkoi; puuttuu, kun lista on Tositteet-sivun. */
+  sivu?: TarkistusLehti;
 }
+
+/** Listan tila-ryhmä; 'kaikki' = kirjatut ja luonnokset samalla listalla (puuttuvat kuitit). */
+export type SelausRyhma = ListaBucket | 'kaikki';
+
+/** Tarkistettavat-sivun välilehdet. */
+export const TARKISTUSLEHDET = ['kirjattavat', 'kuitit'] as const;
+export type TarkistusLehti = (typeof TARKISTUSLEHDET)[number];
 
 export const JARJESTYKSEN_AVAIN = 'penni.tositelistanJarjestys';
 
@@ -42,16 +51,28 @@ let muisti: ListanJarjestys | null | undefined;
 function tulkitse(raaka: unknown): ListanJarjestys | null {
   if (typeof raaka !== 'object' || raaka === null) return null;
   const r = raaka as Record<string, unknown>;
-  if (typeof r.bucket !== 'string' || !(BUCKETIT as readonly string[]).includes(r.bucket))
+  if (
+    typeof r.bucket !== 'string' ||
+    (r.bucket !== 'kaikki' && !(BUCKETIT as readonly string[]).includes(r.bucket))
+  )
     return null;
   if (!Array.isArray(r.idt) || !r.idt.every((id) => Number.isSafeInteger(id) && id > 0))
     return null;
-  return { bucket: r.bucket as ListaBucket, idt: r.idt as number[] };
+  const sivu = TARKISTUSLEHDET.find((l) => l === r.sivu);
+  return {
+    bucket: r.bucket as SelausRyhma,
+    idt: r.idt as number[],
+    ...(sivu ? { sivu } : {}),
+  };
 }
 
 /** Tallenna listan näyttämä järjestys (kaksoiskappaleista jää ensimmäinen). */
-export function tallennaListanJarjestys(bucket: ListaBucket, idt: readonly number[]): void {
-  muisti = { bucket, idt: [...new Set(idt)] };
+export function tallennaListanJarjestys(
+  bucket: SelausRyhma,
+  idt: readonly number[],
+  sivu?: TarkistusLehti,
+): void {
+  muisti = { bucket, idt: [...new Set(idt)], ...(sivu ? { sivu } : {}) };
   try {
     window.sessionStorage.setItem(JARJESTYKSEN_AVAIN, JSON.stringify(muisti));
   } catch {

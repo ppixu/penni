@@ -2,6 +2,7 @@ import type { Tili } from '../accounts/tili.js';
 import type { Kuitti } from '../kuitti/kuitti.js';
 import type { TositeSyote } from '../resources/tositeResource.js';
 import { type TositeAsetukset, luoTositeMatchista, luoTositeValinnasta } from './kuittiTosite.js';
+import { luettavaNimi } from './luettavaNimi.js';
 import type { TyolistaRivi } from './tyolista.js';
 
 /**
@@ -12,6 +13,17 @@ import type { TyolistaRivi } from './tyolista.js';
  */
 function synteettinenKuitti(nimi: string): Kuitti {
   return { valuutta: 'EUR', alv: [], myyja: nimi };
+}
+
+/** Rivi yritykselle, joka ei ole alv-velvollinen: verollinen summa kirjataan kokonaan kuluksi. */
+function ilmanAlvia(rivi: TyolistaRivi): TyolistaRivi {
+  return {
+    ...rivi,
+    ...(rivi.kuitti && {
+      kuitti: { ...rivi.kuitti, kuitti: { ...rivi.kuitti.kuitti, alv: [], kaanteinenAlv: false } },
+    }),
+    ...(rivi.ehdotus && { ehdotus: { ...rivi.ehdotus, alvKoodi: 0, alvProsentti: 0 } }),
+  };
 }
 
 /**
@@ -27,10 +39,14 @@ function synteettinenKuitti(nimi: string): Kuitti {
  * Ilman ehdotusta kuititon rivi kirjataan kuten ennenkin ilman alv-vähennystä.
  */
 export function riviTositteeksi(
-  rivi: TyolistaRivi,
+  alkuperainenRivi: TyolistaRivi,
   chart: readonly Tili[],
   asetukset: TositeAsetukset,
 ): TositeSyote {
+  const rivi =
+    asetukset.alvVelvollinen?.(alkuperainenRivi.tapahtuma.pvm) === false
+      ? ilmanAlvia(alkuperainenRivi)
+      : alkuperainenRivi;
   const ehdotus =
     rivi.ehdotus !== undefined && rivi.ehdotus.tili === rivi.tili ? rivi.ehdotus : undefined;
   const tosite =
@@ -45,7 +61,7 @@ export function riviTositteeksi(
             : { ...asetukset, menotili: rivi.tili, myyntitili: rivi.tili, menotiliSaannot: [] },
         );
   if (rivi.kuitti === undefined && tosite.otsikko === undefined)
-    tosite.otsikko = rivi.tapahtuma.nimi;
+    tosite.otsikko = luettavaNimi(rivi.tapahtuma.nimi);
   if (ehdotus?.otsikko) tosite.otsikko = ehdotus.otsikko;
   if (ehdotus?.kumppani !== undefined) tosite.kumppani = ehdotus.kumppani;
   if (ehdotus?.kohdennus !== undefined)

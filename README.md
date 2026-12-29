@@ -88,7 +88,7 @@ to be recompiled. The first start downloads the Electron binary:
 
 ```bash
 pnpm build                                  # builds apps/web/dist and the packages
-pnpm --filter @penni/desktop dev            # compile the main process and start Electron
+pnpm --filter @penni/desktop dev            # build the main process and the UI (desktop mode), start Electron
 ```
 
 ## Language

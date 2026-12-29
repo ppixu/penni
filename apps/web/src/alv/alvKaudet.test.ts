@@ -69,6 +69,19 @@ describe('seuraavaAlvKausi', () => {
     });
   });
 
+  it('kesken vuotta aloitettu kirja: ensimmäisen kirjauksen kausi, ellei muuta tiedetä', () => {
+    const kausi = (raja: string | undefined, alkaa: string | undefined, kirjaus: string) =>
+      seuraavaAlvKausi(raja, 1, alkaa, TILIKAUDET, kirjaus);
+    expect(kausi(undefined, undefined, '2026-10-05')).toEqual({
+      alkupvm: '2026-10-01',
+      loppupvm: '2026-10-31',
+    });
+    expect(kausi(undefined, undefined, '2026-01-20')?.alkupvm).toBe('2026-01-01');
+    // Ilmoitettu raja ja alv-velvollisuuden alku ratkaisevat aina ensin.
+    expect(kausi('2026-02-28', undefined, '2026-10-05')?.alkupvm).toBe('2026-03-01');
+    expect(kausi(undefined, '2026-03-15', '2026-10-05')?.alkupvm).toBe('2026-03-15');
+  });
+
   it('kaikkien lähteiden puuttuessa null (ei kirjanpitoa)', () => {
     expect(seuraavaAlvKausi(undefined, 1, undefined, [])).toBeNull();
   });

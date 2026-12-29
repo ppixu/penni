@@ -12,9 +12,16 @@ import {
 } from '@penni/engine';
 import { type Cents, muotoileEuro } from '@penni/euro';
 import { z } from 'zod/v4';
+import {
+  ALV_KOODIT_TEKSTI,
+  VIENTIEN_ALV,
+  puuttuvaVerovienti,
+  tarkistaVientienAlv,
+} from '../alvValinta.js';
 import { TyokaluVirhe, maaritaTyokalu, pvmSchema } from '../tyokalu.js';
 
-export const vientiSchema = z.object({
+/** Tuntematon kenttä (esim. `alv`) hylätään, jottei ilmoitettu alv katoa hiljaa. */
+export const vientiSchema = z.strictObject({
   tili: z.number().int(),
   debet: z.number().int().nonnegative(), // sentteinä
   kredit: z.number().int().nonnegative(), // sentteinä
@@ -34,7 +41,8 @@ export const vientiSchema = z.object({
 const LUONNOKSEN_ESTAVAT: ReadonlySet<VirheKoodi> = new Set(['TILIPUUTTUU', 'PVMPUUTTUU']);
 
 export interface LuonnosVaroitus {
-  koodi: VirheKoodi;
+  /** Moottorin tarkastuskoodi, tai VEROVIENTIPUUTTUU: verollisella viennillä ei ole verovientiä. */
+  koodi: VirheKoodi | 'VEROVIENTIPUUTTUU';
   viesti: string;
   /** Tosi, kun havainto estää luonnoksen kirjaamisen (tila >= 100) sellaisenaan. */
   estaaKirjauksen: boolean;
@@ -91,11 +99,15 @@ function varoitukset(
   }));
 }
 
-/** Työkalun vientisyöte moottorin vienneiksi; päivä oletuksena tositteen päivä, alv koodi 0. */
+/**
+ * Työkalun vientisyöte moottorin vienneiksi; päivä oletuksena tositteen päivä, alv koodi 0.
+ * Puolikas alv-tieto (vain kanta tai vain koodi) hylätään.
+ */
 export function vienneiksi(
   viennit: readonly z.output<typeof vientiSchema>[],
   pvm: string,
 ): TositeVienti[] {
+  tarkistaVientienAlv(viennit);
   return viennit.map((v) => ({
     tili: v.tili,
     debet: v.debet as Cents,
@@ -121,18 +133,20 @@ export async function tarkastaLuonnos(
   const rikkeet = tarkasta(luonnos, ctx);
   const estava = rikkeet.find((r) => LUONNOKSEN_ESTAVAT.has(r.code));
   if (estava) throw new TyokaluVirhe(estava.code, viesti(estava.code, luonnos, ctx));
-  return varoitukset(rikkeet, luonnos, ctx);
+  const havainnot = varoitukset(rikkeet, luonnos, ctx);
+  const puuttuva = puuttuvaVerovienti(luonnos.viennit);
+  if (puuttuva !== undefined)
+    havainnot.push({
+      koodi: 'VEROVIENTIPUUTTUU',
+      viesti: `Vero puuttuu: verollisen viennin rinnalle tarvitaan vienti alv-koodilla ${puuttuva}. ${VIENTIEN_ALV}`,
+      estaaKirjauksen: false,
+    });
+  return havainnot;
 }
 
 export const tositeLuonnos = maaritaTyokalu({
   nimi: 'tosite_luonnos',
-  kuvaus:
-    'Luo LUONNOS-tilainen tosite (tila 50). Rahamäärät ovat kokonaislukusenttejä. ' +
-    'Ei koskaan kirjaa kirjanpitoon asti — ihminen viimeistelee luonnoksen sovelluksessa. ' +
-    'Luonnos tarkastetaan samoin kuin kirjattaessa: havainnot palautetaan varoitukset-' +
-    'listassa ({koodi, viesti, estaaKirjauksen}), esim. EITASMAA kun debet ja kredit eivät ' +
-    'täsmää — korjaa ne heti. Tilikarttaan kuulumaton tili (TILIPUUTTUU) tai kelvoton päivä ' +
-    '(PVMPUUTTUU) hylkää luonnoksen kokonaan.',
+  kuvaus: `Luo LUONNOS-tilainen tosite (tila 50). Rahamäärät ovat kokonaislukusenttejä. Ei koskaan kirjaa kirjanpitoon asti — ihminen viimeistelee luonnoksen sovelluksessa. Luonnos tarkastetaan samoin kuin kirjattaessa: havainnot palautetaan varoitukset-listassa ({koodi, viesti, estaaKirjauksen}), esim. EITASMAA kun debet ja kredit eivät täsmää — korjaa ne heti. Tilikarttaan kuulumaton tili (TILIPUUTTUU) tai kelvoton päivä (PVMPUUTTUU) hylkää luonnoksen kokonaan. tyyppi: 100 meno, 200 tulo, 300 siirto, 700 muistio. ALV: viennit tallennetaan sellaisinaan, eikä veroa lasketa puolestasi. ${VIENTIEN_ALV} Esim. 63,20 € sis. alv 25,5 %: {"tili":7300,"debet":5036,"kredit":0,"alvKoodi":21,"alvProsentti":25.5}, {"tili":<alv-saamistili>,"debet":1284,"kredit":0,"alvKoodi":221,"alvProsentti":25.5}, {"tili":<pankkitili>,"debet":0,"kredit":6320}. alvProsentti ilman alvKoodia (tai verollinen alvKoodi ilman alvProsenttia) hylätään. Koodit: ${ALV_KOODIT_TEKSTI}. Tiliotteen rivistä luonnos syntyy helpommin tiliote-työkalulla, joka laskee veron.`,
   kirjoittava: true,
   syote: z.object({
     pvm: pvmSchema,

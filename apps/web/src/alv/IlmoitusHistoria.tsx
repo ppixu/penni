@@ -1,15 +1,16 @@
 import { usePoistaAlvIlmoitus } from '@/app/kysely';
 import { TaittuvaOtsikko } from '@/components/TaittuvaOtsikko';
 import { Button } from '@/components/ui/button';
-import { Luonne, type StoredTosite, type Tili, onko } from '@penni/engine';
-import { type Cents, muotoileEuro, muotoilePvm } from '@penni/euro';
+import type { StoredTosite, Tili } from '@penni/engine';
+import { muotoileEuro, muotoilePvm } from '@penni/euro';
 import { Link } from '@tanstack/react-router';
 import { useId, useState } from 'react';
 import { type AlvKausi, type KausiPituus, alvErapaiva, parsiIlmoitusOtsikko } from './alvKaudet.js';
+import { tilityksenMaksettava } from './maksamatonAlv.js';
 
 /** Uusimman ilmoituksen poiston vahvistus: poisto avaa kauden uudelleen. */
 const POISTOVAHVISTUS =
-  'Poistetaanko tämä alv-ilmoitus?\nKausi avautuu taas muokattavaksi, ja siitä on tehtävä uusi ilmoitus.';
+  'Avataanko kausi uudelleen?\nSen tositteita voi taas muuttaa. Jos olet jo ilmoittanut kauden OmaVerossa ja luvut muuttuvat, korjaa ilmoitus siellä.';
 
 const OTSIKKOLUOKKA =
   'pb-[7px] text-left text-[9px] font-semibold uppercase tracking-[0.6px] text-[var(--text-subtle)]';
@@ -42,36 +43,21 @@ export function IlmoitusHistoria({
   const { poista, virheviesti, poistaa } = usePoistaAlvIlmoitus();
   const [auki, setAuki] = useState(true);
   const sisaltoId = useId();
-  // VEROVELKA-luonteiset tilit Maksettava-sarakkeen johtamiseen tilitysviennistä —
-  // ei rinnakkaista rahalaskentaa, summa luetaan kirjatusta viennistä.
-  const verovelkaTilit = new Set(
-    tilit.filter((tili) => onko(tili.luonne, Luonne.VEROVELKA)).map((tili) => tili.numero),
-  );
   const rivit = [...ilmoitukset].sort((a, b) =>
     a.pvm < b.pvm ? 1 : a.pvm > b.pvm ? -1 : b.id - a.id,
   );
-
-  /** Tilitystositteen maksettava = VEROVELKA-tilin viennin kredit − debet; ilman
-   *  VEROVELKA-vientiä (vero == vähennys) 0. */
-  function maksettava(tosite: StoredTosite): Cents {
-    let summa = 0;
-    for (const vienti of tosite.viennit) {
-      if (verovelkaTilit.has(vienti.tili)) summa += vienti.kredit - vienti.debet;
-    }
-    return summa as Cents;
-  }
 
   return (
     <section aria-label="annetut-ilmoitukset" className="flex max-w-2xl flex-col gap-2">
       <h2 className="text-[15px] font-[650]">
         <TaittuvaOtsikko auki={auki} hallitsee={sisaltoId} onVaihda={() => setAuki((a) => !a)}>
-          Annetut ilmoitukset
+          Lukitut kaudet
         </TaittuvaOtsikko>
       </h2>
       <div id={sisaltoId} className={auki ? 'flex flex-col gap-2' : 'hidden'}>
         {virheviesti && <p className="text-[12.5px] text-[var(--danger)]">{virheviesti}</p>}
         {rivit.length === 0 ? (
-          <p className="text-[13.5px] text-[var(--text-muted)]">Ei annettuja ilmoituksia.</p>
+          <p className="text-[13.5px] text-[var(--text-muted)]">Ei lukittuja kausia.</p>
         ) : (
           <div className="relative puhelin:overflow-x-auto puhelin:[&>table]:min-w-[640px]">
             <table className="w-full border-collapse text-[13px]">
@@ -101,6 +87,7 @@ export function IlmoitusHistoria({
                         if (kausi) onValitse(kausi);
                       }}
                       onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget) return; // rivin linkit ja painikkeet
                         if ((e.key === 'Enter' || e.key === ' ') && kausi) {
                           e.preventDefault();
                           onValitse(kausi);
@@ -117,7 +104,7 @@ export function IlmoitusHistoria({
                         {kausi ? muotoilePvm(alvErapaiva(kausi.loppupvm, kausiKk)) : '—'}
                       </td>
                       <td className="py-[7px] text-right tabular-nums">
-                        {muotoileEuro(maksettava(tosite))}
+                        {muotoileEuro(tilityksenMaksettava(tosite, tilit))}
                       </td>
                       <td className="py-[7px] pl-6">
                         <Link
@@ -147,14 +134,14 @@ export function IlmoitusHistoria({
                           size="compact"
                           type="button"
                           disabled={!uusin || poistaa}
-                          title={uusin ? undefined : 'Vain uusimman ilmoituksen voi poistaa'}
+                          title={uusin ? undefined : 'Vain uusimman kauden voi avata'}
                           onClick={(e) => {
                             e.stopPropagation();
                             if (!window.confirm(POISTOVAHVISTUS)) return;
                             void poista(tosite.id);
                           }}
                         >
-                          Poista ilmoitus
+                          Avaa uudelleen
                         </Button>
                       </td>
                     </tr>

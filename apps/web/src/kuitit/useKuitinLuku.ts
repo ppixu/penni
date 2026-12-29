@@ -1,6 +1,6 @@
 import type { Kuitti } from '@penni/engine';
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { type LukuVaihe, type Lukumalli, lueKuitti } from './lueKuitti.js';
+import { type LukuTulos, type LukuVaihe, type Lukumalli, lueKuitti } from './lueKuitti.js';
 import { type MalliYmparisto, annaMalliYmparisto } from './malliYmparisto.js';
 import { jaettuPaattelija, lukumalliPaattelijasta } from './paattely.js';
 
@@ -34,7 +34,28 @@ function sarjoita<T>(tehtava: () => Promise<T>): Promise<T> {
   return tulos;
 }
 
-function oikeatRiippuvuudet(): KuitinLukuRiippuvuudet {
+/**
+ * Malli, jonka lataus ja tulkinta kulkevat sovelluksen yhteisen GPU-jonon kautta. Sarjoitus on
+ * yhdessä paikassa: se koskee sekä oikeaa että kontekstista annettua mallia. Jonossa peruttu
+ * tehtävä ei käynnisty.
+ */
+export function jonotettuMalli(m: Lukumalli, signal: AbortSignal): Lukumalli {
+  return {
+    saatavilla: () => m.saatavilla(),
+    lataa: (edistyi) =>
+      sarjoita(() => {
+        signal.throwIfAborted();
+        return m.lataa(edistyi);
+      }),
+    tulkitse: (kuva, kehote) =>
+      sarjoita(() => {
+        signal.throwIfAborted();
+        return m.tulkitse(kuva, kehote);
+      }),
+  };
+}
+
+export function oikeatRiippuvuudet(): KuitinLukuRiippuvuudet {
   return {
     ymparisto: annaMalliYmparisto,
     malli: () => lukumalliPaattelijasta(jaettuPaattelija(), annaMalliYmparisto().latausAsetukset),
@@ -63,34 +84,18 @@ export function useKuitinLuku() {
     setTila({ vaihe: 'lepo' });
   }, []);
 
-  const lue = useCallback(
-    (liite: LuettavaLiite) => {
+  /** Kuten `lue`, mutta palauttaa myös tuloksen; hylätty luku on `peruttu`. */
+  const lueTulos = useCallback(
+    (liite: LuettavaLiite): Promise<LukuTulos> => {
       peru();
       const oma = new AbortController();
       ohjain.current = oma;
       const r = riippuvuudet.current;
       const ymparisto = r.ymparisto();
-      // Sarjoitus yhdessä paikassa: koskee sekä oikeaa että kontekstista annettua mallia.
-      const malli = (): Lukumalli => {
-        const m = r.malli();
-        return {
-          saatavilla: () => m.saatavilla(),
-          lataa: (edistyi) =>
-            sarjoita(() => {
-              oma.signal.throwIfAborted();
-              return m.lataa(edistyi);
-            }),
-          tulkitse: (kuva, kehote) =>
-            sarjoita(() => {
-              oma.signal.throwIfAborted();
-              return m.tulkitse(kuva, kehote);
-            }),
-        };
-      };
-      void lueKuitti(liite.data, liite.tyyppi, {
+      return lueKuitti(liite.data, liite.tyyppi, {
         pdfTeksti: r.pdfTeksti,
         rasteroiPdf: r.rasteroiPdf,
-        malli,
+        malli: () => jonotettuMalli(r.malli(), oma.signal),
         signal: oma.signal,
         vaihe: (v) => {
           if (!oma.signal.aborted) setTila(v);
@@ -106,16 +111,18 @@ export function useKuitinLuku() {
           return kylla;
         },
       }).then((tulos) => {
-        if (oma.signal.aborted) return;
+        if (oma.signal.aborted) return { ok: false, syy: 'peruttu' };
         ohjain.current = null;
         if (tulos.ok) setTila({ vaihe: 'luettu', liiteId: liite.id, kuitti: tulos.kuitti });
         else if (tulos.syy === 'eiGpu' || tulos.syy === 'tyhja' || tulos.syy === 'virhe')
           setTila({ vaihe: 'eiLuettu', syy: tulos.syy });
         else setTila({ vaihe: 'lepo' });
+        return tulos;
       });
     },
     [peru],
   );
+  const lue = useCallback((liite: LuettavaLiite) => void lueTulos(liite), [lueTulos]);
 
   const vastaaLupaan = useCallback((kylla: boolean) => {
     const vastaa = lupaVastaus.current;
@@ -133,5 +140,5 @@ export function useKuitinLuku() {
     [],
   );
 
-  return { tila, lue, peru, vastaaLupaan, kuittaa };
+  return { tila, lue, lueTulos, peru, vastaaLupaan, kuittaa };
 }

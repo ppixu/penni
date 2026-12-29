@@ -276,6 +276,21 @@ describe('Tulot', () => {
     expect(screen.queryByLabelText('laskudokumentti')).not.toBeInTheDocument();
   });
 
+  it('Enter rivin Kirjaa maksu -painikkeessa avaa maksun, ei laskua', async () => {
+    const { user, router } = await renderRoute('/tulot', {
+      seed: SEED_MAKSU,
+      arrange: siemennaMaksu,
+    });
+    const sivu = await screen.findByLabelText('tositteselaus');
+    const rivi = (await within(sivu).findAllByText('25,10 €'))[0]?.closest('tr');
+    within(rivi as HTMLElement)
+      .getByRole('button', { name: 'Kirjaa maksu' })
+      .focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByRole('dialog', { name: 'Kirjaa maksu' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/tositteet');
+  });
+
   it('Kirjaa maksu esitäyttää rahatilin tilikarttapohjan asetuksilla (LaskuTilit)', async () => {
     const { Nimi, AlvVelvollinen, OletusMyyntitili } = SEED_MAKSU.asetukset;
     const { user } = await renderRoute('/tulot', {
@@ -385,6 +400,7 @@ describe('Tulot', () => {
 
     // A:n laskupvm on 2026-01-10 — Alkaen 2026-05-01 pudottaa sen pois; B (2026-06-01) jää.
     // Oletuksena väli on tilikausi; käsin syötetty päivä korvaa sen (ja irrottaa pikavalinnasta).
+    await user.click(within(sivu).getByRole('button', { name: 'Muu aika' }));
     const alkaen = within(sivu).getByLabelText('Alkaen');
     await user.clear(alkaen);
     await user.type(alkaen, '2026-05-01');

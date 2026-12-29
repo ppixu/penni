@@ -51,6 +51,30 @@ describe('tilitHaku', () => {
     };
     expect(auki.tilit.map((t) => t.numero)).toEqual([2920, 2939]);
   });
+  it('counts what the cut hides and lists a whole account type without a cut', async () => {
+    const kulut = Array.from({ length: 60 }, (_, i) => ({
+      numero: 4001 + i,
+      tyyppi: i === 0 ? 'DH' : 'D',
+      nimi: { fi: `Kulu ${i}` },
+    }));
+    const kirja = () =>
+      new InProcessClient(createMemoryStorage({ ...seed, tilit: [...seed.tilit, ...kulut] }));
+    const kaikki = await tilitHaku.suorita(kirja(), {}, env);
+    expect(kaikki).toMatchObject({
+      lukumaara: 63,
+      rajattu: true,
+      piilossa: 13,
+      vihje: expect.stringContaining('13 jäi pois'),
+    });
+    const menot = (await tilitHaku.suorita(kirja(), { tyyppi: 'meno' }, env)) as {
+      tilit: { numero: number }[];
+    };
+    expect(menot).toMatchObject({ lukumaara: 61, rajattu: false, piilossa: 0 });
+    expect(menot.tilit).toHaveLength(61);
+    expect(await tilitHaku.suorita(kirja(), { tyyppi: 'varat' }, env)).toMatchObject({
+      tilit: [{ numero: 1900 }],
+    });
+  });
   it('rejects garbage input via zod', async () => {
     await expect(tilitHaku.suorita(client(), { haku: 42 }, env)).rejects.toThrow();
   });

@@ -45,6 +45,22 @@ describe('reducer — top fields', () => {
 });
 
 describe('reducer — row edits', () => {
+  it('edustustili poistaa kuitilta tulleen vähennettävän alv:n, muu tili säilyttää sen', () => {
+    let t = alustaTila({ paiva: '2026-06-01' });
+    t = reducer(t, { type: 'setAlvKoodi', avain: avain1(t), alvKoodi: 21, alvProsentti: 13.5 });
+    const alv = { alvKoodi: 0, alvProsentti: 0 };
+    const muu = reducer(t, { type: 'setTili', avain: avain1(t), tili: 7800, alv });
+    expect(muu.rows[0]).toMatchObject({ alvKoodi: 21, alvProsentti: 13.5 });
+    const lounas = reducer(t, {
+      type: 'setTili',
+      avain: avain1(t),
+      tili: 7530,
+      alv,
+      edustus: true,
+    });
+    expect(lounas.rows[0]).toMatchObject({ tili: 7530, alvKoodi: 0, alvProsentti: 0 });
+  });
+
   it('setTili asettaa tilinumeron riville', () => {
     const t0 = alku();
     const t = reducer(t0, { type: 'setTili', avain: avain1(t0), tili: 7800 });

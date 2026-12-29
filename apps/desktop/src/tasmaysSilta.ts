@@ -6,7 +6,9 @@ import {
   type TasmaysAineisto,
   type TilioteEsikatselu,
   esikatseleTiliote,
+  jaaViestiliite,
   lueAineisto,
+  lueViestiliite,
   pdfTekstiLukija,
 } from '@penni/luku';
 import { dialog, ipcMain } from 'electron';
@@ -38,6 +40,8 @@ export interface TasmaysLukija {
   /** Tunnistaa tiedoston muodon ja ehdottaa CSV:n sarakejaon. Saa vain pääprosessin lukemat tavut. */
   esikatseleTiliote(tavut: Uint8Array): TilioteEsikatselu;
   lueTiedosto(polku: string): Promise<Uint8Array>;
+  /** Sähköpostiviestin (.eml) nimetty liite. */
+  lueViestiliite(viesti: string, nimi: string): Promise<Uint8Array>;
 }
 
 /** Tiliotetiedoston enimmäiskoko: suurempaa ei lueta pääprosessin muistiin. */
@@ -68,6 +72,7 @@ const levyLukija: TasmaysLukija = {
     lueAineisto(tiliote, kansio, pdfTekstiLukija(), edistyminen, valinnat),
   esikatseleTiliote: (tavut) => esikatseleTiliote(tavut),
   lueTiedosto: async (polku) => new Uint8Array(await readFile(polku)),
+  lueViestiliite,
 };
 
 /**
@@ -170,8 +175,16 @@ export function tasmaysKasittelijat(
       return lukija.esikatseleTiliote(await lukija.lueTiedosto(sallittu));
     },
 
+    /**
+     * Sallitun tiedoston sisältö. Viestin liite (`viesti.eml/kuitti.pdf`) on yhtä sallittu kuin
+     * viesti itse. Jos `viesti.eml` onkin kansio, polku on tavallinen tiedosto sen sisällä.
+     */
     async lueTiedosto(tapahtuma: IpcLahettaja, polku: string): Promise<Uint8Array> {
       tarkistaLahettaja(tapahtuma, annaOsoite());
+      const liite = jaaViestiliite(polku);
+      const viesti = liite && (await valitut.varmista(liite.viesti).catch(() => null));
+      if (liite && viesti && (await stat(viesti)).isFile())
+        return lukija.lueViestiliite(viesti, liite.nimi);
       return lukija.lueTiedosto(await valitut.varmista(polku));
     },
   };

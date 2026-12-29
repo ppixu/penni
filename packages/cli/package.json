@@ -6,7 +6,10 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "bin": { "penni": "./dist/index.js" },
-  "exports": { ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" } },
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./suorita": { "types": "./dist/suorita.d.ts", "default": "./dist/suorita.js" }
+  },
   "files": ["dist"],
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -17,7 +20,10 @@
     "@modelcontextprotocol/sdk": "^1.32.3",
     "@penni/asiakas": "workspace:*",
     "@penni/engine": "workspace:*",
+    "@penni/euro": "workspace:*",
     "@penni/luku": "workspace:*",
+    "@penni/palkat": "workspace:*",
+    "@penni/sahkoposti": "workspace:*",
     "@penni/storage-sqlite": "workspace:*",
     "@penni/tyokalut": "workspace:*",
     "zod": "^3.25.76"

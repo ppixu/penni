@@ -22,6 +22,7 @@
   "dependencies": {
     "@penni/engine": "workspace:*",
     "@penni/euro": "workspace:*",
+    "@penni/sahkoposti": "workspace:*",
     "pdfjs-dist": "^6.5.438"
   },
   "devDependencies": {

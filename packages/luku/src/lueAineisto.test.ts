@@ -3,11 +3,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Kuitti } from '@penni/engine';
+import { luoEml } from '@penni/sahkoposti/testi';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { pdfTekstiLukija } from './kuittiLukija.js';
 import { lueAineisto } from './lueAineisto.js';
 import { esikatseleTiliote } from './lueTiliote.js';
 import { luoTestiPdf } from './testi/luoTestiPdf.js';
 import { type KuittiLukija, type LukuEdistyminen, LukuVirhe } from './tyypit.js';
+import { jaaViestiliite, lueViestiliite } from './viesti.js';
 
 let juuri: string;
 let tiliote: string;
@@ -138,6 +141,63 @@ describe('lueAineisto', () => {
         yhteensa: 2,
         tiedosto: kaatuvaPolku,
       });
+    } finally {
+      rmSync(oma, { recursive: true, force: true });
+    }
+  });
+
+  it('merkitsee kansion ja viestin valokuvat mallilla luettaviksi', async () => {
+    const oma = mkdtempSync(join(tmpdir(), 'luku-aineisto-kuva-'));
+    try {
+      const jpeg = new Uint8Array(30_000).fill(7);
+      jpeg.set([0xff, 0xd8, 0xff, 0xe0]);
+      writeFileSync(join(oma, 'IMG_1.JPG'), jpeg);
+      const viesti = join(oma, 'viesti.eml');
+      writeFileSync(
+        viesti,
+        luoEml({ liitteet: [{ nimi: 'kuitti.jpg', tyyppi: 'image/jpeg', data: jpeg }] }),
+      );
+      const { kuitit, lukematta } = await lueAineisto(tiliote, oma, pdfTekstiLukija());
+      expect(kuitit).toEqual([]);
+      expect(lukematta).toMatchObject([
+        { tiedosto: join(oma, 'IMG_1.JPG'), kuva: true },
+        { tiedosto: `${viesti}/kuitti.jpg`, kuva: true },
+      ]);
+    } finally {
+      rmSync(oma, { recursive: true, force: true });
+    }
+  });
+
+  it('lukee sähköpostiviestien liitteet kuitteina ja kertoo liitteettömästä viestistä', async () => {
+    const oma = mkdtempSync(join(tmpdir(), 'luku-aineisto-eml-'));
+    try {
+      const pdf = luoTestiPdf(['Pilvikone Oy', 'Date: 04/04/2026', 'Total: 20,00 EUR']);
+      const viesti = join(oma, 'Kuitti Pilvikoneelta.eml');
+      writeFileSync(
+        viesti,
+        luoEml({
+          liitteet: [{ nimi: 'kuitti.pdf', tyyppi: 'application/octet-stream', data: pdf }],
+        }),
+      );
+      writeFileSync(join(oma, 'mainos.eml'), luoEml({ html: '<p>Kiitos tilauksesta</p>' }));
+
+      const aineisto = await lueAineisto(tiliote, oma, pdfTekstiLukija());
+      expect(aineisto.kuitit).toMatchObject([
+        { tiedosto: `${viesti}/kuitti.pdf`, kuitti: { bruttoSumma: 2000 } },
+      ]);
+      expect(aineisto.lukematta).toEqual([
+        {
+          tiedosto: join(oma, 'mainos.eml'),
+          syy: 'Viestissä ei ole PDF- tai kuvaliitettä. Tulosta viesti PDF:ksi.',
+        },
+      ]);
+
+      // Osoitteesta saadaan myöhemmin liitettäväksi PDF, ei viestiä.
+      const osat = jaaViestiliite(aineisto.kuitit[0]?.tiedosto ?? '');
+      expect(osat).toEqual({ viesti, nimi: 'kuitti.pdf' });
+      expect(await lueViestiliite(viesti, 'kuitti.pdf')).toEqual(pdf);
+      expect(jaaViestiliite(viesti)).toBeNull();
+      expect(jaaViestiliite(join(oma, 'a.pdf'))).toBeNull();
     } finally {
       rmSync(oma, { recursive: true, force: true });
     }

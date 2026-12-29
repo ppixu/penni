@@ -6,7 +6,15 @@ import { cn } from '@/lib/utils';
 import { JAETTU_ASETTELU, JAETTU_PAA } from '@/liitteet/LiitePaneeli';
 import type { Kohdennus, Tili, TilioteTiedot } from '@penni/engine';
 import { TositeTyyppi, nimi } from '@penni/engine';
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { KirjausYhteenveto } from './KirjausYhteenveto.js';
 import { SegmentedControl } from './SegmentedControl.js';
 import { TasmaaPalkki, type TasmaaTila } from './TasmaaPalkki.js';
@@ -15,6 +23,8 @@ import { VientiGrid } from './VientiGrid.js';
 import { johdaViennit } from './johdaViennit.js';
 import { type NurinTili, nurinpain } from './nurinpain.js';
 import { reducer } from './reducer.js';
+import { puuttuvaSisalto } from './tallennuskelpoisuus.js';
+import { tasmaysohje } from './tasmaysohje.js';
 import type { TositeEditoriTila } from './types.js';
 import { useGridFocus } from './useGridFocus.js';
 import { useTositeEditori } from './useTositeEditori.js';
@@ -38,6 +48,13 @@ export const TYYPPIVAIHTOEHDOT = [
   tyyppi(TositeTyyppi.PALKKA, 'Palkka'),
   tyyppi(TositeTyyppi.MUISTIO, 'Muistio'),
 ];
+
+/** Miksi tyhjää tositetta ei voi vielä kirjata (puuttuvaSisalto). */
+const PUUTETEKSTIT = {
+  vienti: 'Lisää tili ja summa, niin voit kirjata.',
+  muistio: 'Lisää selite, liite tai summa, niin voit kirjata.',
+  tiliote: 'Lisää tiliotteen kausi, niin voit kirjata.',
+};
 
 /** Outcome of a save: the stored voucher's assigned id, or undefined if it failed/was blocked. */
 export interface TallennusTulos {
@@ -72,7 +89,7 @@ export interface LomakkeenTaytto {
     oletusPaiva: string,
     /** Käyttäjä kirjoittaa riviin parhaillaan (vahvistamaton syöte): rivejä ei saa korvata. */
     rivitKaytossa: boolean,
-  ) => { tila: TositeEditoriTila; kuvaus: string; lahde?: string } | null;
+  ) => { tila: TositeEditoriTila; kuvaus: string; lahde?: string; huomio?: string } | null;
 }
 
 export function TositeEditori({
@@ -85,12 +102,14 @@ export function TositeEditori({
   virheviesti,
   onkoAlvVelvollinen,
   pankkitili,
+  omaRahaTili,
   tallennettuLinkki,
   otsikko = 'Uusi tosite',
   alaotsikko = 'Luonnos · ei numeroa ennen tallennusta',
   lisatoiminnot,
   ilmoitukset,
   sivupaneeli,
+  liitteita = 0,
   lomakkeenNimi,
   tallennaJaUusi = true,
   taytto,
@@ -106,6 +125,8 @@ export function TositeEditori({
   kohdennukset?: readonly Kohdennus[] | undefined;
   /** Kirjanpidon oletuspankkitili: Meno/Tulo-tositteen tasaava rivi esitäytetään sillä. */
   pankkitili?: number | undefined;
+  /** Omalla rahalla maksetun menon vastatili (omaRaha.ts); puuttuu = valintaa ei näytetä. */
+  omaRahaTili?: number | undefined;
   /** Alv-velvollisuus päivälle (tilin alv-oletuksen esitäyttö); puuttuu = velvollinen. */
   onkoAlvVelvollinen?: (pvm: string) => boolean;
   alkupaiva: string;
@@ -130,6 +151,8 @@ export function TositeEditori({
   ilmoitukset?: ReactNode;
   /** Lomakkeen viereen (kapealla näytöllä alle) näytettävä paneeli, esim. kuitin esikatselu. */
   sivupaneeli?: ReactNode;
+  /** Tositteen liitteiden määrä: muistion voi kirjata pelkän liitteen kanssa. */
+  liitteita?: number | undefined;
   /** Lomakkeen saavutettava nimi (esim. tositesivun "tosite"-maamerkki). */
   lomakkeenNimi?: string;
   /** false piilottaa "… ja uusi" -toiminnon (esim. täsmäytyksen käsikirjaus, avattu tosite). */
@@ -167,6 +190,7 @@ export function TositeEditori({
     jalkeen: TositeEditoriTila;
     kuvaus: string;
     lahde: string;
+    huomio: string | undefined;
   } | null>(null);
   // Oletuspäivä seuraa pohjaa: "Tallenna ja uusi" säilyttää päivän, ja siitä tulee uusi oletus.
   const oletusPaiva = useRef(initial?.paiva ?? alkupaiva);
@@ -209,6 +233,7 @@ export function TositeEditori({
       jalkeen,
       kuvaus: tulos.kuvaus,
       lahde: tulos.lahde ?? 'kuitista',
+      huomio: tulos.huomio,
     });
     korvaaUlkoa(jalkeen);
   }, [tayttoAvain]);
@@ -221,8 +246,6 @@ export function TositeEditori({
   const tiliPuuttuu = tila.rows.some(
     (r) => (r.debetSnt !== 0 || r.kreditSnt !== 0) && r.tili === undefined,
   );
-  const estetty = !summat.tasmaa || tiliPuuttuu;
-  // Tyhjä lomake ei "täsmää" vielä mitään: neutraali palkki, kunnes ensimmäinen summa syötetään.
   // Kirjanpidon viennit (alv-erittelyineen) yhteenvetoon; keskeneräinen lomake = ei yhteenvetoa.
   const viennit = useMemo(() => {
     try {
@@ -231,11 +254,20 @@ export function TositeEditori({
       return [];
     }
   }, [tila.rows, chart, tila.paiva]);
+  const puute = puuttuvaSisalto({
+    tyyppi: tila.tyyppi,
+    onVienteja: viennit.length > 0,
+    otsikko: tila.selite,
+    liitteita,
+    tiliote: tila.tiliote,
+  });
+  const estetty = !summat.tasmaa || tiliPuuttuu || puute !== null;
   /** Täsmäävän tositteen tilit, jotka ovat tyyppiin nähden väärällä puolella (tyhjä = kunnossa). */
   const nurin = useMemo(
     () => (summat.tasmaa ? nurinpain(viennit, chart, tila.tyyppi) : []),
     [summat.tasmaa, viennit, chart, tila.tyyppi],
   );
+  // Tyhjä lomake ei "täsmää" vielä mitään: neutraali palkki, kunnes ensimmäinen summa syötetään.
   const palkinTila: TasmaaTila =
     summat.debetYht === 0 && summat.kreditYht === 0
       ? 'tyhja'
@@ -244,6 +276,16 @@ export function TositeEditori({
         : nurin.length > 0
           ? 'warn'
           : 'ok';
+  const ohje = tasmaysohje(tila);
+  // Kirjattu tosite tallentuu itse: tyhjänä sille ei neuvota kirjaamista.
+  const palkinOhje =
+    palkinTila === 'tyhja' ? (puute && onTallenna ? PUUTETEKSTIT[puute] : undefined) : ohje?.teksti;
+  const palkinId = useId();
+  /** Menon maksurivi pankista tai omasta rahasta: valinta vaihtaa sen tilin. */
+  const maksurivi =
+    tila.tyyppi === TositeTyyppi.MENO && pankkitili !== undefined && omaRahaTili !== undefined
+      ? tila.rows.find((r) => (r.tili === pankkitili || r.tili === omaRahaTili) && r.debetSnt === 0)
+      : undefined;
   /**
    * Nurinpäin näyttävän tositteen kirjaus odottaa vahvistusta. Kysymys koskee juuri näitä
    * rivejä: mikä tahansa rivien muutos vaihtaa taulukon ja poistaa kysymyksen.
@@ -346,6 +388,11 @@ export function TositeEditori({
     else void teeTallenna(jaUusi);
   }
 
+  /** Tasaava rivi (Enter ruudukossa tai palkin Valitse tili); fokus siirtyy efektissä sen tiliin. */
+  function lisaaTasaava() {
+    dispatch({ type: 'addBalancingRow', ...(pankkitili !== undefined ? { pankkitili } : {}) });
+  }
+
   function vaihdaPuolet() {
     setVahvistettavana(null);
     dispatch({ type: 'vaihdaPuolet' });
@@ -379,13 +426,19 @@ export function TositeEditori({
                 variant="sec"
                 type="button"
                 disabled={estetty}
+                aria-describedby={estetty ? palkinId : undefined}
                 onClick={() => pyydaTallennus(true)}
               >
                 {tallennaTeksti} ja uusi
               </Button>
             ) : null}
             {onTallenna ? (
-              <Button type="submit" form="tosite-lomake" disabled={estetty}>
+              <Button
+                type="submit"
+                form="tosite-lomake"
+                disabled={estetty}
+                aria-describedby={estetty ? palkinId : undefined}
+              >
                 {tallennaTeksti}
               </Button>
             ) : null}
@@ -414,6 +467,7 @@ export function TositeEditori({
               <span>
                 Täytetty {taytetty.lahde} ({taytetty.kuvaus}) — tarkista ennen tallennusta.
               </span>
+              {taytetty.huomio ? <span className="font-medium">{taytetty.huomio}</span> : null}
               <Button
                 variant="sec"
                 size="compact"
@@ -485,10 +539,27 @@ export function TositeEditori({
               fokus={fokus}
               onkoAlvVelvollinen={onkoAlvVelvollinen}
               tyyppi={tila.tyyppi}
-              pankkitili={pankkitili}
+              onLisaaTasaava={lisaaTasaava}
               kohdennukset={kohdennukset}
             />
           </div>
+
+          {maksurivi && pankkitili !== undefined && omaRahaTili !== undefined ? (
+            <label className="flex items-center gap-2 self-start text-[12.5px]">
+              <input
+                type="checkbox"
+                checked={maksurivi.tili === omaRahaTili}
+                onChange={(e) =>
+                  dispatch(
+                    e.target.checked
+                      ? { type: 'vaihdaMaksutili', mista: pankkitili, mihin: omaRahaTili }
+                      : { type: 'vaihdaMaksutili', mista: omaRahaTili, mihin: pankkitili },
+                  )
+                }
+              />
+              Maksoin omalla rahalla, en yrityksen tililtä
+            </label>
+          ) : null}
 
           {virheviesti ? (
             <p role="alert" className="text-[12.5px] text-[var(--danger)]">
@@ -530,9 +601,12 @@ export function TositeEditori({
               </div>
             ) : null}
             <TasmaaPalkki
+              id={palkinId}
               tila={palkinTila}
               erotus={summat.erotus}
               onVaihdaPuolet={kysytaan ? undefined : vaihdaPuolet}
+              ohje={palkinOhje}
+              onLisaaRivi={ohje?.lisaaRivi ? lisaaTasaava : undefined}
             />
           </div>
         </form>

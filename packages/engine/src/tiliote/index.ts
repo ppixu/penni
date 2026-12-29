@@ -1,4 +1,5 @@
 export * from './kuittiTosite.js';
+export * from './taydennaKuitinAlv.js';
 export * from './nimi.js';
 export * from './poimiTiliote.js';
 export * from './tasmaytaTiliote.js';
@@ -7,6 +8,7 @@ export * from './poimiTiliotteet.js';
 export * from './ehdotaKirjaus.js';
 export * from './alvVelanMaksu.js';
 export * from './tyolista.js';
+export * from './taydennaTyolista.js';
 export * from './tasmaysSaannot.js';
 export * from './riviTositteeksi.js';
 export * from './muodostaTyolista.js';

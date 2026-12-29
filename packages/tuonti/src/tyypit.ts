@@ -220,6 +220,42 @@ export interface SuodatinSilta {
   tallennaSuodatin(nakyma: string, arvo: unknown): Promise<void>;
 }
 
+/** Mitä Tekoäly-sivu tarvitsee yhteyskomentoon. */
+export interface TekoalyTiedot {
+  /** Komento, joka käynnistää Pennin komentorivin: binääri ja kehityksessä myös skripti. */
+  komento: string[];
+  /** Avoimen kirjan polku, myös sisäisen oletuskirjan. */
+  kirja: string;
+  /**
+   * Miksi yhteyttä ei voi antaa: `appstore` = hiekkalaatikossa ei ole komentoriviä, `sijainti` =
+   * sovellus ajetaan levykuvalta tai macOS:n väliaikaisesta paikasta, josta polku katoaa.
+   */
+  este: 'appstore' | 'sijainti' | null;
+}
+
+/** Sivun valinnat Claude Desktop -yhteydelle. Komento ja kirja tulevat pääprosessista. */
+export interface ClaudeValinnat {
+  /** `valitseTekoalynKansio`n palauttama polku; muut hylätään. */
+  kansio: string | null;
+  vainLuku: boolean;
+  palkat: boolean;
+}
+
+/**
+ * `eiClaudea` = Clauden asetuskansiota ei ole, `lukukelvoton` = asetustiedostoa ei voitu tulkita.
+ * Kummassakaan, kuten ei `peruttu`-tuloksessa, mitään ei ole muutettu.
+ */
+export type ClaudeTulos = 'lisatty' | 'peruttu' | 'eiClaudea' | 'lukukelvoton';
+
+/** Oman tekoälyn yhdistäminen (MCP) työpöydällä. */
+export interface TekoalySilta {
+  tekoalyTiedot(): Promise<TekoalyTiedot>;
+  /** Kansiovalitsin; null, jos käyttäjä perui. */
+  valitseTekoalynKansio(): Promise<string | null>;
+  /** Lisää Pennin Claude Desktopin asetuksiin, kun käyttäjä on vahvistanut sen ikkunassa. */
+  yhdistaClaude(valinnat: ClaudeValinnat): Promise<ClaudeTulos>;
+}
+
 /** What the preview screen shows before the user commits to importing. */
 export interface KitsasYhteenveto {
   nimi: string;

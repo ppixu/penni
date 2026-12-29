@@ -103,6 +103,13 @@ describe('rahavirta-koodekki', () => {
     expect(decodeRahavirtaRivi(w).liitteita).toBe(0);
   });
 
+  it('kuljettaa tiedon puuttuvasta kuitista vain, kun se puuttuu', () => {
+    const w = encodeRahavirtaRivi({ ...rivi, kuittiPuuttuu: true });
+    expect(w.kuittiPuuttuu).toBe(true);
+    expect(decodeRahavirtaRivi(w).kuittiPuuttuu).toBe(true);
+    expect('kuittiPuuttuu' in encodeRahavirtaRivi(rivi)).toBe(false);
+  });
+
   it('kuljettaa muistutus- ja muistutettu-kentät', () => {
     const muistutus: RahavirtaRivi = { ...rivi, tyyppi: 216, muistutus: true };
     const w = encodeRahavirtaRivi(muistutus);

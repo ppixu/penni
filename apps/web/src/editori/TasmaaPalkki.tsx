@@ -13,30 +13,46 @@ const TYYLI: Record<TasmaaTila, string> = {
   warn: 'bg-[var(--surface)] border-[var(--warning)] text-[var(--warning)]',
 };
 
+const KESKEN = 'bg-[var(--accent-soft)] border-[var(--accent)] text-[var(--text)]';
+
 export function TasmaaPalkki({
   tila,
   erotus,
   onVaihdaPuolet,
+  id,
+  ohje,
+  onLisaaRivi,
 }: {
   tila: TasmaaTila;
   erotus: Cents;
   /** Varoituksen painike "Vaihda debet ja kredit"; puuttuu = ei painiketta. */
   onVaihdaPuolet?: (() => void) | undefined;
+  /** Tallennuspainikkeet viittaavat palkkiin (aria-describedby): se kertoo, miksi ne odottavat. */
+  id?: string | undefined;
+  /** Mitä käyttäjän pitää vielä tehdä ("Valitse vielä, miltä tililtä maksoit."). */
+  ohje?: string | undefined;
+  /** Keskeneräisen kirjauksen painike "Valitse tili"; puuttuu = ei painiketta. */
+  onLisaaRivi?: (() => void) | undefined;
 }) {
   return (
     <div
+      id={id}
       // biome-ignore lint/a11y/useSemanticElements: tyylitelty täsmäyspalkki vaatii <div>:n eikä <output>:ia
       role="status"
       aria-live="polite"
       className={cn(
         'sticky bottom-0 flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-card)] border px-[14px] py-[9px] text-[12.5px] font-semibold tabular-nums',
-        TYYLI[tila],
+        // Kesken oleva kirjaus ei ole virhe: punainen vain, kun summat eroavat eikä neuvoa ole.
+        ohje && tila !== 'tyhja' ? KESKEN : TYYLI[tila],
       )}
     >
       {tila === 'tyhja' ? (
-        <span>Ei vielä summia</span>
+        <span>{ohje ?? 'Ei vielä summia'}</span>
       ) : tila === 'ok' ? (
-        <span>✓ Täsmää</span>
+        <>
+          <span>✓ Täsmää</span>
+          {ohje ? <span>{ohje}</span> : null}
+        </>
       ) : tila === 'warn' ? (
         <>
           <span>Täsmää, mutta puolet näyttävät olevan väärin päin</span>
@@ -47,7 +63,17 @@ export function TasmaaPalkki({
           ) : null}
         </>
       ) : (
-        <span>Erotus {muotoileEuro(erotus)}</span>
+        <>
+          {ohje ? <span>{ohje}</span> : null}
+          <span className="flex items-center gap-3">
+            <span>Erotus {muotoileEuro(erotus)}</span>
+            {onLisaaRivi ? (
+              <Button variant="sec" size="compact" type="button" onClick={onLisaaRivi}>
+                Valitse tili
+              </Button>
+            ) : null}
+          </span>
+        </>
       )}
     </div>
   );

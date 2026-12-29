@@ -31,6 +31,54 @@ export function lueTavut(tiedosto: File): Promise<Uint8Array> {
   });
 }
 
+const onkoViesti = (tiedosto: File) =>
+  /\.eml$/i.test(tiedosto.name) || tiedosto.type === 'message/rfc822';
+
+/**
+ * Valitun tiedoston liitteet: tiedosto itse tai sähköpostiviestistä (.eml) sen PDF- ja kuvaliitteet.
+ * `ongelma` kertoo, jos viestistä jäi liite saamatta. Purkaja ladataan vasta tarvittaessa.
+ */
+async function tiedostonLiitteet(
+  tiedosto: File,
+): Promise<{ liitteet: LadattavaLiite[]; ongelma: string | null }> {
+  if (!onkoViesti(tiedosto)) {
+    if (tiedosto.size > LIITE_MAX_TAVUT)
+      return { liitteet: [], ongelma: 'Liite on liian suuri (yli 10 Mt).' };
+    const data = await lueTavut(tiedosto);
+    const tyyppi = tiedosto.type || 'application/octet-stream';
+    return { liitteet: [{ nimi: tiedosto.name, tyyppi, data }], ongelma: null };
+  }
+  const { VIESTI_MAX_TAVUT, puraViesti, viestinOngelma } = await import('@penni/sahkoposti');
+  if (tiedosto.size > VIESTI_MAX_TAVUT)
+    return { liitteet: [], ongelma: 'Viesti on liian suuri (yli 40 Mt).' };
+  const viesti = await puraViesti(await lueTavut(tiedosto)).catch(() => null);
+  if (!viesti) return { liitteet: [], ongelma: 'Sähköpostiviestiä ei voitu lukea.' };
+  return { liitteet: viesti.liitteet, ongelma: viestinOngelma(viesti) };
+}
+
+/**
+ * Lukee valitut tai pudotetut tiedostot ja antaa ne yksi kerrallaan tallennettavaksi. Yhden virhe
+ * ei estä muita. Palauttaa virheviestin tai null.
+ */
+export async function lataaTiedostot(
+  tiedostot: readonly File[],
+  onLataa: (l: LadattavaLiite) => Promise<void>,
+): Promise<string | null> {
+  const virheet: string[] = [];
+  for (const tiedosto of tiedostot) {
+    const kirjaaVirhe = (viesti: string) =>
+      virheet.push(tiedostot.length > 1 ? `${tiedosto.name}: ${viesti}` : viesti);
+    try {
+      const { liitteet, ongelma } = await tiedostonLiitteet(tiedosto);
+      for (const liite of liitteet) await onLataa(liite);
+      if (ongelma !== null) kirjaaVirhe(ongelma);
+    } catch {
+      kirjaaVirhe('Liitteen tallennus epäonnistui.');
+    }
+  }
+  return virheet.length > 0 ? virheet.join(' ') : null;
+}
+
 /**
  * Tositteen liitteiden lisäys pudotusalueena (yhteinen Pudotusalue-komponentti). Lista
  * liitteistä avaus- ja poistopainikkeineen on Liitelistassa — liitteet näytetään kerran.
@@ -47,32 +95,7 @@ export function LiitteidenLataus({
 
   async function valitut(tiedostot: File[]) {
     setVirhe(null);
-    const virheet: string[] = [];
-    for (const tiedosto of tiedostot) {
-      if (tiedosto.size > LIITE_MAX_TAVUT) {
-        virheet.push(
-          tiedostot.length > 1
-            ? `${tiedosto.name}: liite on liian suuri (yli 10 Mt).`
-            : 'Liite on liian suuri (yli 10 Mt).',
-        );
-        continue;
-      }
-      try {
-        const data = await lueTavut(tiedosto);
-        await onLataa({
-          nimi: tiedosto.name,
-          tyyppi: tiedosto.type || 'application/octet-stream',
-          data,
-        });
-      } catch {
-        virheet.push(
-          tiedostot.length > 1
-            ? `${tiedosto.name}: liitteen tallennus epäonnistui.`
-            : 'Liitteen tallennus epäonnistui.',
-        );
-      }
-    }
-    if (virheet.length > 0) setVirhe(virheet.join(' '));
+    setVirhe(await lataaTiedostot(tiedostot, onLataa));
   }
 
   return (
@@ -81,8 +104,8 @@ export function LiitteidenLataus({
         otsikko="Lisää liite"
         ohje={
           aloitaKuitista
-            ? 'Pudota kuitti tähän tai valitse tiedosto. Penni lukee kuitin ja täyttää tositteen puolestasi.'
-            : 'Valitse tai pudota kuitti, lasku tai muu tosite (enintään 10 Mt).'
+            ? 'Pudota kuitti tai sähköposti (.eml) tähän tai valitse tiedosto. Penni lukee kuitin ja täyttää tositteen puolestasi.'
+            : 'Valitse tai pudota kuitti, lasku tai muu tosite, tai sähköposti (.eml). Enintään 10 Mt.'
         }
         korostettu={aloitaKuitista}
         onValitse={(t) => void valitut(t)}

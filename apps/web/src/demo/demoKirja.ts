@@ -39,6 +39,8 @@ export const DEMO_SYOTE: KirjanpitoSyote = {
 const PANKKI = 1930;
 const VEROVELKA = 2920;
 const PALVELUMAKSU = 8030;
+/** Edustuskulut: arvonlisäveroa ei saa vähentää (AVL 114 §), joten kuitti kirjataan verollisena. */
+const EDUSTUS = 7530;
 const KORTTI = '**** 4417';
 
 /** Täsmäytysdemon aineisto: tapahtumaluettelo ja "kuittikansio", jota kirjassa ei vielä ole. */
@@ -93,7 +95,7 @@ function kuitinRivit(k: KuittiSyote): string[] {
   return [
     k.myyja.nimi.toUpperCase(),
     k.myyja.osoite,
-    `Y-tunnus ${k.myyja.ytunnus}`,
+    ...(k.myyja.ytunnus ? [`Y-tunnus ${k.myyja.ytunnus}`] : []),
     '',
     k.otsikko ?? 'KUITTI',
     `Päiväys ${pvmFi(k.pvm)} klo ${k.klo}`,
@@ -207,7 +209,7 @@ const MENOTILIT: Partial<Record<ToimittajaAvain, number>> = {
   datakauppa: 7330,
   junat: 7200,
   taksi: 7200,
-  ravintola: 7290,
+  ravintola: EDUSTUS,
   paperi: 8060,
   oppi: 7710,
   musta: 7500,
@@ -250,9 +252,9 @@ const MYYNTILASKUT: [IsoDate, keyof typeof ASIAKKAAT, [string, number, number][]
 /** Satunnaiset kortti-/tilisiirtokulut kuitteineen: [pvm, klo, toimittaja, tili, alv %, otsikko, tuotteet]. */
 // biome-ignore format: taulukko luetaan riveittäin
 const KULUT: [IsoDate, string, ToimittajaAvain, number, number, string, [string, string][]][] = [
-  ['2026-01-20', '14:12', 'datakauppa', 7330, 25.5, 'Näytönohjain ja telakka', [['Telakka USB-C', '149,00'], ['HDMI-kaapeli 2 m', '19,90']]],
+  ['2026-01-20', '14:12', 'datakauppa', 7330, 25.5, 'Telakka ja näyttökaapeli', [['Telakka USB-C', '149,00'], ['HDMI-kaapeli 2 m', '19,90']]],
   ['2026-02-11', '07:41', 'junat', 7200, 13.5, 'Junaliput Tampere, asiakastapaaminen', [['Helsinki-Tampere-Helsinki', '68,40']]],
-  ['2026-02-11', '12:41', 'ravintola', 7290, 13.5, 'Lounas asiakkaan kanssa', [['Lounas', '12,45'], ['Lounas', '12,45']]],
+  ['2026-02-11', '12:41', 'ravintola', EDUSTUS, 13.5, 'Lounas asiakkaan kanssa', [['Lounas', '12,45'], ['Lounas', '12,45']]],
   ['2026-03-18', '10:05', 'paperi', 8060, 25.5, 'Toimistotarvikkeet', [['Muistikirjat 5 kpl', '34,50'], ['Tussit', '18,90'], ['Tulostinpaperi', '33,00']]],
   ['2026-04-07', '09:00', 'oppi', 7710, 25.5, 'Saavutettavuuskoulutus', [['Kurssi: WCAG 2.2 käytännössä', '450,00']]],
   ['2026-05-14', '15:30', 'musta', 7500, 25.5, 'Käyntikortit ja esitteet', [['Käyntikortit 500 kpl', '89,00'], ['Esite A5 250 kpl', '231,00']]],
@@ -260,29 +262,37 @@ const KULUT: [IsoDate, string, ToimittajaAvain, number, number, string, [string,
   ['2026-06-18', '11:20', 'paperi', 8060, 25.5, 'Toimistotarvikkeet', [['Tulostinmuste', '64,90'], ['Kirjekuoret', '21,50']]],
   ['2026-08-21', '16:48', 'datakauppa', 7330, 25.5, 'Näyttö', [['Näyttö 27" 4K', '349,00']]],
   ['2026-09-09', '06:55', 'junat', 7200, 13.5, 'Junaliput Turku, asiakastapaaminen', [['Helsinki-Turku-Helsinki', '52,20']]],
-  ['2026-09-09', '12:15', 'ravintola', 7290, 13.5, 'Lounas asiakkaan kanssa', [['Päivän lounas', '15,75'], ['Päivän lounas', '15,75']]],
+  ['2026-09-09', '12:15', 'ravintola', EDUSTUS, 13.5, 'Lounas asiakkaan kanssa', [['Päivän lounas', '15,75'], ['Päivän lounas', '15,75']]],
   ['2026-09-24', '17:02', 'sivu', 8070, 13.5, 'Alan kirjallisuus', [['Muotoilun käsikirja', '45,90']]],
   ['2026-10-08', '13:37', 'datakauppa', 7330, 25.5, 'Verkkokamera ja mikrofoni', [['Verkkokamera 4K', '179,00'], ['Mikrofoni', '100,00']]],
 ];
 
+/** Tältä päivältä kuitti on hukassa: Tarkistettavat näyttää, miten se etsitään sähköpostista. */
+const KUITITON_OSTO: IsoDate = '2026-09-24';
+
 /** Kuittilaatikon luonnokset (luettu valmiiksi, odottavat kirjausta). */
 // biome-ignore format: taulukko luetaan riveittäin
 const LUONNOKSET: [IsoDate, string, ToimittajaAvain, number, number, string, [string, string][]][] = [
-  ['2026-10-28', '12:41', 'ravintola', 7290, 13.5, 'Lounas, Ravintola Pieni Penni', [['Lounas', '12,45'], ['Lounas', '12,45']]],
+  ['2026-10-28', '12:41', 'ravintola', EDUSTUS, 13.5, 'Asiakaslounas, Ravintola Pieni Penni', [['Lounas', '12,45'], ['Lounas', '12,45']]],
   ['2026-10-29', '10:12', 'datakauppa', 7330, 25.5, 'Näppäimistö ja kaapeli, Datakauppa', [['Näppäimistö', '129,00'], ['USB-C-kaapeli', '19,90'], ['Toimitus', '40,10']]],
   ['2026-10-30', '18:22', 'taksi', 7200, 13.5, 'Taksi, Taksi Sininen', [['Taksimatka', '28,60']]],
 ];
 
 /** Tapahtumaluettelon rivit, joita kirjassa ei vielä ole (täsmäytettäviksi). */
 // biome-ignore format: taulukko luetaan riveittäin
-const KIRJAAMATTOMAT_KORTTIOSTOT: [IsoDate, string, ToimittajaAvain, [string, string][], boolean][] = [
-  // [pvm, klo, toimittaja, tuotteet, onko kuitti kansiossa]
-  ['2026-10-20', '09:14', 'lumo', [['Kuvalisenssi, 3 kuvaa', '29,00']], true],
-  ['2026-10-22', '15:03', 'pysakointi', [['Pysäköinti 2 h', '14,40']], true],
-  ['2026-10-27', '07:30', 'junat', [['Helsinki-Tampere', '46,90']], false],
+const KIRJAAMATTOMAT_KORTTIOSTOT: [IsoDate, string, ToimittajaAvain, number, [string, string][], boolean][] = [
+  // [pvm, klo, toimittaja, alv %, tuotteet, onko kuitti kansiossa]
+  ['2026-10-20', '09:14', 'lumo', 25.5, [['Kuvalisenssi, 3 kuvaa', '29,00']], true],
+  ['2026-10-22', '15:03', 'pysakointi', 25.5, [['Pysäköinti 2 h', '14,40']], true],
+  ['2026-10-27', '07:30', 'junat', 13.5, [['Helsinki-Tampere', '46,90']], false],
 ];
 
 // ---------------------------------------------------------------------------------------------
+
+/** Kuitin alv-kanta, jolla ostosta vähennetään alv; edustuksesta ei vähennetä. */
+function vahennettava(tili: number, alv: number): number {
+  return tili === EDUSTUS ? 0 : alv;
+}
 
 function paivaa(iso: IsoDate, n: number): IsoDate {
   const d = new Date(`${iso}T00:00:00Z`);
@@ -640,13 +650,14 @@ export async function rakennaDemokirja(client: KpClient): Promise<DemoAineisto> 
         sarja: '',
         otsikko,
         ...(kumppani !== undefined ? { kumppani } : {}),
-        viennit: menonViennit(pvm, tili, alv, brutto, otsikko),
+        viennit: menonViennit(pvm, tili, vahennettava(tili, alv), brutto, otsikko),
       });
-      await liita(
-        t.id,
-        `kuitti-${toimittaja}-${pvm}.pdf`,
-        kuitinRivit({ myyja, pvm, klo, tuotteet: rivit, alv }),
-      );
+      if (pvm !== KUITITON_OSTO)
+        await liita(
+          t.id,
+          `kuitti-${toimittaja}-${pvm}.pdf`,
+          kuitinRivit({ myyja, pvm, klo, tuotteet: rivit, alv }),
+        );
       pankki.push({ pvm, nimi: myyja.nimi, maara: -brutto as Cents });
     });
   }
@@ -687,7 +698,7 @@ export async function rakennaDemokirja(client: KpClient): Promise<DemoAineisto> 
       sarja: '',
       otsikko,
       ...(kumppani !== undefined ? { kumppani } : {}),
-      viennit: menonViennit(pvm, tili, alv, brutto, otsikko),
+      viennit: menonViennit(pvm, tili, vahennettava(tili, alv), brutto, otsikko),
     });
     await liita(
       t.id,
@@ -707,14 +718,14 @@ function rakennaTasmaysAineisto(kirjatut: Tilitapahtuma[], avausSaldo: Cents): D
   const kuitit: Kuittilahde[] = [];
 
   const lisat: Tilitapahtuma[] = [];
-  for (const [pvm, klo, toimittaja, tuotteet, kansiossa] of KIRJAAMATTOMAT_KORTTIOSTOT) {
+  for (const [pvm, klo, toimittaja, alv, tuotteet, kansiossa] of KIRJAAMATTOMAT_KORTTIOSTOT) {
     const myyja = TOIMITTAJAT[toimittaja];
     const rivit = tuotteet.map(([n, s]) => [n, snt(s)] as [string, Cents]);
     const brutto = rivit.reduce((a, [, s]) => a + s, 0) as Cents;
     lisat.push({ pvm, nimi: myyja.nimi, maara: -brutto as Cents });
     if (!kansiossa) continue;
     const tiedosto = `kuitti-${toimittaja}-${pvm}.pdf`;
-    const teksti = kuitinRivit({ myyja, pvm, klo, tuotteet: rivit, alv: 25.5 });
+    const teksti = kuitinRivit({ myyja, pvm, klo, tuotteet: rivit, alv });
     tiedostot.set(tiedosto, luoKuittiPdf(teksti));
     const luettu = poimiKuittiTekstista(teksti.join('\n'));
     const kuitti: Kuitti = luettu.ok ? luettu.kuitti : { valuutta: 'EUR', alv: [] };
@@ -782,6 +793,78 @@ export function esimerkkikuitti(): { nimi: string; data: Uint8Array } {
         alv: 25.5,
       }),
     ),
+  };
+}
+
+/** Keksitty sähköposti, josta oston kuitti "löytyy" Tarkistettavat-sivun haulla. */
+export interface DemoViesti {
+  lahettaja: string;
+  osoite: string;
+  aihe: string;
+  alv: number;
+  brutto: Cents;
+  liite: { nimi: string; data: Uint8Array };
+}
+
+const AIHEET: Partial<Record<ToimittajaAvain, string>> = {
+  junat: 'Kuitti matkastasi',
+  taksi: 'Kuitti matkastasi',
+  pysakointi: 'Kuitti pysäköinnistä',
+};
+
+/**
+ * Viesti ja kuitti ostolle: demon omat ostot päivän ja summan mukaan samoilla tuotteilla kuin
+ * muuallakin, vierailijan itse tekemät myyjän nimellä.
+ */
+export function demonSahkoposti(osto: { pvm: IsoDate; summa: Cents; myyja: string }): DemoViesti {
+  const brutto = Euro.abs(osto.summa);
+  const demonOstot = [
+    ...KULUT.map(([pvm, klo, avain, , alv, , tuotteet]) => ({ pvm, klo, avain, alv, tuotteet })),
+    ...KIRJAAMATTOMAT_KORTTIOSTOT.map(([pvm, klo, avain, alv, tuotteet]) => ({
+      pvm,
+      klo,
+      avain,
+      alv,
+      tuotteet,
+    })),
+  ].map((o) => ({ ...o, tuotteet: o.tuotteet.map(([n, s]): [string, Cents] => [n, snt(s)]) }));
+  const oma = demonOstot.find(
+    (o) => o.pvm === osto.pvm && o.tuotteet.reduce((a, [, s]) => a + s, 0) === brutto,
+  );
+  const nimi = normalisoiNimi(osto.myyja);
+  const avain =
+    oma?.avain ??
+    (Object.keys(TOIMITTAJAT) as ToimittajaAvain[]).find(
+      (a) => normalisoiNimi(TOIMITTAJAT[a].nimi) === nimi,
+    );
+  const myyja: Myyja = avain
+    ? TOIMITTAJAT[avain]
+    : { nimi: osto.myyja, ytunnus: '', osoite: 'Mannerheimintie 1, 00100 Helsinki' };
+  const alv = oma?.alv ?? demonOstot.find((o) => o.avain === avain)?.alv ?? 25.5;
+  const verkkotunnus = myyja.nimi
+    .toLowerCase()
+    .replace(/ (oy|ay)$/, '')
+    .replace(/ä/g, 'a')
+    .replace(/ö/g, 'o')
+    .replace(/[^a-z0-9]/g, '');
+  return {
+    lahettaja: myyja.nimi,
+    osoite: `kuitit@${verkkotunnus || 'myyja'}.example`,
+    aihe: (avain && AIHEET[avain]) ?? 'Kuitti ostoksestasi',
+    alv,
+    brutto,
+    liite: {
+      nimi: 'kuitti.pdf',
+      data: luoKuittiPdf(
+        kuitinRivit({
+          myyja,
+          pvm: osto.pvm,
+          klo: oma?.klo ?? '12:00',
+          tuotteet: oma?.tuotteet ?? [['Ostos', brutto]],
+          alv,
+        }),
+      ),
+    },
   };
 }
 

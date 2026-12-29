@@ -133,6 +133,19 @@ describe('Laskudokumentti', () => {
     expect(within(doc).queryByText(/^4\d{53}$/)).not.toBeInTheDocument();
   });
 
+  it('kertoo maksutilan ja kirjaa maksun suoraan laskulta', async () => {
+    const { user } = await renderRoute('/myyntilaskut/1', {
+      seed: { ...SEED, asetukset: { ...SEED.asetukset, LaskuMaksutili: '1900' } },
+      arrange: siemenna,
+    });
+    expect(await screen.findByText(/^Avoinna 249,50 €, eräpäivä 15\.6\.2026$/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Kirjaa maksu' }));
+    const dialogi = within(screen.getByRole('dialog', { name: 'Kirjaa maksu' }));
+    await user.click(dialogi.getByRole('button', { name: /^(Kirjaa|Tallenna)/ }));
+    expect(await screen.findByText('Maksettu')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Kirjaa maksu' })).not.toBeInTheDocument();
+  });
+
   it('hyvittää myyntilaskun kokonaan TopBarin Hyvitä-toiminnolla (backfill)', async () => {
     const { user, client } = await renderRoute('/myyntilaskut/1', {
       seed: SEED,

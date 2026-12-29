@@ -55,6 +55,16 @@ describe('komennot', () => {
     expect(tulos.tositteet[0].otsikko).toBe('Puhelinlasku');
   });
 
+  it('puuttuvat-kuitit lists the draft purchase that has no receipt', async () => {
+    const { out, io: streams } = io();
+    const vali = ['--alkaen', '2026-03-01', '--loppuen', '2026-03-31'];
+    const koodi = await suorita(['--kirja', polku, 'puuttuvat-kuitit', ...vali, '--json'], streams);
+    expect(koodi).toBe(0);
+    expect(JSON.parse(out.join('')).tositteet).toMatchObject([
+      { otsikko: 'Puhelinlasku', summa: { sentit: 2550 }, tila: 'luonnos' },
+    ]);
+  });
+
   it('tosite <id> returns viennit with eur strings', async () => {
     const haku = io(); // find the finalized sale's id first
     await suorita(['--kirja', polku, 'tositteet', '--json'], haku.io);
@@ -68,6 +78,22 @@ describe('komennot', () => {
     expect(tulos.viennit[0]).toMatchObject({ alvKoodi: 0, alvProsentti: 0 });
     expect(tulos.kumppani).toBeNull();
     expect(tulos.liitteet).toEqual([]);
+  });
+
+  it('tilit without a search says what was cut, and --tyyppi meno lists every expense account', async () => {
+    const aja = async (...lisa: string[]) => {
+      const { out, io: streams } = io();
+      expect(await suorita(['--kirja', polku, 'tilit', ...lisa], streams)).toBe(0);
+      return out.join('');
+    };
+    expect(await aja()).toMatch(
+      /^vihje: Näytetään 50 tiliä, \d+ jäi pois\. .*haku 7 .*tyyppi meno/m,
+    );
+    const menot = await aja('--tyyppi', 'meno');
+    expect(menot).toMatch(/^ *4010 /m);
+    expect(menot).toMatch(/^ *9810 /m);
+    expect(menot).not.toMatch(/^ *(1|2|3)\d{3} |vihje/m);
+    expect(await aja('--haku', '73')).toMatch(/^ *7300 /m);
   });
 
   it('viennit --tili 1930 lists entries', async () => {

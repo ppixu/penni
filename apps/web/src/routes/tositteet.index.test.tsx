@@ -4,7 +4,7 @@ import { valitseTilikausi } from '@/test/valitseTilikausi';
 import { lueListanJarjestys } from '@/tositteet/listanJarjestys';
 import type { KpClient } from '@penni/asiakas';
 import { Euro } from '@penni/euro';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 // Pikavalintojen merkinnät ja oletuskausi seuraavat tätä päivää.
@@ -60,10 +60,14 @@ const qNappi = (q: string) =>
     name: new RegExp(`^${q}( \\((tämä neljännes|ilmoittamatta)\\))?$`),
   });
 
+/** Päiväkentät ovat Muu aika -napin takana. */
+const avaaPaivat = () => fireEvent.click(screen.getByRole('button', { name: 'Muu aika' }));
+
 describe('Tositeselaus', () => {
   it('Q1–Q4 vaihtavat päivät ja suodattavat tositteet', async () => {
     const { user } = await selaus();
     await screen.findByText('250,00 €');
+    avaaPaivat();
     for (const [label, alku, loppu] of [
       ['Q1', '2026-01-01', '2026-03-31'],
       ['Q2', '2026-04-01', '2026-06-30'],
@@ -101,9 +105,9 @@ describe('Tositeselaus', () => {
     // Aktiivisen napin uusi painallus palaa koko tilikauteen.
     await user.click(qNappi('Q2'));
     await screen.findByText('250,00 €');
-    await user.click(screen.getByRole('button', { name: 'Luonnokset' }));
+    await user.selectOptions(screen.getByLabelText('Tositteiden tila'), 'Luonnokset');
     await screen.findByText('Ei tositteita valituilla ehdoilla.');
-    await user.click(screen.getByRole('button', { name: 'Kirjanpidossa' }));
+    await user.selectOptions(screen.getByLabelText('Tositteiden tila'), 'Kirjanpidossa');
     await screen.findByText('250,00 €');
   });
 
@@ -136,6 +140,7 @@ describe('Tositeselaus', () => {
     await selaus();
     await waitFor(() => expect(screen.getByText('250,00 €')).toBeInTheDocument());
     expect(screen.queryByText('50,00 €')).not.toBeInTheDocument();
+    avaaPaivat();
     expect(screen.getByLabelText('Alkaen')).toHaveValue('2026-01-01');
     expect(screen.getByLabelText('Asti')).toHaveValue('2026-12-31');
     // Koko kausi näkyy painettuna Tämä vuosi -nappina.
@@ -148,10 +153,38 @@ describe('Tositeselaus', () => {
     await user.click(qNappi('Q2'));
     await screen.findByText('Ei tositteita valituilla ehdoilla.');
     await user.click(screen.getByRole('button', { name: 'Tämä vuosi' }));
+    avaaPaivat();
     expect(screen.getByLabelText('Alkaen')).toHaveValue('2026-01-01');
     expect(screen.getByLabelText('Asti')).toHaveValue('2026-12-31');
     await screen.findByText('250,00 €');
     expect(painetutAikavalit().map((n) => n.textContent)).toEqual(['Tämä vuosi']);
+  });
+
+  it('päiväkentät avautuvat Muu aika -napista ja sulkeutuvat siitä', async () => {
+    const { user } = await selaus();
+    await screen.findByText('250,00 €');
+    const muu = screen.getByRole('button', { name: 'Muu aika' });
+    expect(screen.queryByLabelText('Alkaen')).not.toBeInTheDocument();
+    await user.click(muu);
+    const alkaen = screen.getByLabelText('Alkaen');
+    await user.clear(alkaen);
+    await user.type(alkaen, '2026-04-01');
+    await screen.findByText('Ei tositteita valituilla ehdoilla.');
+    // Sulkeminen palauttaa koko kauden, jottei piiloon jäänyt väli rajaa listaa.
+    await user.click(muu);
+    expect(screen.queryByLabelText('Alkaen')).not.toBeInTheDocument();
+    await screen.findByText('250,00 €');
+  });
+
+  it('ylhäällä on vain lajin oma luontinappi', async () => {
+    const { user } = await selaus();
+    const luonti = () => screen.queryAllByRole('link', { name: /^\+ / }).map((l) => l.textContent);
+    await screen.findByText('250,00 €');
+    expect(luonti()).toEqual(['+ Uusi tosite']);
+    await user.click(screen.getByRole('button', { name: 'Tulot' }));
+    await waitFor(() => expect(luonti()).toEqual(['+ Myyntilasku']));
+    await user.click(screen.getByRole('button', { name: 'Menot' }));
+    await waitFor(() => expect(luonti()).toEqual(['+ Uusi tosite', '+ Ostolasku']));
   });
 
   it('ei tarjoa kausinappeja: tilikausi valitaan sivupalkista', async () => {
@@ -172,6 +205,7 @@ describe('Tositeselaus', () => {
     await valitseTilikausi(user, '2025');
     await waitFor(() => expect(screen.getByText('50,00 €')).toBeInTheDocument());
     expect(screen.queryByText('250,00 €')).not.toBeInTheDocument();
+    avaaPaivat();
     expect(screen.getByLabelText('Alkaen')).toHaveValue('2025-01-01');
     expect(screen.getByLabelText('Asti')).toHaveValue('2025-12-31');
     // Aiemmalla kaudella "Tämä kuukausi" ei tarkoita mitään; Q-napit ovat sen kauden vuodelta.
@@ -189,6 +223,7 @@ describe('Tositeselaus', () => {
   it('käsin syötetty väli ei päästä valitun kauden ulkopuolelle', async () => {
     const { user } = await selaus();
     await screen.findByText('250,00 €');
+    avaaPaivat();
     const alkaen = screen.getByLabelText('Alkaen');
     await user.clear(alkaen);
     await user.type(alkaen, '2025-03-01');
@@ -251,6 +286,7 @@ describe('Tositeselaus', () => {
     // Kuukausirivi korvaa erillisen Tämä kuukausi -napin.
     expect(screen.queryByRole('button', { name: 'Tämä kuukausi' })).not.toBeInTheDocument();
     await user.click(within(kuukaudet).getByRole('button', { name: 'Helmi' }));
+    avaaPaivat();
     expect(screen.getByLabelText('Alkaen')).toHaveValue('2026-02-01');
     expect(screen.getByLabelText('Asti')).toHaveValue('2026-02-28');
     await waitFor(() => expect(screen.queryByText('250,00 €')).not.toBeInTheDocument());
@@ -479,7 +515,7 @@ describe('Tositeselaus', () => {
     });
 
     it('näyttää kuittikuvakkeen ja alkuperälipun ilman näkyvää tekstiä', async () => {
-      await renderRoute('/tositteet', {
+      const { user } = await renderRoute('/tositteet', {
         seed: SEED_RAHAVIRTA,
         arrange: async (c) => {
           const kuitillinen = await c.luoTosite(meno('2026-03-02', 4_000, 'Kuitillinen', 21));
@@ -491,6 +527,7 @@ describe('Tositeselaus', () => {
             data: new Uint8Array([1]),
           });
           await c.luoTosite(meno('2026-03-03', 2_000, 'Kuititon', 25));
+          await c.luoTosite(myynti('2026-03-04', 9_000, 'Myynti ilman liitettä'));
         },
       });
       const kuitillinen = (await screen.findByText('Kuitillinen')).closest('tr') as HTMLElement;
@@ -503,6 +540,13 @@ describe('Tositeselaus', () => {
         'Ei kuittia',
       );
       expect(within(kuititon).getByRole('img', { name: 'EU' })).toBeInTheDocument();
+      // Myynnille ei tule kuittia: puuttuva liite ei ole puute.
+      const myyntirivi = screen.getByText('Myynti ilman liitettä').closest('tr') as HTMLElement;
+      expect(within(myyntirivi).queryByRole('img', { name: 'Ei kuittia' })).not.toBeInTheDocument();
+
+      await user.click(screen.getByRole('button', { name: 'Menot' }));
+      await screen.findByRole('columnheader', { name: /Eräpvm/ });
+      expect(screen.getAllByRole('img', { name: 'Ei kuittia' })).toHaveLength(1);
       expect(within(kuititon).queryByText('Ei kuittia')).not.toBeInTheDocument();
     });
 
@@ -514,7 +558,7 @@ describe('Tositeselaus', () => {
         },
       });
       await screen.findByText('Ei menoja. Luo ensimmäinen ostolasku.');
-      await user.click(screen.getByRole('button', { name: 'Luonnokset' }));
+      await user.selectOptions(screen.getByLabelText('Tositteiden tila'), 'Luonnokset');
       const rivi = (await screen.findByText('Kahvila')).closest('tr') as HTMLElement;
       expect(within(rivi).getByText('Luonnos')).toBeInTheDocument();
       await user.click(rivi);
@@ -572,26 +616,25 @@ describe('Tositeselaus', () => {
     it('palauttaa viimeksi valitut suodattimet, kun näkymä avataan uudelleen', async () => {
       const eka = await selaus();
       await screen.findByText('250,00 €');
-      await eka.user.click(screen.getByRole('button', { name: 'Luonnokset' }));
+      await eka.user.selectOptions(screen.getByLabelText('Tositteiden tila'), 'Luonnokset');
       await eka.user.click(qNappi('Q2'));
       await eka.user.click(screen.getByRole('button', { name: 'Menot' }));
       eka.unmount();
 
       await renderRoute('/tositteet', { seed: SEED });
       await screen.findByRole('group', { name: 'Aikaväli' });
-      expect(screen.getByRole('button', { name: 'Luonnokset' })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      );
+      expect(screen.getByLabelText('Tositteiden tila')).toHaveDisplayValue('Luonnokset');
       expect(screen.getByRole('button', { name: 'Menot' })).toHaveAttribute('aria-pressed', 'true');
       expect(qNappi('Q2')).toHaveAttribute('aria-pressed', 'true');
       // Väli lasketaan valinnasta vasta kun tilikaudet on haettu.
+      avaaPaivat();
       await waitFor(() => expect(screen.getByLabelText('Alkaen')).toHaveValue('2026-04-01'));
     });
 
     it('muistaa käsin syötetyn välin päivinä', async () => {
       const eka = await selaus();
       await screen.findByText('250,00 €');
+      avaaPaivat();
       const alkaen = screen.getByLabelText('Alkaen');
       await eka.user.clear(alkaen);
       await eka.user.type(alkaen, '2026-02-15');
@@ -619,11 +662,9 @@ describe('Tositeselaus', () => {
       await selaus();
       await screen.findByText('250,00 €');
       expect(painetutAikavalit().map((n) => n.textContent)).toEqual(['Tämä vuosi']);
+      avaaPaivat();
       expect(screen.getByLabelText('Alkaen')).toHaveValue('2026-01-01');
-      expect(screen.getByRole('button', { name: 'Kirjanpidossa' })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      );
+      expect(screen.getByLabelText('Tositteiden tila')).toHaveDisplayValue('Kirjanpidossa');
     });
   });
 
@@ -766,7 +807,11 @@ describe('Tositeselaus — Tulot-näkymän Lähtevät-välilehti', () => {
       'aria-pressed',
       'true',
     );
-    await user.click(screen.getByRole('button', { name: 'Kirjatut' }));
+    await user.click(
+      within(screen.getByRole('group', { name: 'Maksutila' })).getByRole('button', {
+        name: 'Kaikki',
+      }),
+    );
     await screen.findByText('Ei tuloja. Luo ensimmäinen lasku.');
     expect(screen.queryByRole('row', { name: /Asiakas Oy/ })).not.toBeInTheDocument();
   });

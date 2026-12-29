@@ -16,6 +16,7 @@ import {
   verokausiHistoria,
   viimeisinIlmoitettu,
 } from '@/alv/alvKaudet';
+import { useEnsimmainenKirjaus } from '@/alv/useEnsimmainenKirjaus';
 import { useAlvErittely, useAlvLaskelma, useEuMyynti, useInit, useTositteet } from '@/app/kysely';
 import { TopBar } from '@/components/shell/TopBar';
 import { Button } from '@/components/ui/button';
@@ -32,7 +33,7 @@ import {
   onkoMaksuperusteinenAlv,
 } from '@penni/engine';
 import { muotoileEuro, muotoilePvm } from '@penni/euro';
-import { Link, createFileRoute } from '@tanstack/react-router';
+import { Link, createFileRoute, useNavigate } from '@tanstack/react-router';
 import { ChevronDown } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -110,6 +111,7 @@ function AlvNaytto({
   alkuKausi: AlvKausi | null;
   onVahvistus: (kausi: AlvKausi) => void;
 }) {
+  const navigate = useNavigate();
   const asetukset = init.asetukset;
   const historia = verokausiHistoria(asetukset);
   const raja = asetukset.AlvIlmoitettu;
@@ -146,11 +148,13 @@ function AlvNaytto({
   // Ilmoitettu raja: asetus tai annettujen ilmoitusten kausista uusin (tuodussa kirjassa
   // asetus voi puuttua). Oletuskausi on ensimmäinen sen jälkeinen kausi.
   const ilmoitettuAsti = viimeisinIlmoitettu(raja, ilmoitukset ?? []);
+  const ensimmainen = useEnsimmainenKirjaus(ilmoitukset !== undefined && !ilmoitettuAsti);
   const oletusKausi = seuraavaAlvKausi(
     ilmoitettuAsti,
     historia,
     asetukset.AlvAlkaa,
     init.tilikaudet,
+    ensimmainen.pvm,
   );
   const kausi =
     valittuKausi ??
@@ -158,13 +162,13 @@ function AlvNaytto({
       ? alvKausiTilikaudella(oletusKausi, tilikausi, historia)
       : oletusKausi);
   const params = kausi ?? { alkupvm: '', loppupvm: '' };
-  const haeLaskelma = kausi !== null && ilmoitukset !== undefined;
+  const haeLaskelma = kausi !== null && ilmoitukset !== undefined && ensimmainen.valmis;
   const { data: laskelma } = useAlvLaskelma(params, haeLaskelma);
   const { data: eu } = useEuMyynti(params, haeLaskelma);
   const { data: erittely, isError: erittelyVirhe } = useAlvErittely(params, haeLaskelma);
   const kartta = useMemo(() => lataaKartta(init.tilit), [init]);
 
-  if (ilmoitukset === undefined) {
+  if (ilmoitukset === undefined || !ensimmainen.valmis) {
     return <p className="text-[13.5px] text-[var(--text-muted)]">Ladataan…</p>;
   }
 
@@ -253,7 +257,7 @@ function AlvNaytto({
           </Button>
           {ilmoitettu && (
             <span className="rounded-full bg-[var(--accent-soft)] px-2 py-[2px] text-[11px] font-semibold text-[var(--accent)]">
-              Ilmoitettu
+              Lukittu
             </span>
           )}
           {maksuperusteinen && (
@@ -310,7 +314,7 @@ function AlvNaytto({
                       title={kesken ? 'Kausi on vielä kesken' : undefined}
                       onClick={() => setDialogiAuki(true)}
                     >
-                      Tilitä
+                      Lukitse kausi
                     </Button>
                   )}
                   <Button
@@ -376,6 +380,12 @@ function AlvNaytto({
           kausi={kausi}
           kausiKk={historia}
           onPeruuta={() => setDialogiAuki(false)}
+          onTarkista={(mita) =>
+            void navigate({
+              to: '/tarkistettavat',
+              search: mita === 'kuitit' ? { nayta: 'kuitit' } : {},
+            })
+          }
           onValmis={() => {
             setDialogiAuki(false);
             onVahvistus(kausi);

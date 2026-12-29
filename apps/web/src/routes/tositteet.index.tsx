@@ -1,5 +1,13 @@
-import { useKumppanit, useLaskuluonnokset, useMenot, useTositteet, useTulot } from '@/app/kysely';
-import { LajiteltavaOtsikko } from '@/components/LajiteltavaOtsikko';
+import {
+  useKumppanit,
+  useLaskuluonnokset,
+  useMenot,
+  useTilitNumeroittain,
+  useTositteet,
+  useTulot,
+} from '@/app/kysely';
+import { LajiteltavaOtsikko, sarakeLuokka } from '@/components/LajiteltavaOtsikko';
+import { Pudotusvalikko } from '@/components/Pudotusvalikko';
 import { TositeSumma } from '@/components/TositeSumma';
 import { TositeTyyppiIkoni } from '@/components/TositeTyyppiIkoni';
 import { TopBar } from '@/components/shell/TopBar';
@@ -42,6 +50,8 @@ import {
   type ListattuTosite,
   type RahavirtaRivi,
   type RahavirtaSuodatin,
+  type Tili,
+  odottaaKuittia,
   tositteenKumppani,
 } from '@penni/engine';
 import { type Cents, Euro, muotoileEuro, muotoilePvm } from '@penni/euro';
@@ -104,25 +114,33 @@ const LAJI_VALINNAT: { arvo: TositeLaji; label: string }[] = [
   { arvo: 'menot', label: 'Menot' },
 ];
 
-type TuloNakyma = 'kirjatut' | 'lahtevat';
-const TULO_NAKYMAT: { arvo: TuloNakyma; label: string }[] = [
-  { arvo: 'kirjatut', label: 'Kirjatut' },
-  { arvo: 'lahtevat', label: 'Lähtevät' },
-];
-
 const MAKSUTILAT: { arvo: Maksutila; label: string }[] = [
   { arvo: 'kaikki', label: 'Kaikki' },
   { arvo: 'avoimet', label: 'Avoimet' },
   { arvo: 'eraantyneet', label: 'Erääntyneet' },
 ];
 
+/** Tuloissa lähettämättömät laskut ovat samassa valinnassa kuin laskujen maksutila. */
+type LaskujenRajaus = Maksutila | 'lahtevat';
+const TULOJEN_RAJAUKSET: { arvo: LaskujenRajaus; label: string }[] = [
+  ...MAKSUTILAT,
+  { arvo: 'lahtevat', label: 'Lähtevät' },
+];
+
 /** Tulot/Menot-rajauksen tyhjä tila: oma kehotus ja luontilinkki kuten entisillä listoilla. */
+/** Laskut-kohdasta tultaessa otsikko kertoo saman kuin sivupalkki. */
+const OTSIKOT = {
+  kaikki: 'Tositteet',
+  tulot: 'Tulot ja myyntilaskut',
+  menot: 'Menot ja ostolaskut',
+} as const;
+
 const TYHJA_RAHAVIRTA = {
   tulot: { teksti: 'Ei tuloja. Luo ensimmäinen lasku.', linkki: 'Luo lasku' },
   menot: { teksti: 'Ei menoja. Luo ensimmäinen ostolasku.', linkki: 'Luo ostolasku' },
 } as const;
 
-const sarakkeet: ColumnDef<ListattuTosite>[] = [
+const luoSarakkeet = (tilit: ReadonlyMap<number, Tili>): ColumnDef<ListattuTosite>[] => [
   { id: 'pvm', header: 'Pvm', accessorFn: (t) => muotoilePvm(t.pvm) },
   {
     id: 'tyyppi',
@@ -134,11 +152,13 @@ const sarakkeet: ColumnDef<ListattuTosite>[] = [
         {getValue<string>()}
       </span>
     ),
+    meta: { puhelimella: false },
   },
   {
     id: 'nro',
     header: 'Nro',
     accessorFn: (t) => (t.tunniste > 0 ? `${t.sarja} ${t.tunniste}`.trim() : 'Luonnos'),
+    meta: { puhelimella: false },
   },
   { id: 'selite', header: 'Selite', accessorFn: (t) => t.otsikko ?? '—' },
   {
@@ -150,10 +170,14 @@ const sarakkeet: ColumnDef<ListattuTosite>[] = [
   },
   {
     id: 'merkit',
+    meta: { puhelimella: false },
     header: () => <span className="sr-only">Kuitti ja alkuperä</span>,
     cell: ({ row }) => (
       <span className="inline-flex items-center gap-2">
-        <LiiteMerkki liitteita={row.original.liitteita} />
+        <LiiteMerkki
+          liitteita={row.original.liitteita}
+          odottaaKuittia={odottaaKuittia(row.original, tilit)}
+        />
         <AlkuperaLippu alkupera={row.original.alkupera} />
       </span>
     ),
@@ -277,13 +301,17 @@ function Selaus() {
     });
   }
 
-  /** Tulot-rajauksen välilehti (Kirjatut/Lähtevät); lajittelu säilyy Kirjatut-näkymää varten. */
-  function valitseNakyma(nakyma: TuloNakyma): void {
-    const s = paivita({ laji: 'tulot' });
+  /** Maksutila, tuloissa myös Lähtevät; lajittelu säilyy kirjattuja tuloja varten. */
+  function valitseRajaus(rajaus: LaskujenRajaus): void {
+    if (rajaus !== 'lahtevat' && !lahtevat) {
+      paivita({ maksutila: rajaus });
+      return;
+    }
+    const s = paivita({ laji, ...(rajaus !== 'lahtevat' ? { maksutila: rajaus } : {}) });
     paivitaOsoite(
-      'tulot',
+      laji,
       s.jarj && s.suunta ? { kentta: s.jarj, suunta: s.suunta } : null,
-      nakyma === 'lahtevat',
+      rajaus === 'lahtevat',
     );
   }
 
@@ -370,6 +398,8 @@ function Selaus() {
     );
   }, [luonnokset, hakusana, kumppani]);
 
+  const tilit = useTilitNumeroittain();
+  const sarakkeet = useMemo(() => luoSarakkeet(tilit), [tilit]);
   const table = useReactTable({
     data: naytettavat,
     columns: sarakkeet,
@@ -398,33 +428,36 @@ function Selaus() {
   return (
     <>
       <TopBar
-        otsikko="Tositteet"
+        otsikko={OTSIKOT[laji]}
         toiminnot={
           <>
             {laji === 'tulot' && (
-              <>
-                <Button variant="sec" size="compact" asChild>
-                  <Link to="/toistot">Toistuvat laskut</Link>
-                </Button>
-                <Button variant="sec" size="compact" asChild>
-                  <Link to="/vakioviitteet">Vakioviitteet</Link>
-                </Button>
-                <Button variant="sec" size="compact" asChild>
-                  <Link to="/tuotteet">Tuotteet</Link>
-                </Button>
-              </>
+              <Pudotusvalikko nimi="Laskutus">
+                <Link to="/myyntilaskut/ryhma">Uusi ryhmälasku</Link>
+                <Link to="/toistot">Toistuvat laskut</Link>
+                <Link to="/tuotteet">Tuotteet</Link>
+                <Link to="/vakioviitteet">Vakioviitteet</Link>
+              </Pudotusvalikko>
             )}
-            <Button variant="sec" size="compact" asChild>
-              <Link to="/myyntilaskut/uusi">+ Myyntilasku</Link>
-            </Button>
-            <Button variant="sec" size="compact" asChild>
-              <Link to="/myyntilaskut/ryhma">Uusi ryhmälasku</Link>
-            </Button>
-            <Button variant="sec" size="compact" asChild>
-              <Link to="/ostolaskut/uusi">+ Ostolasku</Link>
-            </Button>
+            {laji !== 'kaikki' && (
+              <Button variant="sec" size="compact" asChild>
+                <Link to="/kumppanit">Kumppanit</Link>
+              </Button>
+            )}
+            {laji === 'menot' && (
+              // Useimmista ostoista on kuitti, ei laskua.
+              <Button variant="sec" size="compact" asChild>
+                <Link to="/tositteet/uusi">+ Uusi tosite</Link>
+              </Button>
+            )}
             <Button size="compact" asChild>
-              <Link to="/tositteet/uusi">+ Uusi tosite</Link>
+              {laji === 'tulot' ? (
+                <Link to="/myyntilaskut/uusi">+ Myyntilasku</Link>
+              ) : laji === 'menot' ? (
+                <Link to="/ostolaskut/uusi">+ Ostolasku</Link>
+              ) : (
+                <Link to="/tositteet/uusi">+ Uusi tosite</Link>
+              )}
             </Button>
           </>
         }
@@ -432,34 +465,18 @@ function Selaus() {
       <section aria-label="tositteselaus" className="flex-1 overflow-auto px-[22px] py-5">
         <div className="mb-4 flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-3">
-            {!lahtevat && (
-              <Segmentit
-                otsikko="Tositteiden tila"
-                vaihtoehdot={BUCKETIT}
-                valittu={muisti.bucket}
-                onValitse={(bucket) => paivita({ bucket })}
-              />
-            )}
             <Segmentit
               otsikko="Laji"
               vaihtoehdot={LAJI_VALINNAT}
               valittu={laji}
               onValitse={valitseLaji}
             />
-            {rahavirta === 'tulot' && (
-              <Segmentit
-                otsikko="Tulojen näkymä"
-                vaihtoehdot={TULO_NAKYMAT}
-                valittu={lahtevat ? 'lahtevat' : 'kirjatut'}
-                onValitse={valitseNakyma}
-              />
-            )}
-            {rahavirta && !lahtevat && (
+            {rahavirta && (
               <Segmentit
                 otsikko="Maksutila"
-                vaihtoehdot={MAKSUTILAT}
-                valittu={muisti.maksutila}
-                onValitse={(maksutila) => paivita({ maksutila })}
+                vaihtoehdot={rahavirta === 'tulot' ? TULOJEN_RAJAUKSET : MAKSUTILAT}
+                valittu={lahtevat ? 'lahtevat' : muisti.maksutila}
+                onValitse={valitseRajaus}
               />
             )}
             {kumppani !== undefined && (
@@ -499,12 +516,30 @@ function Selaus() {
                 className="rounded-[6px] border border-[var(--border-strong)] px-[10px] py-2 text-[13px] normal-case tracking-normal"
               />
             </label>
+            {!lahtevat && (
+              <label className="flex flex-col gap-1 text-[9.5px] font-semibold uppercase tracking-[0.6px] text-[var(--text-subtle)]">
+                Tila
+                <select
+                  aria-label="Tositteiden tila"
+                  value={muisti.bucket}
+                  onChange={(e) => paivita({ bucket: e.target.value as ListaBucket })}
+                  className="rounded-[6px] border border-[var(--border-strong)] bg-[var(--surface)] px-[10px] py-2 text-[13px] font-normal text-[var(--text)] normal-case tracking-normal"
+                >
+                  {BUCKETIT.map((b) => (
+                    <option key={b.arvo} value={b.arvo}>
+                      {b.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
         </div>
 
-        {/* Puhelimella leveä taulukko vierii omassa laatikossaan, ei koko sivu. `relative` pitää
-            otsikoiden sr-only-tekstit (position: absolute) laatikossa; muuten ne leventäisivät sivua. */}
-        <div className="relative max-xl:overflow-x-auto puhelin:[&>table]:min-w-[640px]">
+        {/* Puhelimella näkyvät vain tärkeimmät sarakkeet (meta.puhelimella). Leveä taulukko vierii
+            omassa laatikossaan, ei koko sivu. `relative` pitää otsikoiden sr-only-tekstit
+            (position: absolute) laatikossa; muuten ne leventäisivät sivua. */}
+        <div className="relative max-xl:overflow-x-auto">
           {kysely.isError ? (
             <p role="alert">Tositteiden lataaminen epäonnistui. Kokeile uudelleen.</p>
           ) : lataa ? (
@@ -553,7 +588,10 @@ function Selaus() {
                       const kentta = h.column.id;
                       if (!onLajittelukentta(kentta)) {
                         return (
-                          <th key={h.id} className="px-[10px] pb-[7px]">
+                          <th
+                            key={h.id}
+                            className={`px-[10px] pb-[7px] puhelin:px-[5px] ${sarakeLuokka(h.column.columnDef.meta)}`}
+                          >
                             {flexRender(h.column.columnDef.header, h.getContext())}
                           </th>
                         );
@@ -565,6 +603,7 @@ function Selaus() {
                           nouseva={lajittelu.suunta === 'nouseva'}
                           saavutettavaNimi={`Lajittele ${KENTAN_NIMI_OMISTUSMUODOSSA[kentta]} mukaan`}
                           oikealle={h.column.columnDef.meta?.oikealle}
+                          luokka={sarakeLuokka(h.column.columnDef.meta)}
                           onLajittele={() => vaihdaLajittelu(seuraavaLajittelu(lajittelu, kentta))}
                         >
                           {flexRender(h.column.columnDef.header, h.getContext())}
@@ -587,6 +626,7 @@ function Selaus() {
                       key={row.id}
                       onClick={avaa}
                       onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget) return; // rivin linkit ja painikkeet
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
                           avaa();
@@ -598,9 +638,9 @@ function Selaus() {
                       {row.getVisibleCells().map((cell) => (
                         <td
                           key={cell.id}
-                          className={`px-[10px] py-[9px] tabular-nums ${
+                          className={`px-[10px] py-[9px] tabular-nums puhelin:px-[5px] ${
                             cell.column.columnDef.meta?.oikealle ? 'text-right' : ''
-                          }`}
+                          } ${sarakeLuokka(cell.column.columnDef.meta)}`}
                         >
                           {flexRender(cell.column.columnDef.cell, cell.getContext())}
                         </td>

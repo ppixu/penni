@@ -4,7 +4,7 @@ import type { Liite, LiiteMeta, UusiLiite } from '../liitteet/liite.js';
 import { liitteenTarkiste } from '../liitteet/tiiviste.js';
 import { etsiKumppaniNimella } from '../partners/kumppaninTunnistus.js';
 import { tarkasta, voiValmistua } from '../validation/tarkasta.js';
-import { TositeTila, onKirjanpidossa } from '../vouchers/enums.js';
+import { TositeTila, TositeTyyppi, onKirjanpidossa } from '../vouchers/enums.js';
 import type { IsoDate, Tosite, TositeRivi, TositeVienti } from '../vouchers/types.js';
 import { rakennaValidointiKonteksti } from './context.js';
 import { pitaakoNumeroUusiksi, tilikausiPaivalle } from './numbering.js';
@@ -42,6 +42,26 @@ function tarkistaEiLukittu(vanha: StoredTosite | null, lukitusraja: IsoDate | nu
   if (osuuLukkoon) {
     throw new ResourceError('PVMLUKITTU', 'Tosite osuu lukittuun tilikauteen');
   }
+}
+
+/**
+ * Estä kirjatun tositteen poisto, demotointi ja alv:n muuttaminen, kun sen alv on jo ilmoitetulla
+ * kaudella: muuten kirjanpito ei enää vastaisi annettua ilmoitusta. Sama sääntö kuin tallennuksen
+ * PVMALV-tarkastuksessa, joka näkee vain tositteen uuden sisällön. Alv-tilityksen saa poistaa:
+ * se avaa kauden uudelleen.
+ */
+async function tarkistaAlvAvoin(
+  storage: Storage,
+  vanha: StoredTosite | null,
+  env: ResourceEnv,
+): Promise<void> {
+  if (vanha === null || !onKirjanpidossa(vanha.tila) || vanha.tyyppi === TositeTyyppi.ALVLASKELMA)
+    return;
+  const alvilliset = vanha.viennit.filter((v) => v.alvKoodi !== 0);
+  if (alvilliset.length === 0) return;
+  const { onkoAlvIlmoitettu } = await rakennaValidointiKonteksti(storage, env);
+  if (alvilliset.some((v) => onkoAlvIlmoitettu(v.pvm)))
+    throw new ResourceError('PVMALV', 'Tositteen alv-kausi on lukittu, eikä tositetta voi muuttaa');
 }
 
 /**
@@ -147,6 +167,7 @@ export async function tallennaTosite(
   const lukitusraja = await haeLukitusraja(storage);
   tarkistaEiLukittu(vanha, lukitusraja);
   tarkistaEiVanhentunut(vanha, tila);
+  await tarkistaAlvAvoin(storage, vanha, env);
 
   // Numerointi (tositeroute.cpp:212-234): kirjattu tosite pitää numeronsa samassa lokerossa, muuten
   // numero varataan vasta tallennuksen transaktiossa. Syötteen numeroa ei koskaan käytetä.
@@ -215,6 +236,7 @@ export async function muutaTositteenTila(
   if (!vanha) throw new ResourceError('EITOSITETTA', `Tositetta ${id} ei ole`);
   const lukitusraja = await haeLukitusraja(storage);
   tarkistaEiLukittu(vanha, lukitusraja);
+  if (!onKirjanpidossa(tila)) await tarkistaAlvAvoin(storage, vanha, env);
 
   // Kirjanpidossa oleva pitää numeronsa. Kirjanpidosta välillä pois otetun numero on voitu antaa
   // jo toiselle, joten se varataan uudelleen (sama numero, jos se on yhä vapaa).
@@ -250,6 +272,7 @@ export async function poistaTosite(storage: Storage, id: number, env: ResourceEn
   if (!vanha) throw new ResourceError('EITOSITETTA', `Tositetta ${id} ei ole`);
   const lukitusraja = await haeLukitusraja(storage);
   tarkistaEiLukittu(vanha, lukitusraja);
+  await tarkistaAlvAvoin(storage, vanha, env);
   await storage.softDeleteTosite(id, auditTiedot(env), { tosite: lokero(vanha), lukitusraja });
 }
 

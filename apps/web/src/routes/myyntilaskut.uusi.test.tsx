@@ -50,6 +50,27 @@ describe('Uusi myyntilasku -lomake', () => {
     expect(screen.getByLabelText('summat')).toHaveTextContent('125,50 €');
   });
 
+  it('muistuttaa puuttuvasta osoitteesta vasta yli 400 euron laskussa', async () => {
+    const { user } = await renderRoute('/myyntilaskut/uusi', {
+      seed: SEED,
+      arrange: async (c) => {
+        await c.tallennaKumppani({ nimi: 'Asiakas Oy' });
+      },
+    });
+    await screen.findByLabelText('laskulomake');
+    const asiakas = screen.getByRole('combobox', { name: 'Asiakas' });
+    await user.click(asiakas);
+    await user.type(asiakas, 'Asiakas');
+    await user.click(await screen.findByRole('option', { name: /Asiakas Oy/ }));
+    await user.type(screen.getByLabelText('Selite, rivi 1'), 'Suunnittelu');
+    const hinta = screen.getByLabelText('À-hinta, rivi 1');
+    await user.type(hinta, '300{Tab}');
+    expect(screen.queryByText(/Asiakkaalta puuttuu osoite/)).not.toBeInTheDocument();
+    await user.clear(hinta);
+    await user.type(hinta, '500{Tab}');
+    expect(await screen.findByText(/Asiakkaalta puuttuu osoite/)).toBeInTheDocument();
+  });
+
   it('luo laskun pikaluodulla asiakkaalla, näyttää live-summat ja navigoi dokumenttiin', async () => {
     const { user, client } = await renderRoute('/myyntilaskut/uusi', { seed: SEED });
     await screen.findByLabelText('laskulomake');

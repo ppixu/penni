@@ -26,6 +26,9 @@ importers:
       '@penni/charts':
         specifier: workspace:*
         version: link:../../packages/charts
+      '@penni/cli':
+        specifier: workspace:*
+        version: link:../../packages/cli
       '@penni/engine':
         specifier: workspace:*
         version: link:../../packages/engine
@@ -54,6 +57,9 @@ importers:
       '@electron/packager':
         specifier: ^18.3.6
         version: 18.4.4
+      '@penni/sahkoposti':
+        specifier: workspace:*
+        version: link:../../packages/sahkoposti
       '@types/node':
         specifier: ^22.10.2
         version: 22.20.1
@@ -209,6 +215,9 @@ importers:
       '@penni/palkka-pdf':
         specifier: workspace:*
         version: link:../../packages/palkka-pdf
+      '@penni/sahkoposti':
+        specifier: workspace:*
+        version: link:../../packages/sahkoposti
       '@penni/storage-memory':
         specifier: workspace:*
         version: link:../../packages/storage-memory
@@ -389,9 +398,18 @@ importers:
       '@penni/engine':
         specifier: workspace:*
         version: link:../engine
+      '@penni/euro':
+        specifier: workspace:*
+        version: link:../euro
       '@penni/luku':
         specifier: workspace:*
         version: link:../luku
+      '@penni/palkat':
+        specifier: workspace:*
+        version: link:../palkat
+      '@penni/sahkoposti':
+        specifier: workspace:*
+        version: link:../sahkoposti
       '@penni/storage-sqlite':
         specifier: workspace:*
         version: link:../storage-sqlite
@@ -628,6 +646,9 @@ importers:
       '@penni/euro':
         specifier: workspace:*
         version: link:../euro
+      '@penni/sahkoposti':
+        specifier: workspace:*
+        version: link:../sahkoposti
       pdfjs-dist:
         specifier: ^6.5.438
         version: 6.5.438
@@ -688,6 +709,19 @@ importers:
       pdfjs-dist:
         specifier: ^6.5.438
         version: 6.5.438
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.8
+        version: 2.1.9(@types/node@26.0.1)(jsdom@25.0.1)(lightningcss@1.32.0)
+
+  packages/sahkoposti:
+    dependencies:
+      postal-mime:
+        specifier: 4.2.1
+        version: 4.2.1
+    devDependencies:
       typescript:
         specifier: ^5.7.2
         version: 5.9.3
@@ -4086,6 +4120,10 @@ packages:
   pngjs@5.0.0:
     resolution: {integrity: sha512-40QW5YalBNfQo5yRYmiw7Yz6TKKVr3h6970B2YE+3fQpsWcrbj1PzJgxeJ19DRQjhMbKPIuMY8rFaXc8moolVw==}
     engines: {node: '>=10.13.0'}
+
+  postal-mime@4.2.1:
+    resolution: {integrity: sha512-uFQnu6TPJe5IGzj3ZIjzAYCk7qnVYM3KFvo0JpRFftJKtxJcUSMgTaWsIXDakTKfN71fUULhjNNVbNonim5f0Q==}
+    engines: {node: '>=20'}
 
   postcss@8.5.15:
     resolution: {integrity: sha512-FfR8sjd4em2T6fb3I2MwAJU7HWVMr9zba+enmQeeWFfCbm+UOC/0X4DS8XtpUTMwWMGbjKYP7xjfNekzyGmB3A==}
@@ -7840,6 +7878,8 @@ snapshots:
       xmlbuilder: 15.1.1
 
   pngjs@5.0.0: {}
+
+  postal-mime@4.2.1: {}
 
   postcss@8.5.15:
     dependencies:

@@ -9,6 +9,7 @@ import type { Kuitti, KuittiAlvEra } from '../kuitti/kuitti.js';
 import { ResourceError } from '../resources/storage.js';
 import { TositeTila, TositeTyyppi } from '../vouchers/enums.js';
 import type { IsoDate, Tosite, TositeVienti } from '../vouchers/types.js';
+import { luettavaNimi } from './luettavaNimi.js';
 import { normalisoiNimi } from './nimi.js';
 import type { Tilitapahtuma } from './poimiTiliote.js';
 
@@ -23,6 +24,8 @@ export interface MenotiliSaanto {
 
 /** Oletustilit tositteen luontiin; kukin voi tulla asetuksista tai tilikartan luonteesta. */
 export interface TositeAsetukset {
+  /** Onko yritys alv-velvollinen päivänä; puuttuva = on. Velvoittamaton ei vähennä kuitin alv:tä. */
+  alvVelvollinen?: (pvm: IsoDate) => boolean;
   menotili?: number;
   myyntitili?: number;
   pankkitili?: number;
@@ -225,7 +228,13 @@ export function luoTositeMatchista(
     };
   };
 
-  const erat = kuitti.alv
+  // Edustuskulu (tyyppi DH, puoliksi vähennyskelpoinen): alv:tä ei saa vähentää (AVL 114 §), joten
+  // kuitin erittelystä huolimatta koko summa on kulua. Käänteinen vero (rev) suoritetaan silti.
+  const eiVahennysta =
+    meno && !rev && chart.some((t) => t.numero === baseTili && t.tyyppiKoodi === 'DH');
+  // Muun valuutan ostokuitissa ei ole Suomen alv:tä: luettu prosentti on ulkomaan vero tai alennus.
+  const ulkomainen = meno && kuitti.valuutta !== 'EUR';
+  const erat = (eiVahennysta || ulkomainen ? [] : kuitti.alv)
     .map((e) => ({ kanta: e.kanta, brutto: eranBrutto(e) }))
     .filter((x): x is { kanta: number; brutto: Cents } => x.brutto !== undefined);
   // Pankin veloitus on tosite (oikea rahaliike). Jos kuitin summat täsmäävät pankkiin,
@@ -240,7 +249,7 @@ export function luoTositeMatchista(
         : [verollinenRivi(gross, erat[0]?.kanta ?? 0)];
 
   const tosite = pankillaTasapainotettu(tapahtuma, generoiVeroviennit(rivit, chart), pankki);
-  if (kuitti.myyja) tosite.otsikko = kuitti.myyja;
+  if (kuitti.myyja) tosite.otsikko = luettavaNimi(kuitti.myyja);
   if (tapahtuma.viite) tosite.viite = tapahtuma.viite;
   return tosite;
 }

@@ -328,7 +328,8 @@ describe('Toistot kirjan avauksessa ja Lähtevät-välilehdellä', () => {
 
   it('rajaamattomassa tositelistassa linkkiä ei näytetä', async () => {
     await renderRoute('/tositteet', { seed: SEED });
-    await screen.findByRole('link', { name: '+ Myyntilasku' });
+    await screen.findByRole('group', { name: 'Laji' });
+    expect(screen.queryByRole('button', { name: /Laskutus/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Toistuvat laskut' })).not.toBeInTheDocument();
   });
 });
