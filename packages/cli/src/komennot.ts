@@ -16,6 +16,8 @@ export interface Komento {
   /** Usage line shown by `ohje` — the CLI arguments, which differ from the tool's input schema
    *  where the CLI reads a file (liite, tiliote) or stdin (luonnos). */
   kaytto: string;
+  /** Montako argumenttia komentosanan jälkeen saa olla; oletus 0. */
+  argumentteja?: number;
   /** Command-specific flags for parseArgs, merged with the CLI's global flags. */
   optiot: Optiot;
   /**
@@ -85,6 +87,7 @@ export const KOMENNOT: Record<string, Komento> = {
     tyokalu: 'raportti',
     tiivis: 'Tuloslaskelma, tase ja muut raportit',
     kaytto: 'penni raportti <muoto> --pvm <YYYY-MM-DD> [--alkupvm <YYYY-MM-DD>]',
+    argumentteja: 1,
     optiot: { pvm: { type: 'string' }, alkupvm: { type: 'string' } },
     syote: (v, pos) => ({
       muoto: pos[0] ?? '',
@@ -96,7 +99,7 @@ export const KOMENNOT: Record<string, Komento> = {
     tyokalu: 'tositteet_haku',
     tiivis: 'Etsi tositteita',
     kaytto:
-      'penni tositteet [--alkaen <pvm>] [--loppuen <pvm>] [--teksti <...>] [--sarja <...>] [--bucket <...>] [--raja <n>]',
+      'penni tositteet [--alkaen <pvm>] [--loppuen <pvm>] [--teksti <...>] [--sarja <...>] [--bucket kirjanpidossa|luonnos|saapuneet|malli|poistetut] [--raja <n>]',
     optiot: {
       alkaen: { type: 'string' },
       loppuen: { type: 'string' },
@@ -120,6 +123,7 @@ export const KOMENNOT: Record<string, Komento> = {
     tyokalu: 'tosite',
     tiivis: 'Yhden tositteen viennit ja liitteet',
     kaytto: 'penni tosite <id>',
+    argumentteja: 1,
     optiot: {},
     syote: (_v, pos) => ({ id: Number(pos[0]) }),
   },
@@ -166,6 +170,7 @@ export const KOMENNOT: Record<string, Komento> = {
     tyokalu: 'luonnos_muokkaus',
     tiivis: 'Korjaa luonnosta (JSON syötteenä)',
     kaytto: 'penni muokkaa <tositeId> < muutokset.json',
+    argumentteja: 1,
     alvKoodit: true,
     optiot: {},
     stdin: true,
@@ -175,6 +180,7 @@ export const KOMENNOT: Record<string, Komento> = {
     tyokalu: 'luonnos_poisto',
     tiivis: 'Poista luonnos',
     kaytto: 'penni poista-luonnos <tositeId>',
+    argumentteja: 1,
     optiot: {},
     syote: (_v, pos) => ({ id: Number(pos[0]) }),
   },
@@ -182,6 +188,7 @@ export const KOMENNOT: Record<string, Komento> = {
     tyokalu: 'liitteet',
     tiivis: 'Tositteen liitteet',
     kaytto: 'penni liitteet <tositeId>',
+    argumentteja: 1,
     optiot: {},
     syote: (_v, pos) => ({ tosite: Number(pos[0]) }),
   },
@@ -204,6 +211,7 @@ export const KOMENNOT: Record<string, Komento> = {
     tyokalu: 'liite_lisays',
     tiivis: 'Liitä kuitti tositteelle',
     kaytto: 'penni liite <tositeId> <tiedosto.pdf|.jpg|.png|.eml> [--nimi <nimi>]',
+    argumentteja: 2,
     optiot: { nimi: { type: 'string' } },
     syote: async (v, pos) => {
       const polku = pos[1];
@@ -219,6 +227,7 @@ export const KOMENNOT: Record<string, Komento> = {
     tyokalu: 'tiliote',
     tiivis: 'Täsmäytä tiliote ja kuitit, ja luo riveistä luonnokset',
     kaytto: `penni tiliote ${TILIOTE_ARGUMENTIT}`,
+    argumentteja: 1,
     alvKoodit: true,
     lisaohje: [
       '--tili <numero>       pankkitili, jos se ei ole kirjan oletus (ei kulutili)',

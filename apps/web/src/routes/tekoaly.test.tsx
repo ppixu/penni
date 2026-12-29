@@ -17,23 +17,48 @@ afterEach(() => {
 });
 
 describe('Tekoäly-sivu', () => {
-  it('kokoaa komennon avoimesta kirjasta, kansiosta ja valinnoista', async () => {
+  it('kokoaa pyynnön ja MCP-komennon kirjasta, kansiosta ja valinnoista', async () => {
     asetaSilta(null, '/Users/a/Kuitit');
     const { user } = await renderRoute('/tekoaly', { seed: SEED });
     const sivu = await screen.findByLabelText('tekoäly');
-    await user.click(await within(sivu).findByRole('radio', { name: 'Claude Code' }));
+    await user.click(await within(sivu).findByRole('radio', { name: 'Claude Code tai Codex' }));
     const alku = `claude mcp add --scope user penni -- ${PENNI} mcp --kirja '/Users/a/oma kirja.penni'`;
-    expect(within(sivu).getByText(alku)).toBeInTheDocument();
+    const mcp = within(sivu).getByText(alku);
+    expect(mcp).not.toBeVisible();
+    const pyynto = async () => {
+      await user.click(within(sivu).getByRole('button', { name: 'Kopioi pyyntö' }));
+      return navigator.clipboard.readText();
+    };
+    expect(await pyynto()).toBe(
+      [
+        'Käytä Penni-kirjanpitoani komentoriviltä.',
+        '',
+        `Lue ensin ohje: ${PENNI} ohje`,
+        "Lisää jokaiseen komentoon: --kirja '/Users/a/oma kirja.penni'",
+        '',
+        'Tee vain luonnoksia. Minä tarkistan ja kirjaan ne Pennissä.',
+        'Kysy, jos jokin on epäselvää.',
+      ].join('\n'),
+    );
 
     await user.click(within(sivu).getByRole('button', { name: 'Valitse kansio' }));
     expect(await within(sivu).findByText(`${alku} --kansio /Users/a/Kuitit`)).toBeInTheDocument();
+    expect(await pyynto()).toContain('Tiliotteet ja kuitit ovat kansiossa: /Users/a/Kuitit\n');
+
+    await user.click(
+      within(sivu).getByText('Oikeudet: tekee luonnoksia, palkat ja nimet piilossa'),
+    );
     await user.click(within(sivu).getByLabelText('Näytä palkat ja yksityishenkilöt'));
     await user.click(within(sivu).getByLabelText('Vain luku'));
+    expect(within(sivu).getByText('Oikeudet: vain luku, palkat ja nimet näkyvät')).toBeVisible();
     const komento = `${alku} --vain-luku --palkat`;
-    expect(within(sivu).getByText(komento)).toBeInTheDocument();
-
-    await user.click(within(sivu).getByRole('button', { name: 'Kopioi komento' }));
-    expect(await navigator.clipboard.readText()).toBe(komento);
+    await user.click(within(sivu).getByText('Yhdistä pysyvästi (MCP)'));
+    expect(within(sivu).getByText(komento)).toBeVisible();
+    const vainLuku = await pyynto();
+    expect(vainLuku).toContain("--kirja '/Users/a/oma kirja.penni' --palkat\n");
+    expect(vainLuku).toContain('Vain lue: älä tee luonnoksia');
+    expect(vainLuku).not.toContain('Kuitit');
+    expect(sivu).toHaveTextContent('Tässä vain luku on pyyntö tekoälylle.');
   });
 
   it('palkat ovat oletuksena piilossa, ja sivu kertoo, että yhteissummat näkyvät', async () => {
@@ -83,7 +108,7 @@ describe('Lisää Claude Desktopiin', () => {
     Object.assign(window.penni ?? {}, yhdistaClaude && { yhdistaClaude });
     const { user } = await renderRoute('/tekoaly', { seed: SEED });
     const sivu = within(await screen.findByLabelText('tekoäly'));
-    await sivu.findByText('2. Yhdistä');
+    await sivu.findByRole('heading', { name: 'Yhdistä' });
     const nappi = () => sivu.queryByRole('button', { name: 'Lisää Claude Desktopiin' });
     const ohje = () => sivu.getByText(/Developer → Edit Config/);
     return { user, sivu, nappi, ohje };

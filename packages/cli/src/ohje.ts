@@ -22,10 +22,21 @@ const MCP_OHJE = [
   '  --palkat          näytä myös yksittäiset palkkatositteet ja yksityishenkilöiden nimet',
 ];
 
+const KUUKAUSI = [
+  'Kuukauden kirjaus:',
+  '  1. penni perustiedot',
+  '  2. penni tiliote <tiliote.pdf> --kuitit <kansio>    esikatselu, mitään ei muutu',
+  '  3. penni tilit --tyyppi meno                        tili riveille, joilta se puuttuu',
+  '  4. sama tiliote-komento ja --luonnokset --rivit …   ks. penni ohje tiliote',
+  '  5. penni tositteet --bucket luonnos                 luonnokset eivät näy muuten',
+  '  Kysy käyttäjältä, kun myyjä on uusi, kuitti puuttuu tai alv on epäselvä.',
+];
+
 const YHTEISET = [
   '  --kirja <polku.penni>  kirja (tai ympäristömuuttuja PENNI_KIRJA)',
   '  --json                 tulos JSONina, rahat sentteinä',
   '  --agentti <nimi>       tekijän nimi muutoslokiin',
+  '  --palkat               näytä myös yksittäiset palkat ja yksityishenkilöiden nimet',
   '  --help, -h             komennon ohje',
 ];
 
@@ -65,6 +76,8 @@ export function ohjeTeksti(): string {
     'Muut:',
     rivi(MCP_KOMENTO, 'MCP-palvelin: samat työkalut esim. Claudelle'),
     rivi('ohje', 'Tämä luettelo; ohje <komento> kertoo valinnat ja esimerkit'),
+    '',
+    ...KUUKAUSI,
     '',
     'Valinnat kaikille komennoille:',
     ...YHTEISET,

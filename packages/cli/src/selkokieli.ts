@@ -84,7 +84,8 @@ interface TilioteRivi {
   pvm: string;
   nimi: string;
   viite: string | null;
-  maara: { eur: string };
+  /** null, kun rivin summa on piilotettu (palkka). */
+  maara: { eur: string } | null;
   tila: string;
   kirjattuTunniste: string | null;
   tosite: number | null;
@@ -155,7 +156,7 @@ function tilioteTekstiksi(raaka: Olio): Olio {
   const luettelo = (numerot: readonly number[]): string =>
     t.rivit
       .filter((r) => numerot.includes(r.nro))
-      .map((r) => `rivi ${r.nro} ${r.nimi} ${r.maara.eur}`)
+      .map((r) => `rivi ${r.nro} ${r.nimi}${r.maara ? ` ${r.maara.eur}` : ''}`)
       .join('; ') || 'ei yhtään';
   const { pankkitili, muoto, saldot, kuititIlmanTapahtumaa, tilioteTosite } = raaka;
   const oletustililla = t.ilmanEhdotusta.filter(

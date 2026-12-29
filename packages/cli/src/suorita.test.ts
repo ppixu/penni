@@ -43,6 +43,23 @@ describe('suorita', () => {
       expect(teksti.match(new RegExp(`^ {2}${komento} `, 'gm')), komento).toHaveLength(1);
   });
 
+  it('ohje neuvoo kuukauden kulun ja kertoo, missä luonnokset ovat', async () => {
+    const { out, io: streams } = io();
+    await suorita(['ohje'], streams);
+    const teksti = out.join('');
+    const kohdat = ['perustiedot', '--kuitit', '--luonnokset', '--bucket luonnos'];
+    const paikat = kohdat.map((k) => teksti.indexOf(k, teksti.indexOf('Kuukauden kirjaus')));
+    expect(paikat).not.toContain(-1);
+    expect([...paikat].sort((a, b) => a - b)).toEqual(paikat);
+  });
+
+  it('ylimääräinen argumentti on virhe eikä jää huomaamatta', async () => {
+    const { err, io: streams } = io();
+    expect(await suorita(['tilit', 'atk', '--kirja', 'x.penni'], streams)).toBe(1);
+    expect(err.join('')).toContain('Ylimääräinen argumentti: atk');
+    expect(err.join('')).toContain('penni tilit [--haku');
+  });
+
   it('ohje <komento> and <komento> --help explain one command, without a book', async () => {
     const aja = async (...argv: string[]) => {
       const { out, io: streams } = io();

@@ -96,8 +96,9 @@ them: an agent sees the wage accounts' totals, and with one employee that total 
 Also not withheld: the owner's name, pension and insurance invoices, private suppliers, and names written in another form
 (nicknames, inflected forms, surname alone). The files in `--kansio` are not filtered either if the
 agent can read them itself. A result that had something withheld has a `piilotettu` field, and the
-server refuses to write a `[… piilotettu]` placeholder back to the book. The plain commands below are
-not filtered.
+server refuses to write a `[… piilotettu]` placeholder back to the book.
+
+The plain commands below pass the same filter and take the same `--palkat`.
 
 ### Receipts from email
 

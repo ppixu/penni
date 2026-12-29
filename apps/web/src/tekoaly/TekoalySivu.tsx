@@ -14,6 +14,7 @@ import {
   claudeCodeKomento,
   codexKomento,
   jsonAsetus,
+  pyyntoTekoalylle,
   tiedostonNimi,
 } from './yhteys';
 
@@ -79,24 +80,16 @@ function Vaiheet({ children }: { children: ReactNode }) {
   return <ol className={`${TEKSTI} flex list-decimal flex-col gap-1 pl-5`}>{children}</ol>;
 }
 
-/** Päätteessä ajettava lisäyskomento (Claude Code ja Codex). */
-function Paatteessa({
-  ohjelma,
-  komento,
-  poisto,
-}: { ohjelma: string; komento: string; poisto: string }) {
+function Lisatiedot({
+  otsikko,
+  auki = false,
+  children,
+}: { otsikko: string; auki?: boolean; children: ReactNode }) {
   return (
-    <>
-      <Vaiheet>
-        <li>Avaa Macin Pääte.</li>
-        <li>Liitä komento ja paina Enter.</li>
-        <li>Avaa {ohjelma} uudelleen ja kysy jotain kirjanpidostasi.</li>
-      </Vaiheet>
-      <Kopioitava nimi="komento" teksti={komento} koodi />
-      <p className={PIENI}>
-        Vaihdoitko kirjaa tai asetuksia? Poista ensin vanha yhteys: <Koodi>{poisto}</Koodi>
-      </p>
-    </>
+    <details open={auki}>
+      <summary className={`${PIENI} cursor-pointer hover:text-[var(--text)]`}>{otsikko}</summary>
+      <div className="mt-3 flex flex-col gap-3">{children}</div>
+    </details>
   );
 }
 
@@ -184,51 +177,51 @@ function ClaudeDesktop({ yhteys }: { yhteys: Yhteys }) {
           {nyt?.viesti}
         </p>
       </div>
-      <details open={nyt?.tulos === 'lukukelvoton' || nyt?.tulos === 'virhe'}>
-        <summary className={`${PIENI} cursor-pointer hover:text-[var(--text)]`}>
-          Lisää käsin
-        </summary>
-        <div className="mt-3 flex flex-col gap-3">
-          <ClaudeKasin yhteys={yhteys} />
-        </div>
-      </details>
+      <Lisatiedot
+        otsikko="Lisää käsin"
+        auki={nyt?.tulos === 'lukukelvoton' || nyt?.tulos === 'virhe'}
+      >
+        <ClaudeKasin yhteys={yhteys} />
+      </Lisatiedot>
+    </>
+  );
+}
+
+/** Komentoja ajava tekoäly käyttää Penniä suoraan; MCP jää niille, jotka haluavat sen. */
+function Komentorivilla({ yhteys }: { yhteys: Yhteys }) {
+  return (
+    <>
+      <p className={TEKSTI}>Liitä tämä tekoälylle. Mitään ei tarvitse asentaa.</p>
+      <Kopioitava nimi="pyyntö" teksti={pyyntoTekoalylle(yhteys)} koodi />
+      {yhteys.vainLuku && (
+        <p className={PIENI}>
+          Tässä vain luku on pyyntö tekoälylle. MCP-yhteydessä Penni myös estää muutokset.
+        </p>
+      )}
+      <Lisatiedot otsikko="Yhdistä pysyvästi (MCP)">
+        <p className={TEKSTI}>
+          Näin pyyntöä ei tarvitse liittää joka kerta. Aja komento Macin Päätteessä ja käynnistä
+          tekoäly uudelleen.
+        </p>
+        <h3 className={`${TEKSTI} font-medium`}>Claude Code</h3>
+        <Kopioitava nimi="Claude Coden komento" teksti={claudeCodeKomento(yhteys)} koodi />
+        <h3 className={`${TEKSTI} font-medium`}>Codex</h3>
+        <Kopioitava nimi="Codexin komento" teksti={codexKomento(yhteys)} koodi />
+        <h3 className={`${TEKSTI} font-medium`}>Muu ohjelma</h3>
+        <Kopioitava nimi="asetus" teksti={jsonAsetus(yhteys)} koodi />
+        <p className={PIENI}>
+          Vaihdoitko kirjaa tai valintoja? Poista ensin vanha yhteys:{' '}
+          <Koodi>claude mcp remove --scope user penni</Koodi> tai{' '}
+          <Koodi>codex mcp remove penni</Koodi>
+        </p>
+      </Lisatiedot>
     </>
   );
 }
 
 const TEKOALYT: { label: string; Ohje: (p: { yhteys: Yhteys }) => ReactNode }[] = [
-  {
-    label: 'Claude Desktop',
-    Ohje: ClaudeDesktop,
-  },
-  {
-    label: 'Claude Code',
-    Ohje: ({ yhteys }) => (
-      <Paatteessa
-        ohjelma="Claude Code"
-        komento={claudeCodeKomento(yhteys)}
-        poisto="claude mcp remove --scope user penni"
-      />
-    ),
-  },
-  {
-    label: 'Codex',
-    Ohje: ({ yhteys }) => (
-      <Paatteessa ohjelma="Codex" komento={codexKomento(yhteys)} poisto="codex mcp remove penni" />
-    ),
-  },
-  {
-    label: 'Muu (MCP)',
-    Ohje: ({ yhteys }) => (
-      <>
-        <p className={TEKSTI}>
-          Lisää ohjelmaan paikallinen MCP-palvelin (stdio). Useimmat ohjelmat lukevat asetuksen
-          tässä muodossa:
-        </p>
-        <Kopioitava nimi="asetus" teksti={jsonAsetus(yhteys)} koodi />
-      </>
-    ),
-  },
+  { label: 'Claude Desktop', Ohje: ClaudeDesktop },
+  { label: 'Claude Code tai Codex', Ohje: Komentorivilla },
 ];
 
 function Valinta({
@@ -307,12 +300,7 @@ export function TekoalySivu() {
           <Link to="/tarkistettavat" className="text-[var(--accent)] hover:underline">
             Tarkistettavat-sivulla
           </Link>
-          . Penni toimii myös ilman tekoälyä.
-        </p>
-
-        <p className={`${TEKSTI} max-w-2xl`}>
-          Tarvitset Macille asennetun tekoälyohjelman, kuten Clauden tai Codexin. Selaimessa
-          käytetty tekoäly ei pääse koneellasi olevaan kirjanpitoon.
+          . Tekoälyn pitää olla asennettuna Macillesi: selaimessa se ei pääse kirjanpitoosi.
         </p>
 
         {!tyopoyta && (
@@ -329,33 +317,42 @@ export function TekoalySivu() {
         {tiedot?.este && <p className={`${HUOMAUTUS} ${TEKSTI}`}>{ESTEET[tiedot.este]}</p>}
 
         {tiedot && !tiedot.este && (
-          <>
-            <Osio otsikko="1. Mitä tekoäly saa tehdä">
-              {!vainLuku && (
-                <div className="flex flex-col gap-1">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                    <span className={`${TEKSTI} font-medium`}>Kuittikansio</span>
-                    {kansio && <Koodi>{kansio}</Koodi>}
-                    {tyopoyta && (
-                      <Button
-                        variant="sec"
-                        size="compact"
-                        type="button"
-                        onClick={async () => {
-                          const uusi = await silta?.valitseTekoalynKansio?.();
-                          if (uusi) setKansio(uusi);
-                        }}
-                      >
-                        {kansio ? 'Vaihda' : 'Valitse kansio'}
-                      </Button>
-                    )}
-                  </div>
-                  <p className={PIENI}>
-                    Penni antaa tekoälyn lukea tiliotteita ja kuitteja vain tästä kansiosta. Ilman
-                    kansiota kuitteja ei voi liittää.
-                  </p>
-                </div>
-              )}
+          <Osio otsikko="Yhdistä">
+            <div>
+              <SegmentedControl
+                nimi="Tekoäly"
+                vaihtoehdot={TEKOALYT.map(({ label }, arvo) => ({ arvo, label }))}
+                arvo={valittu}
+                onMuutos={setValittu}
+              />
+            </div>
+            {!vainLuku && (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <span className={`${TEKSTI} font-medium`}>Tiliotteet ja kuitit</span>
+                {kansio && <Koodi>{kansio}</Koodi>}
+                {tyopoyta && (
+                  <Button
+                    variant="sec"
+                    size="compact"
+                    type="button"
+                    onClick={async () => {
+                      const uusi = await silta?.valitseTekoalynKansio?.();
+                      if (uusi) setKansio(uusi);
+                    }}
+                  >
+                    {kansio ? 'Vaihda' : 'Valitse kansio'}
+                  </Button>
+                )}
+              </div>
+            )}
+            {Ohje && (
+              <Ohje
+                yhteys={{ komento: tiedot.komento, kirja: tiedot.kirja, kansio, vainLuku, palkat }}
+              />
+            )}
+            <Lisatiedot
+              otsikko={`Oikeudet: ${vainLuku ? 'vain luku' : 'tekee luonnoksia'}, palkat ja nimet ${palkat ? 'näkyvät' : 'piilossa'}`}
+            >
               <Valinta
                 nimi="Vain luku"
                 selite="Tekoäly voi kysyä kirjanpidosta, mutta ei tee luonnoksia eikä liitä kuitteja."
@@ -367,43 +364,17 @@ export function TekoalySivu() {
                 selite={
                   palkat
                     ? 'Tekoäly näkee myös yksittäiset palkat sekä työntekijöiden ja yksityisasiakkaiden nimet.'
-                    : 'Nyt yksittäiset palkat sekä työntekijöiden ja yksityisasiakkaiden nimet piilotetaan. Penni tunnistaa ne nimistä ja tileistä, joten jotain voi jäädä näkyviin. Palkkojen yhteissummat näkyvät aina: jos työntekijöitä on yksi, summa on hänen palkkansa.'
+                    : 'Penni tunnistaa piilotettavat nimistä ja tileistä, joten jotain voi jäädä näkyviin. Palkkojen yhteissummat näkyvät aina: jos työntekijöitä on yksi, summa on hänen palkkansa.'
                 }
                 arvo={palkat}
                 onMuutos={setPalkat}
               />
-            </Osio>
-
-            <Osio otsikko="2. Yhdistä">
-              <p className={TEKSTI}>
-                Tekoälyn lukemat tiedot lähtevät sen palveluntarjoajalle, esimerkiksi Anthropicille
-                tai OpenAI:lle.
-              </p>
-              <div>
-                <SegmentedControl
-                  nimi="Tekoäly"
-                  vaihtoehdot={TEKOALYT.map(({ label }, arvo) => ({ arvo, label }))}
-                  arvo={valittu}
-                  onMuutos={setValittu}
-                />
-              </div>
-              {Ohje && (
-                <Ohje
-                  yhteys={{
-                    komento: tiedot.komento,
-                    kirja: tiedot.kirja,
-                    kansio,
-                    vainLuku,
-                    palkat,
-                  }}
-                />
-              )}
-              <p className={PIENI}>
-                Yhteys koskee avointa kirjaa {tiedostonNimi(tiedot.kirja)}. Pennin ei tarvitse olla
-                auki, kun tekoäly käyttää sitä.
-              </p>
-            </Osio>
-          </>
+            </Lisatiedot>
+            <p className={PIENI}>
+              Koskee kirjaa {tiedostonNimi(tiedot.kirja)}. Tekoälyn lukemat tiedot lähtevät sen
+              palveluntarjoajalle, esimerkiksi Anthropicille tai OpenAI:lle.
+            </p>
+          </Osio>
         )}
 
         <Osio otsikko="Kokeile näitä">
@@ -415,13 +386,10 @@ export function TekoalySivu() {
           ))}
         </Osio>
 
-        <Osio otsikko="Tiedot ja rajat">
-          <p className={TEKSTI}>Penni ei itse lähetä tietojasi minnekään.</p>
-          <p className={TEKSTI}>
-            Pennin kautta tekoäly ei voi kirjata tositteita, muuttaa tai poistaa kirjattuja, lukita
-            kausia eikä ilmoittaa veroja. Kuitin se voi liittää myös kirjattuun tositteeseen.
-          </p>
-        </Osio>
+        <p className={`${PIENI} max-w-2xl`}>
+          Pennin kautta tekoäly ei voi kirjata tositteita, muuttaa tai poistaa kirjattuja, lukita
+          kausia eikä ilmoittaa veroja. Kuitin se voi liittää myös kirjattuun tositteeseen.
+        </p>
       </section>
     </>
   );
