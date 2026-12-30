@@ -9,6 +9,8 @@ import { luoTestiPdf } from '@penni/luku/testi';
 import { createSqliteStorage } from '@penni/storage-sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type McpAsetukset, luoMcpPalvelin } from './mcp.js';
+import { suorita } from './suorita.js';
+import { io } from './testi/io.js';
 import { luoTestikirja, siemennaTositteet } from './testi/kirja.js';
 
 const PALKKA = 345678;
@@ -449,6 +451,51 @@ describe('MCP:n yksityisyyssuoja', () => {
     const { kutsu } = await kutsuja();
     const { tulos } = await kutsu('tiliote', { polku: 'salo.pdf' });
     expect(tulos.rivit[0].nimi).toMatch(/salon autohuolto/i);
+  });
+
+  it('komentorivi piilottaa samat tiedot, ja --palkat näyttää ne', async () => {
+    const aja = async (...argv: string[]) => {
+      const { out, err, io: streams } = io();
+      const koodi = await suorita([...argv, '--kirja', kirja], streams);
+      return { koodi, teksti: out.join('') + err.join('') };
+    };
+    const tosite = String(id.palkka);
+    for (const muoto of [[], ['--json']]) {
+      const piilossa = await aja('tosite', tosite, ...muoto);
+      expect(piilossa.koodi).toBe(0);
+      expect(piilossa.teksti).toContain('[palkkatiedot piilotettu]');
+      expect(piilossa.teksti).toContain('--palkat');
+      expect(piilossa.teksti).not.toMatch(/Meikäläinen|3.?456|345678/i);
+      const kaikki = await aja('tosite', tosite, '--palkat', ...muoto);
+      expect(kaikki.teksti).toContain('Matti Juhani Meikäläinen');
+      expect(kaikki.teksti).not.toContain('piilotettu');
+    }
+    // Tekstituloste kestää myös rivit, joiden summa on piilossa.
+    const tiliote = await aja('tiliote', join(kansio, 'helmikuu.pdf'));
+    expect(tiliote).toMatchObject({ koodi: 0 });
+    expect(tiliote.teksti).toContain('[palkkatiedot piilotettu]');
+    expect(tiliote.teksti).toContain('PILVIPALVELU');
+    expect(tiliote.teksti).not.toMatch(/Meikäläinen|3.?456|1.?543/i);
+    writeFileSync(
+      join(kansio, 'kuititon.pdf'),
+      luoTestiPdf([
+        ...TILIOTE.slice(0, 5),
+        '11.02 11.02 MEIKÄLÄINEN MATTI -3.000,00 2.000,00',
+        '28.02.2026 Saldo 2.000,00',
+      ]),
+    );
+    const kuititon = await aja('tiliote', join(kansio, 'kuititon.pdf'));
+    expect(kuititon).toMatchObject({ koodi: 0 });
+    expect(kuititon.teksti).toContain('kuitti puuttuu: rivi 1 [palkkatiedot piilotettu]');
+    expect(kuititon.teksti).not.toMatch(/Meikäläinen|3.?000|2.?000/i);
+    for (const komento of ['tositteet', 'viennit', 'puuttuvat-kuitit', 'saldot', 'alv'])
+      expect((await aja(komento)).koodi, komento).toBe(0);
+    expect((await aja('tositteet', '--bucket', 'luonnos')).koodi).toBe(0);
+    expect((await aja('liitteet', tosite)).teksti).not.toContain('meikalainen');
+    // Palkkaluonnosta ei voi poistaa näkemättä sitä.
+    const poisto = await aja('poista-luonnos', String(id.kasinPalkka));
+    expect(poisto.koodi).toBe(1);
+    expect(poisto.teksti).toContain('YKSITYISYYS');
   });
 
   it('--palkat näyttää kaiken', async () => {

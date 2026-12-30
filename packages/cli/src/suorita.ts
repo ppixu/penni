@@ -7,18 +7,19 @@ import { KOMENNOT, type Komento } from './komennot.js';
 import { MCP_KOMENTO, komennonOhje, ohjeJson, ohjeTeksti } from './ohje.js';
 import { tulostaIhmiselle } from './tulostus.js';
 import { puraVirhe } from './virhe.js';
+import { suoritaSuojattuna } from './yksityisyys.js';
 
 const GLOBAALIT = {
   kirja: { type: 'string' },
   json: { type: 'boolean', default: false },
   agentti: { type: 'string' },
+  palkat: { type: 'boolean' },
   help: { type: 'boolean', short: 'h' },
 } as const;
 
 const MCP_OPTIOT = {
   kansio: { type: 'string', multiple: true },
   'vain-luku': { type: 'boolean' },
-  palkat: { type: 'boolean' },
 } as const;
 
 /** Onko sana komentorivin komento? Työpöytäsovellus tunnistaa tästä komentorivikäytön. */
@@ -89,6 +90,18 @@ export async function suorita(argv: string[], io: Io): Promise<number> {
     );
   }
 
+  const sallittu = 'argumentteja' in maaritys ? (maaritys.argumentteja ?? 0) : 0;
+  const ylimaarainen = positionals[sallittu];
+  if (ylimaarainen !== undefined) {
+    const kaytto = 'kaytto' in maaritys ? ` Käyttö: ${maaritys.kaytto}` : '';
+    return esivirhe(
+      io,
+      values.json === true,
+      'SYOTE',
+      `Ylimääräinen argumentti: ${ylimaarainen}.${kaytto}`,
+    );
+  }
+
   const polku = (values.kirja as string | undefined) ?? process.env.PENNI_KIRJA;
   if (!polku) {
     return esivirhe(
@@ -145,7 +158,12 @@ export async function suorita(argv: string[], io: Io): Promise<number> {
   const storage = createSqliteStorage({}, { tiedosto: polku });
   try {
     const client = new InProcessClient(storage, undefined, lahde);
-    const tulos = await tyokalu.suorita(client, syote, { aika: new Date().toISOString() });
+    const env = { aika: new Date().toISOString() };
+    // Tekoäly voi ajaa komentoja suoraan, joten palkat ja nimet ovat piilossa kuten MCP:ssä.
+    const tulos =
+      values.palkat === true
+        ? await tyokalu.suorita(client, syote, env)
+        : await suoritaSuojattuna(tyokalu, client, syote, env);
     if (values.json === true) io.stdout(`${JSON.stringify(tulos, null, 2)}\n`);
     else tulostaIhmiselle(tyokalu.nimi, tulos, io);
     return 0;
@@ -171,7 +189,7 @@ function valintavirhe(virhe: Error, komento: string, optiot: readonly string[]):
   const omat = optiot.length > 0 ? optiot.map((o) => `--${o}`).join(', ') : 'ei omia valintoja';
   return (
     `${syy}. Komennon ${komento} valinnat: ${omat}; kaikille yhteiset: --kirja, --json, ` +
-    `--agentti, --help. Ohje: penni ohje ${komento}`
+    `--agentti, --palkat, --help. Ohje: penni ohje ${komento}`
   );
 }
 

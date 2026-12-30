@@ -17,7 +17,7 @@ import { ASETUS, luePalkkatilit } from '@penni/palkat';
 import { type Tyokalu, type TyokaluEnv, TyokaluVirhe } from '@penni/tyokalut';
 
 /**
- * MCP-palvelimen oletussuoja: tekoälylle ei näytetä yksittäisiä palkkatositteita, tiliotteen
+ * MCP-palvelimen ja komentorivin oletussuoja: tekoälylle ei näytetä yksittäisiä palkkatositteita, tiliotteen
  * palkkarivejä eikä työntekijöiden ja yksityisasiakkaiden nimiä. Palkkojen yhteissummat näkyvät
  * saldoissa ja raporteissa, joita työ vaatii; yhden työntekijän yrityksessä summa on hänen palkkansa.
  *
